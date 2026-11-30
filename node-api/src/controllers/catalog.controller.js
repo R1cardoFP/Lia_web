@@ -2,10 +2,10 @@ const pool = require('../config/database.config');
 
 function analisarData(valor) {
   if (!valor) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) throw new Error(`Invalid date: ${valor}`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
   const data = new Date(`${valor}T00:00:00Z`);
   if (Number.isNaN(data.getTime()) || data.toISOString().slice(0, 10) !== valor) {
-    throw new Error(`Invalid date: ${valor}`);
+    return false;
   }
   return valor;
 }
@@ -89,9 +89,10 @@ async function catalogo(request, response) {
     const pagina = Math.max(1, Number(consulta.page ?? 1));
     const dataInicio = analisarData(consulta.start_date);
     const dataFim = analisarData(consulta.end_date);
-    if ((dataInicio === null) !== (dataFim === null) ||
+    if (dataInicio === false || dataFim === false ||
+        (dataInicio === null) !== (dataFim === null) ||
         (dataInicio && dataFim && dataInicio > dataFim)) {
-      throw new Error('Invalid date range');
+      return response.status(422).json({ status: 'error', message: 'Período de datas inválido.' });
     }
 
     let kitsDestaque = [];
@@ -156,8 +157,10 @@ async function detalheItem(request, response) {
     const dataFim = analisarData(consulta.end_date);
     const tipo = consulta.tipo;
 
-    if (dataInicio && dataFim && dataInicio > dataFim) {
-      throw new Error('Invalid date range');
+    if (dataInicio === false || dataFim === false ||
+        (dataInicio === null) !== (dataFim === null) ||
+        (dataInicio && dataFim && dataInicio > dataFim)) {
+      return response.status(422).json({ status: 'error', message: 'Período de datas inválido.' });
     }
 
     if (tipo !== 'kit') {
