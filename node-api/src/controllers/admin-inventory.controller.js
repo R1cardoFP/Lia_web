@@ -540,7 +540,9 @@ async function kitUnitDetail(request, response) {
                 INNER JOIN kit_reserve kr ON kr.id = kur.kit_reserve_id
                 INNER JOIN reserves r ON r.id = kr.reserve_id
                WHERE kur.kit_unity_id = ku.id AND r.reserve_state_id IN (4, 7) LIMIT 1) AS active_reservation_id
-         FROM kit_unity ku WHERE ku.kit_id = ? ORDER BY ku.id`,
+         FROM kit_unity ku
+         LEFT JOIN kit_unity_states kus ON kus.id = ku.kit_unity_state_id
+        WHERE ku.kit_id = ? ORDER BY ku.id`,
       [unit.kit_id],
     );
     const [freeItems] = await pool.query(

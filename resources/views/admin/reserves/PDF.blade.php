@@ -51,7 +51,7 @@
             </div>
         </div>
         <p>
-            Requisição feita por {{ $reserve->user->name }} da/o {{ $reserve->costCenter->name }} ( Contactos: {{ $reserve->user->email }} , {{ $reserve->user->phone }} ). O motivo da reserva é '{{ $reserve->description }}' com início a
+            Requisição feita por {{ $reserve->user->name }} da/o {{ optional($reserve->costCenter)->name ?? 'Sem Centro' }} ( Contactos: {{ $reserve->user->email }} , {{ $reserve->user->phone }} ). O motivo da reserva é '{{ $reserve->description }}' com início a
             {{\Carbon\Carbon::parse($reserve->start_date)->format('d/m/Y')}} até {{\Carbon\Carbon::parse($reserve->end_date)->format('d/m/Y')}}.
         </p>
 

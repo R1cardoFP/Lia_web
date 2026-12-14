@@ -30,8 +30,8 @@ class UserController extends Controller
             }
             $data = $response['data'] ?? [];
             return view('admin.users.show', [
-                'user' => (object) $data['user'],
-                'reserves' => $this->objects($data['reserves'] ?? []),
+                'user' => $this->hydrate($data['user'] ?? []),
+                'reserves' => collect($this->hydrate($data['reserves'] ?? [])),
             ]);
         }
         return redirect('/');
@@ -47,7 +47,7 @@ class UserController extends Controller
             }
             $data = $response['data'] ?? [];
             return view('admin.users.edit', [
-                'user' => (object) $data['user'],
+                'user' => $this->hydrate($data['user'] ?? []),
                 'user_types' => $this->objects($data['user_types'] ?? []),
             ]);
         }
@@ -69,6 +69,22 @@ class UserController extends Controller
             return redirect(route('user.edit', $id))->withInput()->with('toast_error', $exception->getMessage());
         }
         return redirect(route('user.show', $id));
+    }
+
+    private function hydrate($value)
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+        $keys = array_keys($value);
+        if ($value === [] || $keys === range(0, count($value) - 1)) {
+            return array_map([$this, 'hydrate'], $value);
+        }
+        $object = new \stdClass();
+        foreach ($value as $key => $item) {
+            $object->{$key} = $this->hydrate($item);
+        }
+        return $object;
     }
 
     private function objects(array $rows)
