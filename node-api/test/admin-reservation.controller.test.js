@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const {
   createAdminReservationController,
+  getReservationDetails,
 } = require('../src/controllers/admin-reservation.controller');
 const { requireUserTypes } = require('../src/middleware/require-user-types.middleware');
 
@@ -42,6 +43,41 @@ function createDatabase(reservation) {
     },
   };
 }
+
+test('reservation details do not query item.ipvc_ref, which is not in the item table', async () => {
+  const queries = [];
+  const db = {
+    async query(sql) {
+      queries.push(sql);
+      if (sql.includes('FROM reserves r')) {
+        return [[{ id: 8, user_id: 3, reserve_state_id: 2, cost_center_id: null, ciclica_id: null }]];
+      }
+      if (sql.includes('FROM item_reserve ir LEFT JOIN item i')) {
+        return [[{
+          id: 4,
+          reserve_id: 8,
+          item_id: 5,
+          quantity: 1,
+          item_nome: 'Camera',
+          item_model: 'Modelo',
+          item_price_day: 2.5,
+        }]];
+      }
+      return [[]];
+    },
+  };
+
+  const details = await getReservationDetails(db, 8);
+
+  assert.ok(queries.some((sql) => sql.includes('FROM item_reserve ir')));
+  assert.ok(queries.every((sql) => !sql.includes('i.ipvc_ref')));
+  assert.deepEqual(details.reserve_itens[0].item, {
+    id: 5,
+    nome: 'Camera',
+    model: 'Modelo',
+    price_day: 2.5,
+  });
+});
 
 test('admin role middleware allows user types 1 and 2 and rejects others', () => {
   const middleware = requireUserTypes(1, 2);

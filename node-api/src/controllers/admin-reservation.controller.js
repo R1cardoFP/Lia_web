@@ -120,8 +120,7 @@ async function getReservationDetails(db, id) {
     costCenter: row.cost_center_id == null ? null : { id: row.cost_center_id, name: row.cost_center_name },
   };
   const [itemLines] = await db.query(
-    `SELECT ir.*, i.nome AS item_nome, i.model AS item_model, i.price_day AS item_price_day,
-            i.ipvc_ref AS item_ipvc_ref
+    `SELECT ir.*, i.nome AS item_nome, i.model AS item_model, i.price_day AS item_price_day
        FROM item_reserve ir LEFT JOIN item i ON i.id = ir.item_id
       WHERE ir.reserve_id = ? ORDER BY ir.id`,
     [id],
@@ -186,7 +185,7 @@ async function getReservationDetails(db, id) {
     const assigned_unities = assignedItems.filter((unit) => Number(unit.item_reserve_id) === Number(line.id));
     return {
       ...line,
-      item: { id: line.item_id, nome: line.item_nome, model: line.item_model, price_day: line.item_price_day, ipvc_ref: line.item_ipvc_ref },
+      item: { id: line.item_id, nome: line.item_nome, model: line.item_model, price_day: line.item_price_day },
       assigned_unities,
       assigned_count: assigned_unities.length,
       available_unities: availableItems.filter((unit) =>
@@ -211,7 +210,7 @@ async function getReservationDetails(db, id) {
     reserve_itens,
     reserve_kits,
     itens: [...new Map(itemLines.map((line) => [line.item_id, {
-      id: line.item_id, nome: line.item_nome, model: line.item_model, price_day: line.item_price_day, ipvc_ref: line.item_ipvc_ref,
+      id: line.item_id, nome: line.item_nome, model: line.item_model, price_day: line.item_price_day,
     }])).values()],
     kits: [...new Map(kitLines.map((line) => [line.kit_id, {
       id: line.kit_id, name: line.kit_name, description: line.kit_description, price_day: line.kit_price_day,
