@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const pool = require('../src/config/database.config');
 const {
   verificarDisponibilidade,
+  listarReservasEspaco,
   criarPosto,
 } = require('../src/controllers/lia-space.controller');
 
@@ -37,6 +38,41 @@ test('verificarDisponibilidade rejeita sobreposição de datas no posto', async 
 
   assert.equal(response.statusCode, 200);
   assert.deepEqual(response.body, { available: false });
+});
+
+test('listarReservasEspaco não consulta a coluna color inexistente em users', async (t) => {
+  const originalQuery = pool.query;
+  pool.query = async (sql) => {
+    if (sql === 'SELECT * FROM space_reserves') {
+      return [[{
+        id: 12,
+        space_code: 'P1',
+        occupant_id: 7,
+        description: 'Reserva de teste',
+        start_date: '2026-12-01',
+        end_date: '2026-12-02',
+      }]];
+    }
+    if (sql === 'SELECT id, name, email FROM users') {
+      return [[{ id: 7, name: 'Bolseiro', email: 'bolseiro@example.test' }]];
+    }
+    if (sql.includes('FROM space_reserve_user')) {
+      return [[{ space_reserve_id: 12, user_id: 7 }]];
+    }
+    throw new Error(`Consulta inesperada: ${sql}`);
+  };
+  t.after(() => { pool.query = originalQuery; });
+
+  const response = createResponse();
+  await listarReservasEspaco({ query: {} }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.body.data.users, [
+    { id: 7, name: 'Bolseiro', email: 'bolseiro@example.test' },
+  ]);
+  assert.deepEqual(response.body.data.reservas[0].users, [
+    { id: 7, name: 'Bolseiro' },
+  ]);
 });
 
 test('criarPosto bloqueia item já associado a outro posto', async (t) => {

@@ -131,7 +131,7 @@ async function listarReservasEspaco(request, response) {
     }
 
     const [reservas] = await pool.query(sql, params);
-    const [users] = await pool.query('SELECT id, name, email, color FROM users');
+    const [users] = await pool.query('SELECT id, name, email FROM users');
     const [pivots] = reservas.length > 0
       ? await pool.query(
         `SELECT space_reserve_id, user_id FROM space_reserve_user
@@ -145,7 +145,7 @@ async function listarReservasEspaco(request, response) {
     for (const p of pivots) {
       const list = pivotByReserve.get(Number(p.space_reserve_id)) ?? [];
       const u = usersById.get(Number(p.user_id));
-      if (u) list.push({ id: u.id, name: u.name, color: u.color });
+      if (u) list.push({ id: u.id, name: u.name });
       pivotByReserve.set(Number(p.space_reserve_id), list);
     }
 
