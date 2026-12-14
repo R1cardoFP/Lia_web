@@ -2,12 +2,29 @@ const pool = require('../config/database.config');
 
 function analisarData(valor) {
   if (!valor) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) throw new Error(`Invalid date: ${valor}`);
   const data = new Date(`${valor}T00:00:00Z`);
   if (Number.isNaN(data.getTime()) || data.toISOString().slice(0, 10) !== valor) {
-    return false;
+    throw new Error(`Invalid date: ${valor}`);
   }
   return valor;
+}
+
+function validarPeriodo(consulta, exigirAmbasDatas = false) {
+  let dataInicio;
+  let dataFim;
+  try {
+    dataInicio = analisarData(consulta.start_date);
+    dataFim = analisarData(consulta.end_date);
+  } catch {
+    return { valido: false };
+  }
+
+  if ((exigirAmbasDatas && (dataInicio === null) !== (dataFim === null)) ||
+      (dataInicio && dataFim && dataInicio > dataFim)) {
+    return { valido: false };
+  }
+  return { valido: true, dataInicio, dataFim };
 }
 
 function adicionarDia(valor) {
@@ -25,7 +42,9 @@ function reservaAtivaNaData(reserva, data) {
     diaSemana === Number(reserva.ciclica_id) - 2;
 }
 
-async function calcularStockMinimo(tabela, colunaFk, entidadeId, totalFisico, dataInicio, dataFim) {
+async function calcularStockMinimo(
+  tabela, colunaFk, entidadeId, totalFisico, dataInicio, dataFim, cicloPedido = 1,
+) {
   const [reservasOcupantes] = await pool.query(
     `SELECT r.start_date, r.end_date, pivot.quantity, r.ciclica_id
        FROM \`${tabela}\` pivot INNER JOIN reserves r ON pivot.reserve_id = r.id
@@ -35,6 +54,8 @@ async function calcularStockMinimo(tabela, colunaFk, entidadeId, totalFisico, da
   );
   let minimoDisponivel = totalFisico;
   for (let data = dataInicio; data <= dataFim; data = adicionarDia(data)) {
+    const diaSemana = new Date(`${data}T00:00:00Z`).getUTCDay();
+    if (Number(cicloPedido) !== 1 && diaSemana !== Number(cicloPedido) - 2) continue;
     const ocupadosHoje = reservasOcupantes.reduce((total, reserva) =>
       total + (reservaAtivaNaData(reserva, data) ? Number(reserva.quantity) : 0), 0);
     minimoDisponivel = Math.min(minimoDisponivel, totalFisico - ocupadosHoje);
@@ -48,7 +69,7 @@ async function obterKits(pesquisa) {
   if (pesquisa) parametros.push(`%${pesquisa}%`);
   const [linhas] = await pool.query(
     `SELECT k.*, COUNT(ku.id) AS kit_unities_count FROM kits k
-       INNER JOIN kit_unity ku ON ku.kit_id = k.id AND ku.kit_unity_state_id = ?
+       LEFT JOIN kit_unity ku ON ku.kit_id = k.id AND ku.kit_unity_state_id = ?
       WHERE 1 = 1${filtro} GROUP BY k.id`, parametros);
   return linhas;
 }
@@ -71,11 +92,15 @@ async function obterItens(pesquisa, categoriaId) {
   return linhas;
 }
 
-async function aplicarStock(linhas, tabela, colunaFk, dataInicio, dataFim, campoContagem) {
+async function aplicarStock(
+  linhas, tabela, colunaFk, dataInicio, dataFim, campoContagem, cicloPedido = 1,
+) {
   return Promise.all(linhas.map(async (linha) => {
     const totalFisico = Number(linha[campoContagem]);
     const disponivel = dataInicio && dataFim
-      ? await calcularStockMinimo(tabela, colunaFk, linha.id, totalFisico, dataInicio, dataFim)
+      ? await calcularStockMinimo(
+        tabela, colunaFk, linha.id, totalFisico, dataInicio, dataFim, cicloPedido,
+      )
       : totalFisico;
     return { ...linha, item_unities_count: disponivel };
   }));
@@ -87,13 +112,21 @@ async function catalogo(request, response) {
     const pesquisa = consulta.search ?? '';
     const categoriaId = consulta.categoria_id ?? 'Todos';
     const pagina = Math.max(1, Number(consulta.page ?? 1));
-    const dataInicio = analisarData(consulta.start_date);
-    const dataFim = analisarData(consulta.end_date);
-    if (dataInicio === false || dataFim === false ||
-        (dataInicio === null) !== (dataFim === null) ||
-        (dataInicio && dataFim && dataInicio > dataFim)) {
-      return response.status(422).json({ status: 'error', message: 'Período de datas inválido.' });
+    const cicloPedido = consulta.ciclica_id == null ? 1 : Number(consulta.ciclica_id);
+    if (!Number.isInteger(cicloPedido) || cicloPedido < 1 || cicloPedido > 8) {
+      return response.status(422).json({
+        status: 'error',
+        message: 'Ciclo de reserva inválido.',
+      });
     }
+    const periodo = validarPeriodo(consulta, true);
+    if (!periodo.valido) {
+      return response.status(422).json({
+        status: 'error',
+        message: 'Período de datas inválido.',
+      });
+    }
+    const { dataInicio, dataFim } = periodo;
 
     let kitsDestaque = [];
     let itensLista = [];
@@ -106,7 +139,7 @@ async function catalogo(request, response) {
         model: kit.description,
       }));
       itensLista = await aplicarStock(kitsPagina, 'kit_reserve', 'kit_id',
-        dataInicio, dataFim, 'kit_unities_count');
+        dataInicio, dataFim, 'kit_unities_count', cicloPedido);
       paginacao = {
         pagina_atual: pagina,
         ultima_pagina: Math.max(1, Math.ceil(todosKits.length / 10)),
@@ -125,6 +158,7 @@ async function catalogo(request, response) {
         dataInicio,
         dataFim,
         'item_unities_count',
+        cicloPedido,
       );
       paginacao = {
         pagina_atual: pagina,
@@ -153,15 +187,22 @@ async function detalheItem(request, response) {
   try {
     const id = request.params.id;
     const consulta = request.query;
-    const dataInicio = analisarData(consulta.start_date);
-    const dataFim = analisarData(consulta.end_date);
-    const tipo = consulta.tipo;
-
-    if (dataInicio === false || dataFim === false ||
-        (dataInicio === null) !== (dataFim === null) ||
-        (dataInicio && dataFim && dataInicio > dataFim)) {
-      return response.status(422).json({ status: 'error', message: 'Período de datas inválido.' });
+    const cicloPedido = consulta.ciclica_id == null ? 1 : Number(consulta.ciclica_id);
+    if (!Number.isInteger(cicloPedido) || cicloPedido < 1 || cicloPedido > 8) {
+      return response.status(422).json({
+        status: 'error',
+        message: 'Ciclo de reserva inválido.',
+      });
     }
+    const periodo = validarPeriodo(consulta);
+    if (!periodo.valido) {
+      return response.status(422).json({
+        status: 'error',
+        message: 'Período de datas inválido.',
+      });
+    }
+    const { dataInicio, dataFim } = periodo;
+    const tipo = consulta.tipo;
 
     if (tipo !== 'kit') {
       const [itens] = await pool.query(
@@ -184,6 +225,7 @@ async function detalheItem(request, response) {
             Number(item.item_unities_count),
             dataInicio,
             dataFim,
+            cicloPedido,
           )
           : Number(item.item_unities_count);
 
@@ -191,6 +233,7 @@ async function detalheItem(request, response) {
           status: 'success',
           data: {
             id: item.id,
+            categoria_id: item.categoria_id,
             nome: item.nome,
             model: item.model,
             categoria: item.categoria_descricao ?? 'Geral',
@@ -225,8 +268,20 @@ async function detalheItem(request, response) {
             Number(kit.kit_unities_count),
             dataInicio,
             dataFim,
+            cicloPedido,
           )
           : Number(kit.kit_unities_count);
+        const [componentes] = await pool.query(
+          `SELECT i.nome, i.model
+             FROM kit_unity ku
+             INNER JOIN item_unity iu ON iu.kit_unity_id = ku.id
+             INNER JOIN item i ON i.id = iu.item_id
+            WHERE ku.id = (
+              SELECT id FROM kit_unity WHERE kit_id = ? ORDER BY id LIMIT 1
+            )
+            ORDER BY iu.id`,
+          [kit.id],
+        );
 
         return response.status(200).json({
           status: 'success',
@@ -241,6 +296,7 @@ async function detalheItem(request, response) {
             price_day: kit.price_day ?? kit.price ?? 'Não definido',
             image: kit.image,
             is_kit: true,
+            componentes,
           },
         });
       }

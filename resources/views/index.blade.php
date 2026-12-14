@@ -1,7 +1,7 @@
 @extends('adminlte::master')
 
 @section('adminlte_css_pre')
-    <link rel="stylesheet" href="/css/custom.css">
+    <link rel="stylesheet" href="{{ url('/css/custom.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/boxicons@latest/css/boxicons.min.css">
 @endsection
 

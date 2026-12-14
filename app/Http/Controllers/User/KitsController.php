@@ -8,6 +8,7 @@ use App\Models\KitUnity;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Services\NodeApiClient;
 
 class KitsController extends Controller
 {
@@ -20,7 +21,7 @@ class KitsController extends Controller
     // 1. PÁGINA: TODOS OS KITS
     public function all(Request $request)
     {
-        $kits = $this->getKitsComStockFiltrado($request->search, 'all');
+        $kits = $this->getKitsDoNode($request->search, 'all');
 
         if ($request->ajax()) {
             return response()->json($this->gerarHtmlParaPesquisa($kits));
@@ -32,7 +33,7 @@ class KitsController extends Controller
     // 2. PÁGINA: KITS DISPONÍVEIS
     public function disponivel(Request $request)
     {
-        $kits = $this->getKitsComStockFiltrado($request->search, 'available');
+        $kits = $this->getKitsDoNode($request->search, 'available');
 
         if ($request->ajax()) {
             return response()->json($this->gerarHtmlParaPesquisa($kits));
@@ -44,7 +45,7 @@ class KitsController extends Controller
     // 3. PÁGINA: KITS INDISPONÍVEIS
     public function indisponivel(Request $request)
     {
-        $kits = $this->getKitsComStockFiltrado($request->search, 'unavailable');
+        $kits = $this->getKitsDoNode($request->search, 'unavailable');
 
         if ($request->ajax()) {
             return response()->json($this->gerarHtmlParaPesquisa($kits));
@@ -53,6 +54,37 @@ class KitsController extends Controller
         return view('user.kits.listIndisp', ['kits' => $kits]);
     }
 
+
+    /**
+     * Carrega as listagens e a disponibilidade dos kits através da API Node.
+     */
+    private function getKitsDoNode($search = null, $filter = 'all')
+    {
+        $parameters = [
+            'categoria_id' => 'Kits',
+            'search' => $search ?? '',
+        ];
+        $reserve = session('reserve');
+        $startDate = data_get($reserve, 'start_date');
+        $endDate = data_get($reserve, 'end_date');
+        if ($startDate && $endDate) {
+            $parameters['start_date'] = Carbon::parse($startDate)->format('Y-m-d');
+            $parameters['end_date'] = Carbon::parse($endDate)->format('Y-m-d');
+            $parameters['ciclica_id'] = data_get($reserve, 'ciclica_id', 1);
+        }
+
+        $response = app(NodeApiClient::class)->getCatalog($parameters);
+        $items = $response['data']['itens'] ?? [];
+
+        return collect($items)->filter(function ($kit) use ($filter) {
+            $available = (int) ($kit['item_unities_count'] ?? 0);
+            return $filter === 'available' ? $available > 0
+                : ($filter === 'unavailable' ? $available <= 0 : true);
+        })->map(function ($kit) {
+            $kit['quantidade_disponivel'] = (int) ($kit['item_unities_count'] ?? 0);
+            return (object) $kit;
+        })->values();
+    }
 
     /**
      * MOTOR CENTRAL: Busca o stock filtrando por pesquisa, disponibilidade e calendário
@@ -163,10 +195,14 @@ class KitsController extends Controller
         if ($kits->count() > 0) {
             foreach ($kits as $kit) {
                 $txtDisponivel = session()->has('reserve') ? ' (Disp: ' . $kit->quantidade_disponivel . ')' : '';
+                $imageHtml = view('user.partials.catalog-image', [
+                    'image' => $kit->image,
+                    'alt' => $kit->name,
+                ])->render();
 
                 $output .= '<div class="col mb-5">
                     <div class="card h-100" id="kit">
-                        <img class="card-img-top rounded-top" src="../' . $kit->image . '" alt="..." />
+                        ' . $imageHtml . '
                         <div class="card-body p-4">
                             <div class="text-center">
                                 <h5 class="fw-bolder">' . htmlspecialchars($kit->name) . $txtDisponivel . '</h5>
@@ -176,7 +212,7 @@ class KitsController extends Controller
                         </div>
                         <div class="card-footer p-4 pt-0 border-top-0 bg-transparent">
                             <div class="text-center">
-                                <a class="btn btn-outline-dark mt-auto" href="/kit/' . $kit->id . '" style="width: 140px;">Ver Detalhes</a>
+                                <a class="btn btn-outline-dark mt-auto" href="' . htmlspecialchars(url('/kit/' . $kit->id), ENT_QUOTES, 'UTF-8') . '" style="width: 140px;">Ver Detalhes</a>
                             </div>
                         </div>
                     </div>
@@ -197,60 +233,85 @@ class KitsController extends Controller
     // Mostra os detalhes individuais de 1 Kit
     public function show($id)
     {
-        $kit = Kit::findOrFail($id);
-        $kitCount = KitUnity::where('kit_id', $kit->id)->where('kit_unity_state_id', 1)->count();
-
-        $kitUnityExemplo = KitUnity::with('itemUnities.item')->where('kit_id', $id)->first();
-
-        $quantidadeDisponivel = $kitCount; 
-
-        if (session()->has('reserve')) {
-            $kitsFiltrados = $this->getKitsComStockFiltrado(null, 'all');
-            $kitNoPeriodo = $kitsFiltrados->firstWhere('id', $id);
-            $quantidadeDisponivel = $kitNoPeriodo ? $kitNoPeriodo->quantidade_disponivel : 0;
-        }
-
-        $today = Carbon::today();
-
-        $reservas = DB::table('kit_reserve')
-            ->join('reserves', 'kit_reserve.reserve_id', '=', 'reserves.id')
-            ->where('kit_reserve.kit_id', $id)
-            ->whereIn('reserves.reserve_state_id', [1, 2, 4, 7])
-            ->whereDate('reserves.end_date', '>=', $today)
-            ->select('reserves.start_date', 'reserves.end_date', 'kit_reserve.quantity', 'reserves.ciclica_id')
-            ->get();
-
-        $ocupacaoPorDia = [];
-        foreach ($reservas as $reserva) {
-            $inicio = Carbon::parse($reserva->start_date);
-            $fim = Carbon::parse($reserva->end_date);
-
-            while ($inicio <= $fim) {
-                $ciclicaId = (int)$reserva->ciclica_id;
-                if ($ciclicaId === 1 || $inicio->dayOfWeek === ($ciclicaId - 2)) {
-                    $dia = $inicio->format('Y-m-d');
-                    $ocupacaoPorDia[$dia] = ($ocupacaoPorDia[$dia] ?? 0) + $reserva->quantity;
-                }
-                $inicio->addDay();
+        $client = app(NodeApiClient::class);
+        $parameters = array_merge($this->reservationParameters(), ['tipo' => 'kit']);
+        try {
+            $response = $client->get('item/' . $id, $parameters);
+        } catch (\RuntimeException $exception) {
+            if ($exception->getCode() === 404) {
+                abort(404);
             }
+            throw $exception;
         }
 
-        $reservasFormatted = [];
-        foreach ($ocupacaoPorDia as $dia => $ocupados) {
-            if ($ocupados >= $kitCount) {
-                $reservasFormatted[] = [
-                    'start_date' => Carbon::parse($dia)->format('d/m/Y'),
-                    'end_date'   => Carbon::parse($dia)->format('d/m/Y')
+        $data = $response['data'] ?? null;
+        if (!is_array($data) || empty($data['is_kit'])) {
+            abort(404);
+        }
+
+        $kit = (object) [
+            'id' => $data['id'],
+            'name' => $data['nome'] ?? '',
+            'description' => $data['acessorios'] ?? '',
+            'image' => $data['image'] ?? null,
+            'price_day' => $data['price_day'] ?? 0,
+        ];
+        $availability = $client->get('item/' . $id . '/datas-esgotadas', [
+            'tipo' => 'kit',
+        ]);
+        $availabilityData = $availability['data'] ?? [];
+        $kitUnityExemplo = (object) [
+            'itemUnities' => collect($data['componentes'] ?? [])->map(function ($component) {
+                return (object) [
+                    'item' => (object) [
+                        'nome' => $component['nome'] ?? '',
+                        'model' => $component['model'] ?? null,
+                    ],
                 ];
-            }
-        }
+            }),
+        ];
 
         return view('user.kits.info', [
             'kit' => $kit,
-            'kitCount' => $kitCount,
-            'quantidadeDisponivel' => $quantidadeDisponivel,
-            'reservas' => $reservasFormatted,
-            'kitUnityExemplo' => $kitUnityExemplo
+            'kitCount' => (int) ($availabilityData['total'] ?? 0),
+            'quantidadeDisponivel' => (int) ($data['quantidade'] ?? 0),
+            'reservas' => $this->formatExhaustedDates($availabilityData['dias'] ?? []),
+            'kitUnityExemplo' => $kitUnityExemplo,
         ]);
+    }
+
+    private function reservationParameters()
+    {
+        $reserve = session('reserve');
+        $startDate = data_get($reserve, 'start_date');
+        $endDate = data_get($reserve, 'end_date');
+        if (!$startDate || !$endDate) {
+            return [];
+        }
+
+        return [
+            'start_date' => Carbon::parse($startDate)->format('Y-m-d'),
+            'end_date' => Carbon::parse($endDate)->format('Y-m-d'),
+            'ciclica_id' => data_get($reserve, 'ciclica_id', 1),
+        ];
+    }
+
+    private function formatExhaustedDates(array $days)
+    {
+        $reservas = [];
+        foreach ($days as $date => $availability) {
+            if (empty($availability['esgotado'])) {
+                continue;
+            }
+
+            $formattedDate = Carbon::parse($date)->format('d/m/Y');
+            $reservas[] = [
+                'start_date' => $formattedDate,
+                'end_date' => $formattedDate,
+                'ciclica_id' => 1,
+            ];
+        }
+
+        return $reservas;
     }
 }

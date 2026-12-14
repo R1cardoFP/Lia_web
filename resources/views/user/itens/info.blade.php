@@ -1,7 +1,6 @@
 @extends('index')
 
 @section('content')
-<link href="/css/custom.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/momentjs/latest/moment.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pikaday/pikaday.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pikaday/css/pikaday.css">
@@ -37,7 +36,13 @@
 
                
                 <div class="col-12 col-sm-6 mt-4">
-                    <img src="../{{ $item->image }}" width="100%" style="border-radius:10px;">
+                    @include('user.partials.catalog-image', [
+                        'image' => $item->image,
+                        'alt' => $item->nome,
+                        'classes' => 'w-100',
+                        'imageStyle' => 'border-radius: 10px;',
+                        'placeholderStyle' => 'min-height: 320px; border-radius: 10px;',
+                    ])
                 </div>
 
                 
