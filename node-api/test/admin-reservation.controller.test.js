@@ -1,0 +1,174 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const {
+  createAdminReservationController,
+  getReservationDetails,
+} = require('../src/controllers/admin-reservation.controller');
+const { requireUserTypes } = require('../src/middleware/require-user-types.middleware');
+
+function createResponse() {
+  return {
+    statusCode: null,
+    body: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(body) {
+      this.body = body;
+      return this;
+    },
+  };
+}
+
+function createDatabase(reservation) {
+  const calls = [];
+  const connection = {
+    async query(sql, params = []) {
+      calls.push({ sql, params });
+      if (sql.startsWith('SELECT * FROM reserves')) return [[reservation]];
+      return [{}];
+    },
+    async beginTransaction() { calls.push({ sql: 'BEGIN' }); },
+    async commit() { calls.push({ sql: 'COMMIT' }); },
+    async rollback() { calls.push({ sql: 'ROLLBACK' }); },
+    release() { calls.push({ sql: 'RELEASE' }); },
+  };
+  return {
+    calls,
+    async getConnection() { return connection; },
+    async query(sql, params = []) {
+      calls.push({ sql, params });
+      return [[]];
+    },
+  };
+}
+
+test('detalhes da reserva não consultam item.ipvc_ref inexistente na tabela item', async () => {
+  const queries = [];
+  const db = {
+    async query(sql) {
+      queries.push(sql);
+      if (sql.includes('FROM reserves r')) {
+        return [[{ id: 8, user_id: 3, reserve_state_id: 2, cost_center_id: null, ciclica_id: null }]];
+      }
+      if (sql.includes('FROM item_reserve ir LEFT JOIN item i')) {
+        return [[{
+          id: 4,
+          reserve_id: 8,
+          item_id: 5,
+          quantity: 1,
+          item_nome: 'Camera',
+          item_model: 'Modelo',
+          item_price_day: 2.5,
+        }]];
+      }
+      return [[]];
+    },
+  };
+
+  const details = await getReservationDetails(db, 8);
+
+  assert.ok(queries.some((sql) => sql.includes('FROM item_reserve ir')));
+  assert.ok(queries.every((sql) => !sql.includes('i.ipvc_ref')));
+  assert.deepEqual(details.reserve_itens[0].item, {
+    id: 5,
+    nome: 'Camera',
+    model: 'Modelo',
+    price_day: 2.5,
+  });
+});
+
+test('middleware de reservas permite perfis 1 e 2 e rejeita os restantes', () => {
+  const middleware = requireUserTypes(1, 2);
+  for (const userTypeId of [1, '2']) {
+    let continued = false;
+    middleware({ user: { user_type_id: userTypeId } }, createResponse(), () => { continued = true; });
+    assert.equal(continued, true);
+  }
+
+  const response = createResponse();
+  let continued = false;
+  middleware({ user: { user_type_id: 4 } }, response, () => { continued = true; });
+  assert.equal(response.statusCode, 403);
+  assert.equal(continued, false);
+});
+
+test('autoriza reserva pendente e aplica o custo estimado na transação', async () => {
+  const db = createDatabase({
+    id: 8,
+    reserve_state_id: 1,
+    cost: '5.00',
+    estimated_cost: '18.50',
+    cost_center_id: 4,
+  });
+  const controller = createAdminReservationController(db);
+  const response = createResponse();
+
+  await controller.authorize({ params: { id: '8' } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.ok(db.calls.some(({ sql, params }) =>
+    sql.startsWith('UPDATE cost_centers') && params.join(',') === '5,18.5,5,18.5,4'));
+  assert.ok(db.calls.some(({ sql, params }) =>
+    sql.startsWith('UPDATE reserves SET reserve_state_id = 2') && params[0] === 8));
+  assert.ok(db.calls.some(({ sql }) => sql === 'COMMIT'));
+  assert.ok(db.calls.some(({ sql }) => sql === 'RELEASE'));
+});
+
+test('liberta unidades atribuídas e reverte dívida ao cancelar reserva', async () => {
+  const db = createDatabase({
+    id: 8,
+    reserve_state_id: 2,
+    cost: '12.00',
+    is_paid: 0,
+    cost_center_id: 4,
+  });
+  const controller = createAdminReservationController(db);
+  const response = createResponse();
+
+  await controller.cancel({ params: { id: '8' } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.ok(db.calls.some(({ sql }) => sql.startsWith('DELETE iur FROM item_unity_reserve')));
+  assert.ok(db.calls.some(({ sql }) => sql.startsWith('DELETE kur FROM kit_unity_reserve')));
+  assert.ok(db.calls.some(({ sql, params }) =>
+    sql.startsWith('UPDATE cost_centers') && params.join(',') === '12,0,12,4'));
+  assert.ok(db.calls.some(({ sql }) => sql.includes('reserve_state_id = 10, cost = 0')));
+  assert.ok(db.calls.some(({ sql }) => sql === 'COMMIT'));
+});
+
+test('marca reserva como paga e abate o valor na dívida do centro de custos', async () => {
+  const db = createDatabase({
+    id: 8,
+    reserve_state_id: 5,
+    cost: '12.00',
+    is_paid: '0',
+    cost_center_id: 4,
+  });
+  const controller = createAdminReservationController(db);
+  const response = createResponse();
+
+  await controller.pay({ params: { id: '8' } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.ok(db.calls.some(({ sql }) => sql === 'UPDATE reserves SET is_paid = 1 WHERE id = ?'));
+  assert.ok(db.calls.some(({ sql, params }) =>
+    sql.startsWith('UPDATE cost_centers') && params.join(',') === '12,4'));
+  assert.ok(db.calls.some(({ sql }) => sql === 'COMMIT'));
+});
+
+test('rejeita atribuição de unidades físicas duplicadas antes de abrir transação', async () => {
+  const db = createDatabase({ id: 8, reserve_state_id: 2 });
+  const controller = createAdminReservationController(db);
+  const response = createResponse();
+
+  await controller.deliver({
+    params: { id: '8' },
+    body: { atribuicao: { 3: [10, 10] } },
+  }, response);
+
+  assert.equal(response.statusCode, 422);
+  assert.match(response.body.message, /mais do que uma vez/);
+  assert.equal(db.calls.length, 0);
+});

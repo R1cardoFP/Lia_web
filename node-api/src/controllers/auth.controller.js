@@ -5,8 +5,17 @@ const { publicUser } = require('../utils/public-user');
 
 async function register(request, response) {
   // Valida os campos obrigatórios do registo
-  const { name, email, password, phone, student_number: numeroAluno } = request.body ?? {};
-  const telefone = phone != null ? String(phone) : '';
+  const {
+    name,
+    email,
+    password,
+    phone,
+    student_number: numeroAluno,
+    device_name: nomeDispositivo,
+  } = request.body ?? {};
+  const origemWeb = nomeDispositivo === 'LIA_Web';
+  const telefone = phone != null ? String(phone).trim() : '';
+  const minPassword = origemWeb ? 8 : 6;
   const errors = {
     ...(typeof name !== 'string' || name.trim().length === 0 || name.length > 255
       ? { name: ['O nome é obrigatório.'] } : {}),
@@ -15,10 +24,10 @@ async function register(request, response) {
       : (!email.includes('@') || email.length > 255 ? { email: ['Introduz um email válido.'] } : {})),
     ...(typeof password !== 'string' || password.length === 0
       ? { password: ['A password é obrigatória.'] }
-      : (password.length < 6 ? { password: ['A password deve ter pelo menos 6 caracteres.'] } : {})),
-    ...(telefone.length === 0
+      : (password.length < minPassword ? { password: [`A password deve ter pelo menos ${minPassword} caracteres.`] } : {})),
+    ...(!origemWeb && telefone.length === 0
       ? { phone: ['O telemóvel é obrigatório.'] }
-      : (!/^\d{9}$/.test(telefone) ? { phone: ['O telemóvel deve ter 9 dígitos.'] } : {})),
+      : (telefone.length > 0 && !/^\d{9}$/.test(telefone) ? { phone: ['O telemóvel deve ter 9 dígitos.'] } : {})),
     ...(numeroAluno != null && String(numeroAluno).length > 20
       ? { student_number: ['The student number may not be greater than 20 characters.'] } : {}),
   };
@@ -38,18 +47,20 @@ async function register(request, response) {
 
     // Cria o utilizador e gera o token de acesso
     const passwordHash = await bcrypt.hash(password, 10);
+    const tipoUtilizador = origemWeb && telefone.length === 0 ? 6 : 4;
+    const nomeToken = origemWeb ? 'LIA_Web' : 'auth_token';
     const [userResult] = await pool.query(
       `INSERT INTO users (name, email, password, phone, n_aluno, user_type_id, user_status_id, image, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 4, 1, 'images/empty.png', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-      [name, email, passwordHash, telefone, numeroAluno ?? null],
+       VALUES (?, ?, ?, ?, ?, ?, 1, 'images/empty.png', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+      [name, email, passwordHash, telefone.length > 0 ? telefone : null, numeroAluno ?? null, tipoUtilizador],
     );
     const [[utilizador]] = await pool.query('SELECT * FROM users WHERE id = ? LIMIT 1', [userResult.insertId]);
     const tokenTexto = randomBytes(30).toString('hex');
     const tokenHash = createHash('sha256').update(tokenTexto).digest('hex');
     const [tokenResult] = await pool.query(
       `INSERT INTO personal_access_tokens (tokenable_type, tokenable_id, name, token, abilities, created_at, updated_at)
-       VALUES (?, ?, 'auth_token', ?, '["*"]', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-      ['App\\Models\\User', userResult.insertId, tokenHash],
+       VALUES (?, ?, ?, ?, '["*"]', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+      ['App\\Models\\User', userResult.insertId, nomeToken, tokenHash],
     );
     return response.status(201).json({
       status: 'success',
@@ -86,9 +97,10 @@ async function login(request, response) {
       return response.status(401).json({ status: 'error', message: 'Email ou password incorretos.' });
     }
 
+    const nomeToken = request.body?.device_name === 'LIA_Web' ? 'LIA_Web' : 'LIA_Mobile_App';
     await pool.query(
-      'DELETE FROM personal_access_tokens WHERE tokenable_type = ? AND tokenable_id = ?',
-      ['App\\Models\\User', utilizador.id],
+      'DELETE FROM personal_access_tokens WHERE tokenable_type = ? AND tokenable_id = ? AND name = ?',
+      ['App\\Models\\User', utilizador.id, nomeToken],
     );
     const tokenTexto = randomBytes(30).toString('hex');
     const tokenHash = createHash('sha256').update(tokenTexto).digest('hex');
@@ -96,7 +108,7 @@ async function login(request, response) {
       `INSERT INTO personal_access_tokens
         (tokenable_type, tokenable_id, name, token, abilities, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-      ['App\\Models\\User', utilizador.id, 'LIA_Mobile_App', tokenHash, '["*"]'],
+      ['App\\Models\\User', utilizador.id, nomeToken, tokenHash, '["*"]'],
     );
     return response.status(200).json({
       status: 'success',

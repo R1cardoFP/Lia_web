@@ -51,7 +51,7 @@
             </div>
         </div>
         <p>
-            Requisição feita por {{ $reserve->user->name }} da/o {{ $reserve->costCenter->name }} ( Contactos: {{ $reserve->user->email }} , {{ $reserve->user->phone }} ). O motivo da reserva é '{{ $reserve->description }}' com início a
+            Requisição feita por {{ $reserve->user->name }} da/o {{ optional($reserve->costCenter)->name ?? 'Sem Centro' }} ( Contactos: {{ $reserve->user->email }} , {{ $reserve->user->phone }} ). O motivo da reserva é '{{ $reserve->description }}' com início a
             {{\Carbon\Carbon::parse($reserve->start_date)->format('d/m/Y')}} até {{\Carbon\Carbon::parse($reserve->end_date)->format('d/m/Y')}}.
         </p>
 
@@ -60,18 +60,12 @@
             {{-- KITS DA RESERVA --}}
             @foreach ($reserve_kits as $rk)
                 @php
-                    $kit = $kits->firstWhere('id', $rk->kit_id);
-                    
-                    // Vai buscar os LIAs atribuídos a este pedido de Kit na tabela pivot
-                    $assignedKitUnities = \Illuminate\Support\Facades\DB::table('kit_unity_reserve')
-                        ->join('kit_unity', 'kit_unity_reserve.kit_unity_id', '=', 'kit_unity.id')
-                        ->where('kit_unity_reserve.kit_reserve_id', $rk->id)
-                        ->pluck('kit_unity.lia_code');
-                    
-                    // Formata os LIAs (se houver vários, separa por vírgula)
-                    $liaKitText = $assignedKitUnities->count() > 0 
-                                  ? implode(', ', $assignedKitUnities->toArray()) 
-                                  : 'Pendente de Entrega';
+                    $kit = $rk->kit;
+                    $liaKitText = count($rk->assigned_unities) > 0
+                        ? implode(', ', array_map(function ($unity) {
+                            return $unity->lia_code;
+                        }, $rk->assigned_unities))
+                        : 'Pendente de Entrega';
                 @endphp
 
                 @if($kit)
@@ -87,18 +81,12 @@
             {{-- ITENS DA RESERVA --}}
             @foreach ($reserve_itens as $ri)
                 @php
-                    $item = $itens->firstWhere('id', $ri->item_id);
-
-                    // Vai buscar os LIAs atribuídos a este pedido de Item na tabela pivot
-                    $assignedUnities = \Illuminate\Support\Facades\DB::table('item_unity_reserve')
-                        ->join('item_unity', 'item_unity_reserve.item_unity_id', '=', 'item_unity.id')
-                        ->where('item_unity_reserve.item_reserve_id', $ri->id)
-                        ->pluck('item_unity.lia_code');
-                    
-                    // Formata os LIAs (se houver vários, separa por vírgula)
-                    $liaText = $assignedUnities->count() > 0 
-                               ? implode(', ', $assignedUnities->toArray()) 
-                               : 'Pendente de Entrega';
+                    $item = $ri->item;
+                    $liaText = count($ri->assigned_unities) > 0
+                        ? implode(', ', array_map(function ($unity) {
+                            return $unity->lia_code;
+                        }, $ri->assigned_unities))
+                        : 'Pendente de Entrega';
                 @endphp
 
                 @if($item)

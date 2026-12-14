@@ -2,18 +2,12 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\NodeApiException;
 use App\Http\Controllers\Controller;
-use App\Models\LiaSpace;
-use App\Models\SpaceItem;
-use App\Models\SpaceReserve;
-use App\Models\CostCenter;
-use App\Models\User;
-use App\Models\Item;
-use App\Models\Kit;
+use App\Services\NodeApiClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-
+use RuntimeException;
 
 class LiaSpaceController extends Controller
 {
@@ -27,98 +21,82 @@ class LiaSpaceController extends Controller
 
     public function getSpace(Request $request)
     {
-        $space = LiaSpace::where('space_code', $request->spaceID)->first();
-        if ($space == null) {
-            return response()->json(['space' => $space]);
+        if (!$request->filled('spaceID')) {
+            return response()->json(['space' => null]);
         }
-        return response()->json(['space' => $space, 'itens' => $space->itens]);
+
+        $response = app(NodeApiClient::class)->getAsUser(
+            'lia-space/detalhe/' . urlencode((string) $request->input('spaceID'))
+        );
+        $data = isset($response['data']) ? $response['data'] : [];
+        if (empty($data['space'])) {
+            return response()->json(['space' => null]);
+        }
+
+        return response()->json([
+            'space' => $data['space'],
+            'itens' => isset($data['itens']) ? $data['itens'] : [],
+        ]);
     }
 
-    public function reserve($id) {
-        // Verificar permissões do utilizador
+    public function reserve($id)
+    {
         if (Auth::user()->user_type_id != 1 && Auth::user()->user_type_id != 2) {
             return redirect('/');
         }
-    
-        // Procurar o espaço pelo código
-        $space = LiaSpace::where('space_code', $id)->first();
-    
-        if ($space == null) {
+
+        $response = app(NodeApiClient::class)->getAsUser('lia-space/detalhe/' . urlencode((string) $id));
+        $data = isset($response['data']) ? $response['data'] : [];
+        if (empty($data['space'])) {
             return response()->json(['error' => 'Espaço não encontrado.'], 404);
         }
-    
-        // Criar um "Request" falso para passar para o método getBolseiro
-        $mockRequest = new \Illuminate\Http\Request();
-        $mockRequest->merge(['spaceID' => $space->space_code]);
-    
-        // Obter o bolseiro usando o método getBolseiro
-        $bolseiroResponse = $this->getBolseiro($mockRequest);
-        $bolseiroData = json_decode($bolseiroResponse->getContent(), true); // Decodificar a resposta JSON
-    
-        // Verificar se há reservas ativas
-        if (!empty($bolseiroData['bolseiro'])) {
-            return view('admin.lia_space.reserve', [
-                'space' => $space,
-                'costCenters' => CostCenter::all(),
-                'users' => User::where('user_type_id', 5)->get(),
-                'currentReservation' => $bolseiroData['bolseiro'][0] // Passar a primeira reserva ativa
-            ]);
-        }
-    
-        // Caso não haja reservas, carregar o formulário vazio
-        return view('admin.lia_space.reserve', [
-            'space' => $space,
-            'costCenters' => CostCenter::all(),
-            'users' => User::where('user_type_id', 5)->get(),
+
+        $viewData = [
+            'space' => (object) $data['space'],
+            'costCenters' => collect(isset($data['costCenters']) ? $data['costCenters'] : [])->map(function ($row) {
+                return (object) $row;
+            }),
+            'users' => collect(isset($data['bolseiroUsers']) ? $data['bolseiroUsers'] : [])->map(function ($row) {
+                return (object) $row;
+            }),
             'start_date' => null,
             'end_date' => null,
-            'description' => null
-        ]);
-    }
-    
-    public function createReserve(Request $request, $id){
+            'description' => null,
+        ];
 
+        if (!empty($data['bolseiros'])) {
+            $viewData['currentReservation'] = $data['bolseiros'][0];
+        }
+
+        return view('admin.lia_space.reserve', $viewData);
+    }
+
+    public function createReserve(Request $request, $id)
+    {
         $request->validate([
             'description' => 'required',
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
-            'cost_center_id' => 'required|exists:cost_centers,id',
-            'occupant_id' => 'nullable|exists:users,id',
+            'cost_center_id' => 'required',
+            'occupant_id' => 'nullable',
             'occupant_email' => 'nullable|email',
         ]);
 
-        // Determinar o utilizador da reserva
-        $user = $request->occupant_email
-            ? $this->newUser($request) // Criar novo utilizador
-            : User::find($request->occupant_id);
-
-        if (!$user) {
-            return redirect('/admin/lia-space')->with('success', 'O utilizador selecionado não foi encontrado.');
+        try {
+            app(NodeApiClient::class)->postAsUser('lia-space/reservar/' . (int) $id, [
+                'description' => $request->input('description'),
+                'start_date' => $request->input('start_date'),
+                'end_date' => $request->input('end_date'),
+                'cost_center_id' => $request->input('cost_center_id'),
+                'occupant_id' => $request->input('occupant_id'),
+                'occupant_email' => $request->input('occupant_email'),
+                'origin' => 'admin',
+            ]);
+        } catch (NodeApiException $exception) {
+            return redirect('/admin/lia-space')->with('toast_error', $exception->getMessage());
+        } catch (RuntimeException $exception) {
+            return redirect('/admin/lia-space')->with('toast_error', $exception->getMessage());
         }
-        
-        $space = LiaSpace::where('id', $id)->first();
-
-        if (!$space) {
-            return redirect('/admin/lia-space')->with('success', 'O posto selecionado não foi encontrado.');
-        }
-
-        $reserve = SpaceReserve::create([
-            'description' => $request->description,
-            'start_date' => $request->start_date,
-            'end_date' => $request->end_date,
-            'cost' => $space->cost,
-            'occupant_id' => $user->id,
-            'user_id' => Auth::id(),
-            'space_code' => $space->space_code,
-        ]);
-
-        $reserve->liaSpace()->attach($space->id);
-        $reserve->users()->attach(Auth::id());
-
-        $costCenter = CostCenter::find($request->cost_center_id);
-        $costCenter->total_cost = $costCenter->total_cost + $space->cost;
-        $costCenter->total_debt = $costCenter->total_debt + $space->cost;
-        $costCenter->save();
 
         return redirect('/admin/lia-space')->with('success', 'Reserva realizada!');
     }
@@ -126,224 +104,122 @@ class LiaSpaceController extends Controller
     public function editBolseiro($id)
     {
         if (Auth::user()->user_type_id == 1 || Auth::user()->user_type_id == 2) {
-            $space = SpaceReserve::where('space_code', $id)->first();
-            if ($space == null) {
-                return response()->json(['space' => $space]);
+            $response = app(NodeApiClient::class)->getAsUser('lia-space/detalhe/' . urlencode((string) $id));
+            $data = isset($response['data']) ? $response['data'] : [];
+            if (empty($data['activeReserve'])) {
+                return response()->json(['space' => null]);
             }
 
-            // Buscar todos os users
-            $users = User::where('user_type_id', 5)->get();
-
-              // Buscar a reserva ativa para o espaço com base na data atual
-            $currentDate = now(); // Obtém a data atual
-            $space = SpaceReserve::where('space_code', $id)
-            ->where('start_date', '<=', $currentDate)
-            ->where('end_date', '>=', $currentDate)
-            ->first(); // Encontra a reserva ativa
-            
             return view('admin.lia_space.load', [
-                    'space' => $space,
-                    'costCenters' => CostCenter::all(),
-                    'users' => $users,
+                'space' => (object) $data['activeReserve'],
+                'costCenters' => collect(isset($data['costCenters']) ? $data['costCenters'] : [])->map(function ($row) {
+                    return (object) $row;
+                }),
+                'users' => collect(isset($data['bolseiroUsers']) ? $data['bolseiroUsers'] : [])->map(function ($row) {
+                    return (object) $row;
+                }),
             ]);
-
         }
         return redirect('/');
     }
 
     public function load(Request $request, $id)
     {
-        $space = SpaceReserve::where('space_code', $id)->first();
-        $user = User::find($request->occupant_id);
-
         $request->validate(
             [
                 'description' => 'required',
                 'start_date' => 'required',
                 'end_date' => 'required|after_or_equal:start_date',
-                'occupant_id' => 'nullable|exists:users,id',
+                'occupant_id' => 'required',
             ],
             [
                 'description.required' => 'A reserva deve ter uma descrição',
                 'start_date.required' => 'Insira a data de início',
-                'end_date.end_date.after_or_equal' => 'A data de término deve ser igual ou posterior à data de início',
-                'email.required' => 'Escolha um email',
+                'end_date.after_or_equal' => 'A data de término deve ser igual ou posterior à data de início',
+                'occupant_id.required' => 'Escolha um email',
             ]
         );
 
-        $space->update([
-            'description' => $request->description,
-            'start_date' => $request->start_date,
-            'end_date' => $request->end_date,
-            'occupant_id' => $user->id,
-            'user_id' => Auth::id(),
-        ]);
-
-        $space->save();
+        try {
+            app(NodeApiClient::class)->putAsUser('lia-space/reserva/' . urlencode((string) $id), [
+                'description' => $request->input('description'),
+                'start_date' => $request->input('start_date'),
+                'end_date' => $request->input('end_date'),
+                'occupant_id' => $request->input('occupant_id'),
+            ]);
+        } catch (RuntimeException $exception) {
+            return redirect('/admin/lia-space')->with('toast_error', $exception->getMessage());
+        }
 
         return redirect('/admin/lia-space')->with('toast_success', 'Reserva Atualizada!');
     }
 
     public function searchItens(Request $request)
     {
-        if ($request->ajax()) {
-            $output = '';
-
-            // Captura o valor da pesquisa
-            $search = $request->search;
-
-            if (!empty($search)) {
-                $itens = Item::where('nome', 'LIKE', '%' . $search . '%')
-                            ->orWhere('lia_code', 'LIKE', '%' . $search . '%')
-                            ->get();
-
-                $kits = Kit::where('name', 'LIKE', '%' . $search . '%')
-                            ->orWhere('lia_code', 'LIKE', '%' . $search . '%')
-                            ->get();
-
-                $combinedResults = $itens->merge($kits);
-            } else {
-                // Se não houver pesquisa, retornar todos os itens
-                $itens = Item::all();
-                $kits = Kit::all();
-
-                $combinedResults = $itens->merge($kits);
-            }
-
-            $count = 0;
-            // Constrói o HTML para cada item encontrado
-            if ($combinedResults->count() > 0) {
-                foreach ($combinedResults as $item) {
-                    // if ($count >= 5) {
-                    //     break; // Interrompe o loop após 5 iterações
-                    // }
-                    if ($item instanceof Item) {
-                        // Verifica se o item tem um nome
-                        $liaCodeHtml = $item->lia_code ? 
-                            '<span style="color:gray; font-size:0.8em; display:block;">' . htmlspecialchars($item->lia_code, ENT_QUOTES, 'UTF-8') . '</span>' 
-                            : '';
-    
-                        // Adiciona o tipo "Item" à sugestão
-                        $output .= '<div class="dropdown-item" data-id="' . $item->id . '" data-lia_code="' . $item->lia_code . '">' 
-                                . '<strong>Item: </strong>' . htmlspecialchars($item->nome, ENT_QUOTES, 'UTF-8') 
-                                . ' | ' . $liaCodeHtml 
-                                . '</div>';
-                    }
-    
-                    if ($item instanceof Kit) {
-                        // Verifica se o kit tem um nome
-                        $liaCodeHtml = $item->lia_code ? 
-                            '<span style="color:gray; font-size:0.8em; display:block;">' . htmlspecialchars($item->lia_code, ENT_QUOTES, 'UTF-8') . '</span>' 
-                            : '';
-    
-                        // Adiciona o tipo "Kit" à sugestão
-                        $output .= '<div class="dropdown-item" data-id="' . $item->id . '" data-lia_code="' . $item->lia_code . '">' 
-                                . '<strong>Kit: </strong>' . htmlspecialchars($item->name, ENT_QUOTES, 'UTF-8') 
-                                . ' | ' . $liaCodeHtml 
-                                . '</div>';
-                    }
-
-                    $count++;
-                }
-            } else {
-                $output = '<p>Nenhum item encontrado.</p>';
-            }
-
-            return response()->json($output);
+        if (!$request->ajax()) {
+            return null;
         }
+
+        $response = app(NodeApiClient::class)->getAsUser('lia-space/pesquisa-equipamentos', [
+            'search' => $request->input('search', ''),
+        ]);
+        $results = isset($response['data']) && is_array($response['data']) ? $response['data'] : [];
+
+        if (empty($results)) {
+            return response()->json('<p>Nenhum item encontrado.</p>');
+        }
+
+        $output = '';
+        foreach ($results as $entry) {
+            $liaCode = isset($entry['lia_code']) ? $entry['lia_code'] : '';
+            $liaCodeHtml = $liaCode !== ''
+                ? '<span style="color:gray; font-size:0.8em; display:block;">' . htmlspecialchars($liaCode, ENT_QUOTES, 'UTF-8') . '</span>'
+                : '';
+            $label = (isset($entry['type']) && $entry['type'] === 'kit') ? 'Kit: ' : 'Item: ';
+            $name = isset($entry['name']) ? $entry['name'] : '';
+
+            $output .= '<div class="dropdown-item" data-id="' . (int) $entry['id'] . '" data-lia_code="' . htmlspecialchars($liaCode, ENT_QUOTES, 'UTF-8') . '">'
+                . '<strong>' . $label . '</strong>' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8')
+                . ' | ' . $liaCodeHtml
+                . '</div>';
+        }
+
+        return response()->json($output);
     }
 
-    // public function searchItens(Request $request)
-    // {
-    //     if ($request->ajax()) {
-    //         $output = '';
-
-    //         // Captura o valor da pesquisa
-    //         $search = $request->search;
-
-    //         if (!empty($search)) {
-    //             $itens = Item::where('nome', 'LIKE', '%' . $search . '%')
-    //                         ->get();
-
-    //             $kits = Kit::where('name', 'LIKE', '%' . $search . '%')
-    //                         ->get();
-
-    //             $combinedResults = $itens->merge($kits);
-    //         } else {
-    //             // Se não houver pesquisa, retornar todos os itens
-    //             $itens = Item::all();
-    //             $kits = Kit::all();
-
-    //             $combinedResults = $itens->merge($kits);
-    //         }
-
-    //         $count = 0;
-    //         // Constrói o HTML para cada item encontrado
-    //         if ($combinedResults->count() > 0) {
-    //             foreach ($combinedResults as $item) {
-    //                 if ($count >= 5) {
-    //                     break; // Interrompe o loop após 5 iterações
-    //                 }
-    //                 if($item->nome != null){
-    //                     $output .= '<div class="dropdown-item" data-id="' . $item->id . '">' 
-    //                             . htmlspecialchars($item->nome, ENT_QUOTES, 'UTF-8') . '</div>';
-    //                 }
-
-    //                 $count++;
-    //             }
-    //         } else {
-    //             $output = '<p>Nenhum item encontrado.</p>';
-    //         }
-
-    //         return response()->json($output);
-    //     }
-    // }
-
-    public function getBolseiro(Request $request){
-        $today = \Carbon\Carbon::now();
-        $space = LiaSpace::where('space_code', $request->spaceID)->first();
-
-        if (!$space) {
+    public function getBolseiro(Request $request, $postoID = null)
+    {
+        $code = $postoID ?: ($request->input('postoID') ?: $request->input('spaceID'));
+        $response = app(NodeApiClient::class)->getAsUser('lia-space/detalhe/' . urlencode((string) $code));
+        $data = isset($response['data']) ? $response['data'] : [];
+        if (empty($data['space'])) {
             return response()->json(['error' => 'Espaço não encontrado.'], 404);
         }
 
-        $reservasComBolseiros = DB::table('space_reserves as sr')
-            ->join('lia_spaces as ls', 'ls.space_code', '=', 'sr.space_code') 
-            ->join('users as u', 'u.id', '=', 'sr.occupant_id')  // Junção com a tabela users
-            ->select(
-                'sr.description as description',
-                'sr.start_date as data_inicio',
-                'sr.end_date as data_fim',
-                'u.id as id',
-                'u.name as bolseiro',
-                'u.email as email'
-            )
-            ->where('sr.space_code', '=', $request->postoID)  // Filtro para o código do espaço
-            ->where('sr.start_date', '<=', $today)  // Apenas reservas ativas ou já iniciadas
-            ->where('sr.end_date', '>=', $today)  // Apenas reservas ainda válidas
-            ->get();
-    
+        $bolseiros = collect(isset($data['bolseiros']) ? $data['bolseiros'] : [])->map(function ($row) {
+            return (object) $row;
+        })->all();
 
-        return response()->json(['bolseiro' => $reservasComBolseiros]);
+        return response()->json(['bolseiro' => $bolseiros]);
     }
 
     public function edit($id)
     {
         if (Auth::user()->user_type_id == 1 || Auth::user()->user_type_id == 2) {
-            $space = LiaSpace::where('space_code', $id)->first();
-            if ($space == null) {
-                return response()->json(['space' => $space]);
+            $response = app(NodeApiClient::class)->getAsUser('lia-space/detalhe/' . urlencode((string) $id));
+            $data = isset($response['data']) ? $response['data'] : [];
+            if (empty($data['space'])) {
+                return response()->json(['space' => null]);
             }
 
-            // Buscar todos os users
-            $users = User::all();
-
-            $itens = SpaceItem::where('lia_space_id', $space->id)->get();
-            
             return view('admin.lia_space.edit', [
-                'space' => $space,
-                'itens' => $itens,
-                'users' => $users
+                'space' => (object) $data['space'],
+                'itens' => collect(isset($data['itens']) ? $data['itens'] : [])->map(function ($row) {
+                    return (object) $row;
+                }),
+                'users' => collect(isset($data['allUsers']) ? $data['allUsers'] : [])->map(function ($row) {
+                    return (object) $row;
+                }),
             ]);
         }
         return redirect('/');
@@ -382,49 +258,19 @@ class LiaSpaceController extends Controller
             ]
         );
 
-        $space = LiaSpace::create([
-            'description' => $request->description,
-            'pc' => $request->pc,
-            'teclado' => $request->teclado,
-            'rato' => $request->rato,
-            'lia_code' => $request->lia_code,
-            'cost' => $request->price,
-            'space_code' =>  $id
-        ]);
-
-        $space->save();
-
-    //   // Adiciona os itens ao espaço, se existirem
-    //     if (!empty($request->itens)) { 
-    //         foreach ($request->itens as $key => $item) { 
-    //             // Aqui estamos aceder os itens e os códigos LIA de maneira correta
-    //             SpaceItem::create([
-    //                 'lia_space_id' => $space->id,  // ID do espaço
-    //                 'lia_code' => $request->lia_codes[$key],  // Aceder o código LIA correspondente ao item
-    //                 'description' => $item  // Descrição do item
-    //             ]);
-    //         }
-    //     }
-
-        // Verificar se os itens estão disponíveis
-        if (!empty($request->itens)) { 
-            foreach ($request->itens as $key => $item) {
-
-                // Verificar se o item já está associado a um posto de trabalho
-                $itemInAnotherPost = SpaceItem::where('lia_code', $request->lia_codes[$key])
-                                            ->exists();
-
-                if ($itemInAnotherPost) {
-                    return redirect('/admin/lia-space/create/'.$id)->with('toast_error', 'O item já está associado a outro posto de trabalho.');
-                }
-
-                // Crie a ligação entre o item e o posto de trabalho
-                SpaceItem::create([
-                    'lia_space_id' => $space->id,  // ID do espaço
-                    'lia_code' => $request->lia_codes[$key],  // Aceder o código LIA correspondente ao item
-                    'description' => $item  // Descrição do item
-                ]);
-            }
+        try {
+            app(NodeApiClient::class)->postAsUser('lia-space/posto/' . urlencode((string) $id), [
+                'description' => $request->input('description'),
+                'pc' => $request->input('pc'),
+                'teclado' => $request->input('teclado'),
+                'rato' => $request->input('rato'),
+                'lia_code' => $request->input('lia_code'),
+                'cost' => $request->input('price'),
+                'itens' => $request->input('itens', []),
+                'lia_codes' => $request->input('lia_codes', []),
+            ]);
+        } catch (RuntimeException $exception) {
+            return redirect('/admin/lia-space/create/' . $id)->with('toast_error', $exception->getMessage());
         }
 
         return redirect('/admin/lia-space')->with('toast_success', 'Novo espaço criado');
@@ -432,8 +278,6 @@ class LiaSpaceController extends Controller
 
     public function update(Request $request, $id)
     {
-        $space = LiaSpace::where('space_code', $id)->first();
-
         $request->validate(
             [
                 'description' => 'required',
@@ -459,86 +303,20 @@ class LiaSpaceController extends Controller
             ]
         );
 
-        $space->update([
-            'description' => $request->description,
-            'pc' => $request->pc,
-            'teclado' => $request->teclado,
-            'rato' => $request->rato,
-            'lia_code' => $request->lia_code,
-            'cost' => $request->cost,
-            'space_code' =>  $id
-        ]);
-
-        $space->save();
-        
-        $itensAntigos = $space-> itens;
-        foreach ($itensAntigos as $item){
-            $item->delete();
-        }
-
-        // if($request->itens > 0){
-        //     foreach ($request->itens as $item) {
-        //         SpaceItem::create([
-        //             'lia_space_id' => $space->id,
-        //             'description' => $item
-        //         ]);
-        //     }
-        // }
-
-        // Verificar se os itens estão disponíveis
-        if (!empty($request->itens)) { 
-            foreach ($request->itens as $key => $item) {
-
-                // Verificar se o item já está associado a um posto de trabalho
-                $itemInAnotherPost = SpaceItem::where('lia_code', $request->lia_codes[$key])
-                                            ->exists();
-
-                if ($itemInAnotherPost) {
-                    return redirect('/admin/lia-space/'.$id.'/edit')->with('toast_error', 'O item já está associado a outro posto de trabalho.');
-                }
-
-                // Crie a ligação entre o item e o posto de trabalho
-                SpaceItem::create([
-                    'lia_space_id' => $space->id,  // ID do espaço
-                    'lia_code' => $request->lia_codes[$key],  // Aceder o código LIA correspondente ao item
-                    'description' => $item  // Descrição do item
-                ]);
-            }
-        }
-
-        $kitsAntigos = $space->kits ?? [];
-        foreach ($kitsAntigos as $kit) {
-            $kit->delete();
-        }
-
-        // if ($request->kits) {
-        //     foreach ($request->kits as $kit) {
-        //         SpaceItem::create([
-        //             'lia_space_id' => $space->id,
-        //             'description' => $kit,
-        //         ]);
-        //     }
-        // }
-
-        // Verificar se os kits estão disponíveis
-        if (!empty($request->kits)) { 
-            foreach ($request->kits as $key => $kit) {
-
-                // Verificar se o kit já está associado a um posto de trabalho
-                $itemInAnotherPost = SpaceItem::where('lia_code', $request->lia_codes[$key])
-                                            ->exists();
-
-                if ($itemInAnotherPost) {
-                    return redirect('/admin/lia-space/'.$id.'/edit')->with('toast_error', 'O kit já está associado a outro posto de trabalho.');
-                }
-
-                // Crie a ligação entre o item e o posto de trabalho
-                SpaceItem::create([
-                    'lia_space_id' => $space->id,  // ID do espaço
-                    'lia_code' => $request->lia_codes[$key],  // Aceder o código LIA correspondente ao kit
-                    'description' => $kit  // Descrição do kit
-                ]);
-            }
+        try {
+            app(NodeApiClient::class)->putAsUser('lia-space/posto/' . urlencode((string) $id), [
+                'description' => $request->input('description'),
+                'pc' => $request->input('pc'),
+                'teclado' => $request->input('teclado'),
+                'rato' => $request->input('rato'),
+                'lia_code' => $request->input('lia_code'),
+                'cost' => $request->input('cost'),
+                'itens' => $request->input('itens', []),
+                'kits' => $request->input('kits', []),
+                'lia_codes' => $request->input('lia_codes', []),
+            ]);
+        } catch (RuntimeException $exception) {
+            return redirect('/admin/lia-space/' . $id . '/edit')->with('toast_error', $exception->getMessage());
         }
 
         return redirect('/admin/lia-space')->with('toast_success', 'Espaço Atualizado!');
@@ -546,22 +324,6 @@ class LiaSpaceController extends Controller
 
     public function delete($id)
     {
-        $today = \Carbon\Carbon::now();
-
-        $space = LiaSpace::where('space_code', $id)->first();
-        
-        $reservations = SpaceReserve::where('space_code', $id)->get();
-        foreach ($reservations as $reserve) {
-            // Verificar se a data de término da reserva ainda não passou
-            if (\Carbon\Carbon::parse($reserve->end_date)->isFuture()) {
-                $reserve->end_date = $today; // Definir o 'end_date' como a data e hora atual
-                $reserve->save(); // Salvar a atualização
-            }
-        }
-        
-        $space->space_code = null;
-        $space->save();
-
-        return;
+        app(NodeApiClient::class)->deleteAsUser('lia-space/posto/' . urlencode((string) $id));
     }
 }

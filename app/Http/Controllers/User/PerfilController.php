@@ -2,214 +2,125 @@
 
 namespace App\Http\Controllers\User;
 
+use App\Exceptions\NodeApiException;
 use App\Http\Controllers\Controller;
-use App\Models\CostCenter;
-use App\Models\LiaSpace;
-use App\Models\SpaceReserve;
-use App\Models\Item;
-use App\Models\UserType;
-use App\Models\Reserve;
-use App\Models\User;
+use App\Services\NodeApiClient;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
-use App\Models\KitReserve;
-use App\Models\Kit;
-use App\Models\ItemReserve;
-
+use RuntimeException;
 
 class PerfilController extends Controller
 {
     public function index()
     {
-        return view('user.perfil.index', ['userTypes' => UserType::all()]);
+        return view('user.perfil.index', [
+            'userTypes' => $this->fetchUserTypes(),
+        ]);
     }
 
     public function reserves()
     {
+        $response = app(NodeApiClient::class)->getAsUser('reservas/historico');
+        $rows = isset($response['data']) && is_array($response['data']) ? $response['data'] : [];
 
-        $reservas = Reserve::orderBy('created_at', 'desc')->get();
+        $reserves = collect();
+        $reserveKits = collect();
+        $kitsById = [];
+        $reserveItens = collect();
+        $itensById = [];
 
-        foreach ($reservas as $reserve) {
-            if ($reserve->reserve_state_id == 7) {
-                $todaydate = date('Y-m-d');
-                if ($todaydate > $reserve->end_date) {
-                    $reserve->reserve_state_id = 4;
+        foreach ($rows as $row) {
+            $state = isset($row['reserve_state']) && is_array($row['reserve_state'])
+                ? (object) $row['reserve_state']
+                : (object) ['id' => $row['reserve_state_id'] ?? 1, 'description' => 'Pendente'];
+
+            $reserves->push((object) [
+                'id' => $row['id'],
+                'user_id' => $row['user_id'],
+                'description' => $row['description'] ?? '',
+                'start_date' => $row['start_date'] ?? null,
+                'end_date' => $row['end_date'] ?? null,
+                'reserve_state_id' => $row['reserve_state_id'] ?? 1,
+                'reserveState' => $state,
+            ]);
+
+            if (!empty($row['kit_reserves']) && is_array($row['kit_reserves'])) {
+                foreach ($row['kit_reserves'] as $kr) {
+                    $reserveKits->push((object) [
+                        'id' => $kr['id'] ?? null,
+                        'reserve_id' => $kr['reserve_id'],
+                        'kit_id' => $kr['kit_id'],
+                        'quantity' => $kr['quantity'] ?? 1,
+                    ]);
+                    if (!empty($kr['kit']) && is_array($kr['kit'])) {
+                        $kitsById[$kr['kit']['id']] = (object) $kr['kit'];
+                    }
                 }
-                $reserve->save();
+            }
+
+            if (!empty($row['item_reserves']) && is_array($row['item_reserves'])) {
+                foreach ($row['item_reserves'] as $ir) {
+                    $reserveItens->push((object) [
+                        'id' => $ir['id'] ?? null,
+                        'reserve_id' => $ir['reserve_id'],
+                        'item_id' => $ir['item_id'],
+                        'quantity' => $ir['quantity'] ?? 1,
+                    ]);
+                    if (!empty($ir['item']) && is_array($ir['item'])) {
+                        $itensById[$ir['item']['id']] = (object) $ir['item'];
+                    }
+                }
             }
         }
 
         return view('user.perfil.reserves', [
-            'reserves' => $reservas,
-            'reserve_kits' => KitReserve::all(),
-            'kits' => Kit::all(),
-            'reserve_itens' => ItemReserve::all(),
-            'itens' => Item::all()
+            'reserves' => $reserves,
+            'reserve_kits' => $reserveKits,
+            'kits' => collect(array_values($kitsById)),
+            'reserve_itens' => $reserveItens,
+            'itens' => collect(array_values($itensById)),
         ]);
     }
 
     public function edit()
     {
-        return view('user.perfil.edit', ['userTypes' => UserType::all()]);
+        return view('user.perfil.edit', [
+            'userTypes' => $this->fetchUserTypes(),
+        ]);
     }
 
     public function update(Request $request)
     {
-        $user = Auth::user();
+        $fields = [
+            'name' => $request->input('name', ''),
+            'phone' => $request->input('phone', ''),
+            'tipo_user' => $request->input('tipo_user', ''),
+            'curso' => $request->input('curso', ''),
+            'n_aluno' => $request->input('n_aluno', ''),
+        ];
+        $files = $request->hasFile('image') ? ['image' => $request->file('image')] : [];
 
-        if ($user->user_type_id == 6) {
-            //Se for um aluno
-            if ($request->tipo_user == 1) {
-                $request->validate(
-                    [
-                        'name' => 'required',
-                        'curso' => 'required',
-                        'phone' => 'required|unique:users,phone->ignore($user->phone)|digits_between:1,9',
-                        'n_aluno' => 'required|unique:users,phone->ignore($user->n_aluno)'
-                    ],
-                    [
-                        'name.required' => 'O utilizador deve ter um nome!',
-                        'phone.unique' => 'Já existe uma conta com este número de telemóvel!',
-                        'phone.digits_between' => 'O número de telemóvel deve ter no máximo 9 dígitos!',
-                        'curso.required' => 'Um aluno deve pertencer a um curso!',
-                        'n_aluno.required' => 'Um aluno deve ter um número!',
-                        'n_aluno.unique' => 'O número de aluno deve ser único!'
-                    ]
-                );
-
-                if ($request->image != null) {
-                    $imagePath = $request->file('image');
-                    $imageName = time() . '.' . $imagePath->getClientOriginalExtension();
-                    $path = $request->file('image')->storeAs('images/itens', $imageName, 'public');
-                } else {
-                    $path = $user->image;
-                }
-
-                $user->update([
-                    'name' => $request->name,
-                    'phone' => $request->phone,
-                    'n_aluno' => $request->n_aluno,
-                    'curso' => $request->curso,
-                    'tipo_user' => $request->tipo_user,
-                    'user_type_id' => 4,
-                    'image' => $path
-                ]);
-
-                $user->save();
-
-                return redirect(route('perfil.index'));
+        try {
+            app(NodeApiClient::class)->postMultipartAsUser('perfil/edit', $fields, $files);
+        } catch (NodeApiException $exception) {
+            $errors = $exception->getErrors();
+            if (!empty($errors)) {
+                return redirect()->back()->withErrors($errors)->withInput();
             }
-
-            $request->validate(
-                [
-                    'name' => 'required',
-                    'phone' => 'required|unique:users,phone->ignore($user->phone)|digits_between:1,9'
-                ],
-                [
-                    'name.required' => 'O utilizador deve ter um nome!',
-                    'phone.unique' => 'Já existe uma conta com este número de telemóvel!',
-                    'phone.digits_between' => 'O número de telemóvel deve ter no máximo 9 dígitos!'
-                ]
-            );
-    
-            if ($request->image != null) {
-                $imagePath = $request->file('image');
-                $imageName = time() . '.' . $imagePath->getClientOriginalExtension();
-                $path = $request->file('image')->storeAs('images/itens', $imageName, 'public');
-            } else {
-                $path = $user->image;
-            }
-    
-            $user->update([
-                'name' => $request->name,
-                'phone' => $request->phone,
-                'n_aluno' => $request->n_aluno,
-                'curso' => $request->curso,
-                'tipo_user' => $request->tipo_user,
-                'user_type_id' => 4,
-                'image' => $path
-            ]);
-    
-            $user->save();
-    
-            return redirect(route('perfil.index'));
-        } else {
-            //Se for um aluno
-            if ($request->tipo_user == 1) {
-                $request->validate(
-                    [
-                        'name' => 'required',
-                        'curso' => 'required',
-                        'phone' => 'required|unique:users,phone->ignore($user->phone)|digits_between:1,9',
-                        'n_aluno' => 'required|unique:users,phone->ignore($user->n_aluno)'
-                    ],
-                    [
-                        'name.required' => 'O utilizador deve ter um nome!',
-                        'phone.unique' => 'Já existe uma conta com este número de telemóvel!',
-                        'phone.digits_between' => 'O número de telemóvel deve ter no máximo 9 dígitos!',
-                        'curso.required' => 'Um aluno deve pertencer a um curso!',
-                        'n_aluno.required' => 'Um aluno deve ter um número!',
-                        'n_aluno.unique' => 'O número de aluno deve ser único!'
-                    ]
-                );
-
-                if ($request->image != null) {
-                    $imagePath = $request->file('image');
-                    $imageName = time() . '.' . $imagePath->getClientOriginalExtension();
-                    $path = $request->file('image')->storeAs('images/itens', $imageName, 'public');
-                } else {
-                    $path = $user->image;
-                }
-
-                $user->update([
-                    'name' => $request->name,
-                    'phone' => $request->phone,
-                    'n_aluno' => $request->n_aluno,
-                    'curso' => $request->curso,
-                    'tipo_user' => $request->tipo_user,
-                    'user_type_id' => $user->user_type_id,
-                    'image' => $path
-                ]);
-
-                $user->save();
-
-                return redirect(route('perfil.index'));
-            }
-
-            $request->validate(
-                [
-                    'name' => 'required',
-                    'phone' => 'required|unique:users,phone->ignore($user->phone)|digits_between:1,9'
-                ],
-                [
-                    'name.required' => 'O utilizador deve ter um nome!',
-                    'phone.unique' => 'Já existe uma conta com este número de telemóvel!',
-                    'phone.digits_between' => 'O número de telemóvel deve ter no máximo 9 dígitos!'
-                ]
-            );
-    
-            if ($request->image != null) {
-                $imagePath = $request->file('image');
-                $imageName = time() . '.' . $imagePath->getClientOriginalExtension();
-                $path = $request->file('image')->storeAs('images/itens', $imageName, 'public');
-            } else {
-                $path = $user->image;
-            }
-    
-            $user->update([
-                'name' => $request->name,
-                'phone' => $request->phone,
-                'n_aluno' => $request->n_aluno,
-                'curso' => $request->curso,
-                'tipo_user' => $request->tipo_user,
-                'user_type_id' => $user->user_type_id,
-                'image' => $path
-            ]);
-    
-            $user->save();
-    
-            return redirect(route('perfil.index'));
+            return redirect()->back()->withErrors(['phone' => $exception->getMessage()])->withInput();
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->withErrors(['name' => $exception->getMessage()])->withInput();
         }
+
+        return redirect(route('perfil.index'));
+    }
+
+    private function fetchUserTypes()
+    {
+        $response = app(NodeApiClient::class)->getAsUser('perfil/tipos-utilizador');
+        $rows = isset($response['data']) && is_array($response['data']) ? $response['data'] : [];
+
+        return collect($rows)->map(function ($row) {
+            return (object) $row;
+        });
     }
 }

@@ -2,124 +2,102 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\NodeApiException;
 use App\Http\Controllers\Controller;
-use App\Models\Disponibilidade;
+use App\Services\NodeApiClient;
 use Illuminate\Http\Request;
-use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 class DisponibilidadeController extends Controller
 {
     public function index()
     {
         if (Auth::user()->user_type_id == 1) {
-
-            $horariosExpirados = Disponibilidade::where('data_expiracao', '<', Carbon::now())->get();
-
-            foreach ($horariosExpirados as $horario) {
-                $horario->delete();
-            }
-
-            // Obter todos os horários
-            $horarios = Disponibilidade::all();
-            
-
-            // Agrupar os horários pelo campo 'entredatas'
+            $response = app(NodeApiClient::class)->getAsUser('admin/availability', ['purge_expired' => 1]);
             $agrupados = [];
-            foreach ($horarios as $horario) {
+            foreach ($response['data'] ?? [] as $row) {
+                $horario = (object) $row;
                 if ($horario->entredatas) {
-                    // Usar o campo 'entredatas' como chave para o agrupamento
                     $agrupados[$horario->entredatas] = $horario;
                 } else {
-                    // Adicionar horários não agrupados normalmente
                     $agrupados[] = $horario;
                 }
             }
-
-            // Converter o array associativo para um array simples
-            $horariosParaMostrar = array_values($agrupados);
-
-            return view('admin.disponibilidade.info', ['horarios' => $horariosParaMostrar]);
+            return view('admin.disponibilidade.info', ['horarios' => array_values($agrupados)]);
         }
         return redirect('/');
     }
-
 
     public function create()
     {
         if (Auth::user()->user_type_id == 1) {
-            return view('admin.disponibilidade.create', ['horarios' => Disponibilidade::all()]);
+            $response = app(NodeApiClient::class)->getAsUser('admin/availability');
+            return view('admin.disponibilidade.create', [
+                'horarios' => $this->objects($response['data'] ?? []),
+            ]);
         }
         return redirect('/');
     }
 
-
     public function edit($id)
     {
         if (Auth::user()->user_type_id == 1) {
-            $horario = Disponibilidade::findOrFail($id);
-            return view('admin.disponibilidade.edit', compact('horario'));
+            try {
+                $response = app(NodeApiClient::class)->getAsUser(
+                    'admin/availability/' . urlencode((string) $id)
+                );
+            } catch (NodeApiException $exception) {
+                return redirect('admin/disponibilidade')->with('toast_error', $exception->getMessage());
+            }
+            return view('admin.disponibilidade.edit', ['horario' => (object) $response['data']]);
         }
         return redirect('/');
     }
 
     public function update(Request $request, $id)
     {
-        $horario = Disponibilidade::findOrFail($id);
-
         $request->validate(
-            [
-                'descricao' => 'required'
-            ],
-            [
-                'descricao.required' => 'É necessário introduzir uma descrição!'
-            ]
+            ['descricao' => 'required'],
+            ['descricao.required' => 'É necessário introduzir uma descrição!']
         );
 
-        // Verificar se 'entredatas' não é nulo
-        if ($horario->entredatas !== null) {
-            // Atualizar todos os horários com o mesmo 'entredatas'
-            Disponibilidade::where('entredatas', $horario->entredatas)->update([
-                'descricao' => $request->descricao
-            ]);
+        try {
+            app(NodeApiClient::class)->putAsUser(
+                'admin/availability/' . urlencode((string) $id),
+                ['descricao' => $request->descricao]
+            );
+        } catch (NodeApiException $exception) {
+            return redirect()->back()->withInput()->with('toast_error', $exception->getMessage());
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->withInput()->with('toast_error', $exception->getMessage());
         }
-        $horario->update([
-            'descricao' => $request->descricao
-        ]);
-
-        $horario->save();
-
         return redirect()->route('disponibilidade.info')->with('toast_success', 'Horário Atualizado!');
     }
 
     public function destroy($id)
     {
-        $horario = Disponibilidade::find($id);
-
-        if ($horario) {
-            $entredatas = $horario->entredatas;
-
-            // Verificar se 'entredatas' não é nulo e eliminar horários relacionados
-            if ($entredatas !== null) {
-                Disponibilidade::where('entredatas', $entredatas)->delete();
-            }
-
-            // Eliminar o horário pelo ID recebido
-            $horario->delete();
-
-            return redirect('admin/disponibilidade')->with('toast_success', 'Horário eliminado!');
+        try {
+            app(NodeApiClient::class)->deleteAsUser(
+                'admin/availability/' . urlencode((string) $id)
+            );
+        } catch (NodeApiException $exception) {
+            return redirect('admin/disponibilidade')->with('toast_error', $exception->getMessage());
+        } catch (RuntimeException $exception) {
+            return redirect('admin/disponibilidade')->with('toast_error', $exception->getMessage());
         }
-
-        return redirect('admin/disponibilidade')->with('toast_error', 'Horário não encontrado.');
+        return redirect('admin/disponibilidade')->with('toast_success', 'Horário eliminado!');
     }
-
 
     public function destroyAll()
     {
-        // Excluir todos os horários de disponibilidade
-        Disponibilidade::truncate();
-
+        try {
+            app(NodeApiClient::class)->deleteAsUser('admin/availability');
+        } catch (NodeApiException $exception) {
+            return redirect('admin/disponibilidade')->with('toast_error', $exception->getMessage());
+        } catch (RuntimeException $exception) {
+            return redirect('admin/disponibilidade')->with('toast_error', $exception->getMessage());
+        }
         return redirect('admin/disponibilidade')->with('toast_success', 'Horários Eliminados!');
     }
 
@@ -127,18 +105,18 @@ class DisponibilidadeController extends Controller
     {
         $request->validate(
             [
-                'tipo' => 'required',
+                'tipo' => 'required|in:unico,recorrente,entredatas',
                 'descricao' => 'required',
-                'data' => 'required_if:tipo,unico|unique:disponibilidade,data|nullable',
+                'data' => 'required_if:tipo,unico|date|nullable',
                 'dia_semana' => 'required_if:tipo,recorrente|integer|between:0,6|nullable',
                 'semanas' => 'required_if:tipo,recorrente|integer|min:1|nullable',
                 'data_inicio' => 'required_if:tipo,entredatas|date|before_or_equal:data_fim|nullable',
-                'data_fim' => 'required_if:tipo,entredatas|date|after_or_equal:data_inicio|nullable'
+                'data_fim' => 'required_if:tipo,entredatas|date|after_or_equal:data_inicio|nullable',
             ],
             [
                 'tipo.required' => 'É necessário escolher um tipo de horário!',
+                'tipo.in' => 'É necessário escolher um tipo de horário válido!',
                 'data.required_if' => 'É necessário introduzir uma data!',
-                'data.unique' => 'Já existe um horário com esta data!',
                 'dia_semana.required_if' => 'É necessário escolher um dia da semana!',
                 'dia_semana.integer' => 'O dia da semana deve ser um número válido!',
                 'dia_semana.between' => 'O dia da semana deve estar entre 0 (Domingo) e 6 (Sábado)!',
@@ -151,107 +129,37 @@ class DisponibilidadeController extends Controller
                 'data_fim.required_if' => 'É necessário introduzir uma data de fim!',
                 'data_fim.date' => 'A data de fim deve ser uma data válida!',
                 'data_fim.after_or_equal' => 'A data de fim deve ser depois ou igual à data de início!',
-                'descricao.required' => 'É necessário introduzir uma descrição!'
+                'descricao.required' => 'É necessário introduzir uma descrição!',
             ]
         );
 
-        if ($request->tipo == 'unico') {
-            // Processar a data única
-            Disponibilidade::create([
-                'data' => $request->data,
+        try {
+            app(NodeApiClient::class)->postAsUser('admin/availability', [
+                'tipo' => $request->tipo,
                 'descricao' => $request->descricao,
-                'data_expiracao' => Carbon::parse($request->data)->addWeek(), // Expira uma semana após a data
-                'entredatas' => null
+                'data' => $request->data,
+                'dia_semana' => $request->dia_semana,
+                'semanas' => $request->semanas,
+                'data_inicio' => $request->data_inicio,
+                'data_fim' => $request->data_fim,
             ]);
-
-            return redirect('admin/disponibilidade')->with('toast_success', 'Horário Criado');
-        } else if ($request->tipo == 'recorrente') {
-            // Processar a data recorrente
-            $diaSemana = $request->dia_semana;
-            $descricao = $request->descricao;
-            $semanas = $request->semanas;
-
-            // Mapear o dia da semana numérico para uma string correspondente
-            $diasDaSemana = [
-                0 => 'Sunday',
-                1 => 'Monday',
-                2 => 'Tuesday',
-                3 => 'Wednesday',
-                4 => 'Thursday',
-                5 => 'Friday',
-                6 => 'Saturday',
-            ];
-            // A data inicial será a primeira ocorrência do dia da semana escolhido a partir de hoje
-            $dataInicial = Carbon::now()->next($diasDaSemana[$diaSemana]);
-
-            $horarios = [];
-            $maxIterations = $semanas; // Limite para evitar loop infinito
-
-            for ($i = 0; $i < $maxIterations; $i++) {
-                $data = $dataInicial->copy()->addWeeks($i);
-                // Verificar se já existe um horário com esta data
-                $existingHorario = Disponibilidade::where('data', $data->toDateString())->first();
-
-                if (!$existingHorario) {
-                    // Definir a data de expiração para cada horário recorrente
-                    $dataExpiracao = $data->copy()->addWeek(); // Expira uma semana após a data
-
-                    $horarios[] = [
-                        'data' => $data->toDateString(),
-                        'descricao' => $descricao,
-                        'data_expiracao' => $dataExpiracao,
-                        'entredatas' => null
-                    ];
-                }
+        } catch (NodeApiException $exception) {
+            if ($exception->getCode() === 422 && !empty($exception->getErrors())) {
+                return redirect()->back()->withInput()->withErrors($exception->getErrors());
             }
-
-            if (count($horarios)) {
-                Disponibilidade::insert($horarios);
-            }
-
-            return redirect('admin/disponibilidade')->with('toast_success', 'Horários Criados');
-        } else if ($request->tipo == 'entredatas') {
-            // Processar datas entre intervalo
-            $dataInicio = Carbon::parse($request->data_inicio);
-            $dataFim = Carbon::parse($request->data_fim);
-            $descricao = $request->descricao;
-            $descricaoDatas = Carbon::parse($dataInicio)->format('d/m/Y') . ' até ' . Carbon::parse($dataFim)->format('d/m/Y');
-
-            $horarios = [];
-
-            $datasCriadas = [];
-
-            for ($date = $dataInicio; $date->lte($dataFim); $date->addDay()) {
-
-            if ($date->isWeekend()) {
-                continue;
-            }
-                $existingHorario = Disponibilidade::where('data', $date->toDateString())->first();
-
-                if (!$existingHorario) {
-                    // Definir a data de expiração para cada horário entre datas
-                    $dataExpiracao = $date->copy()->addWeek(); // Expira uma semana após a data
-
-                    $horarios[] = [
-                        'data' => $date->toDateString(),
-                        'descricao' => $descricao,
-                        'data_expiracao' => $dataExpiracao,
-                        'entredatas' => $descricaoDatas
-                    ];
-
-                    // Adicionar a data ao array de datas criadas
-                    $datasCriadas[] = $date->toDateString();
-                }
-            }
-
-            if (count($horarios)) {
-                Disponibilidade::insert($horarios);
-            }
-
-            // Logar as datas criadas
-            Log::info('Datas criadas:', $datasCriadas);
-
-            return redirect('admin/disponibilidade')->with('toast_success', 'Horários Criados');
+            return redirect()->back()->withInput()->with('toast_error', $exception->getMessage());
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->withInput()->with('toast_error', $exception->getMessage());
         }
+
+        $message = $request->tipo === 'unico' ? 'Horário Criado' : 'Horários Criados';
+        return redirect('admin/disponibilidade')->with('toast_success', $message);
+    }
+
+    private function objects(array $rows)
+    {
+        return collect($rows)->map(function ($row) {
+            return (object) $row;
+        });
     }
 }
