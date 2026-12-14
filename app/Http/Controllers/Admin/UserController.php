@@ -2,26 +2,37 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\NodeApiException;
 use App\Http\Controllers\Controller;
-use App\Models\Permission;
-use App\Models\User;
-use App\Models\Reserve;
-use App\Models\UserType;
+use App\Services\NodeApiClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use RuntimeException;
 
 class UserController extends Controller
 {
-    public function index(){
+    public function index()
+    {
         if (Auth::user()->user_type_id == 1 || Auth::user()->user_type_id == 2) {
-            return view('admin.users.index', ['users' => User::all()]);
+            $response = app(NodeApiClient::class)->getAsUser('admin/users');
+            return view('admin.users.index', ['users' => $this->objects($response['data'] ?? [])]);
         }
         return redirect('/');
     }
 
-    public function show($id){
+    public function show($id)
+    {
         if (Auth::user()->user_type_id == 1 || Auth::user()->user_type_id == 2) {
-            return view('admin.users.show', ['user' => User::find($id), 'reserves'=>Reserve::all()]);
+            try {
+                $response = app(NodeApiClient::class)->getAsUser('admin/users/' . urlencode((string) $id));
+            } catch (NodeApiException $exception) {
+                return redirect('/admin/users')->with('toast_error', $exception->getMessage());
+            }
+            $data = $response['data'] ?? [];
+            return view('admin.users.show', [
+                'user' => (object) $data['user'],
+                'reserves' => $this->objects($data['reserves'] ?? []),
+            ]);
         }
         return redirect('/');
     }
@@ -29,9 +40,15 @@ class UserController extends Controller
     public function edit($id)
     {
         if (Auth::user()->user_type_id == 1 || Auth::user()->user_type_id == 2) {
+            try {
+                $response = app(NodeApiClient::class)->getAsUser('admin/users/' . urlencode((string) $id));
+            } catch (NodeApiException $exception) {
+                return redirect('/admin/users')->with('toast_error', $exception->getMessage());
+            }
+            $data = $response['data'] ?? [];
             return view('admin.users.edit', [
-                'user' => User::find($id),
-                'user_types' => UserType::all()
+                'user' => (object) $data['user'],
+                'user_types' => $this->objects($data['user_types'] ?? []),
             ]);
         }
         return redirect('/');
@@ -39,15 +56,25 @@ class UserController extends Controller
 
     public function update(Request $request, $id)
     {
-        $user = User::find($id);
-        $n_gestores = User::where('user_type_id', '=', 1)->count();
-
-        if($n_gestores==1 && $user->user_type_id == 1){
-            return redirect(route('user.edit', $user->id))->with('toast_error', 'É necessário existir pelo menos 1 gestor!');
-        }else{
-            $user->update(['user_type_id' => $request->user_type_id]);
-            $user->save();
-            return redirect(route('user.show', $user->id));
+        try {
+            app(NodeApiClient::class)->putAsUser('admin/users/' . urlencode((string) $id), [
+                'user_type_id' => $request->input('user_type_id'),
+            ]);
+        } catch (NodeApiException $exception) {
+            if ($exception->getCode() === 409) {
+                return redirect(route('user.edit', $id))->with('toast_error', $exception->getMessage());
+            }
+            return redirect(route('user.edit', $id))->withInput()->with('toast_error', $exception->getMessage());
+        } catch (RuntimeException $exception) {
+            return redirect(route('user.edit', $id))->withInput()->with('toast_error', $exception->getMessage());
         }
+        return redirect(route('user.show', $id));
+    }
+
+    private function objects(array $rows)
+    {
+        return collect($rows)->map(function ($row) {
+            return (object) $row;
+        });
     }
 }
