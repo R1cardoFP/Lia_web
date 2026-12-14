@@ -4,9 +4,8 @@ const {
   detalheItem,
   datasEsgotadas,
 } = require('../controllers/catalog.controller');
-const { requireSanctumToken } = require('../middleware/sanctum.middleware');
 const router = express.Router();
-router.get('/catalogo', requireSanctumToken, catalogo);
-router.get('/item/:id/datas-esgotadas', requireSanctumToken, datasEsgotadas);
-router.get('/item/:id', requireSanctumToken, detalheItem);
+router.get('/catalogo', catalogo);
+router.get('/item/:id/datas-esgotadas', datasEsgotadas);
+router.get('/item/:id', detalheItem);
 module.exports = router;

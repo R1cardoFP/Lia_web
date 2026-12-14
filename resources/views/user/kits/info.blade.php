@@ -1,7 +1,6 @@
 @extends('index')
 
 @section('content')
-<link href="/css/custom.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shepherd.js/dist/css/shepherd.css">
 <script src="https://cdn.jsdelivr.net/momentjs/latest/moment.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pikaday/pikaday.js"></script>
@@ -31,7 +30,13 @@
         <div class="card-body">
             <div class="row">
                 <div class="col-12 col-sm-6 mb-1">
-                    <img src="../{{ $kit->image }}" width="100%" style="border-radius:10px;">
+                    @include('user.partials.catalog-image', [
+                        'image' => $kit->image,
+                        'alt' => $kit->name,
+                        'classes' => 'w-100',
+                        'imageStyle' => 'border-radius: 10px;',
+                        'placeholderStyle' => 'min-height: 320px; border-radius: 10px;',
+                    ])
                 </div>
                 <div class="col-12 col-sm-6">
                     <h3 class="my-3">{{ $kit->name }}</h3>

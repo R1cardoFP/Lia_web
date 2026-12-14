@@ -8,27 +8,28 @@ use App\Models\Kit;
 use App\Models\KitReserve;
 use App\Models\Reserve;
 use App\Http\Controllers\Controller;
-use App\Models\ItemCategorie;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use App\Models\ItemUnity;
 use Carbon\Carbon;
+use App\Services\NodeApiClient;
 
 
 class ItemController extends Controller
 {
-    public function index($id, Request $request)
+    public function index(Request $request, $id)
     {
-        return $this->disponivel($id, $request);
+        return $this->disponivel($request, $id);
     }
 
     // 1. PÁGINA: TODOS OS ITENS
-    public function all($id, Request $request)
+    public function all(Request $request, $id)
     {
-        $items = $this->getItensComStockFiltrado($id, $request->search, 'all');
-        $category = ItemCategorie::findOrFail($id);
+        $catalog = $this->getItensDoNode($id, $request->search, 'all');
+        $items = $catalog['items'];
+        $category = $catalog['category'];
 
         if ($request->ajax()) {
             return response()->json($this->gerarHtmlParaPesquisa($items));
@@ -41,10 +42,11 @@ class ItemController extends Controller
     }
 
     // 2. PÁGINA: ITENS DISPONÍVEIS
-    public function disponivel($id, Request $request)
+    public function disponivel(Request $request, $id)
     {
-        $items = $this->getItensComStockFiltrado($id, $request->search, 'available');
-        $category = ItemCategorie::findOrFail($id);
+        $catalog = $this->getItensDoNode($id, $request->search, 'available');
+        $items = $catalog['items'];
+        $category = $catalog['category'];
 
         if ($request->ajax()) {
             return response()->json($this->gerarHtmlParaPesquisa($items));
@@ -57,10 +59,11 @@ class ItemController extends Controller
     }
 
     // 3. PÁGINA: ITENS INDISPONÍVEIS
-    public function indisponivel($id, Request $request)
+    public function indisponivel(Request $request, $id)
     {
-        $items = $this->getItensComStockFiltrado($id, $request->search, 'unavailable');
-        $category = ItemCategorie::findOrFail($id);
+        $catalog = $this->getItensDoNode($id, $request->search, 'unavailable');
+        $items = $catalog['items'];
+        $category = $catalog['category'];
 
         if ($request->ajax()) {
             return response()->json($this->gerarHtmlParaPesquisa($items));
@@ -72,6 +75,49 @@ class ItemController extends Controller
         ]);
     }
 
+
+    /**
+     * Carrega as listagens e a disponibilidade através da API Node.
+     */
+    private function getItensDoNode($categoriaId, $search = null, $filter = 'all')
+    {
+        $parameters = [
+            'categoria_id' => $categoriaId,
+            'search' => $search ?? '',
+        ];
+        $reserve = session('reserve');
+        $startDate = data_get($reserve, 'start_date');
+        $endDate = data_get($reserve, 'end_date');
+        if ($startDate && $endDate) {
+            $parameters['start_date'] = Carbon::parse($startDate)->format('Y-m-d');
+            $parameters['end_date'] = Carbon::parse($endDate)->format('Y-m-d');
+            $parameters['ciclica_id'] = data_get($reserve, 'ciclica_id', 1);
+        }
+
+        $response = app(NodeApiClient::class)->getCatalog($parameters);
+        $data = $response['data'] ?? [];
+        $category = collect($data['categorias'] ?? [])
+            ->first(function ($item) use ($categoriaId) {
+                return (int) $item['id'] === (int) $categoriaId;
+            });
+        if (!$category) {
+            abort(404);
+        }
+
+        $items = collect($data['itens'] ?? [])->filter(function ($item) use ($filter) {
+            $available = (int) ($item['item_unities_count'] ?? 0);
+            return $filter === 'available' ? $available > 0
+                : ($filter === 'unavailable' ? $available <= 0 : true);
+        })->map(function ($item) {
+            $item['quantidade_disponivel'] = (int) ($item['item_unities_count'] ?? 0);
+            return (object) $item;
+        })->values();
+
+        return [
+            'items' => $items,
+            'category' => (object) $category,
+        ];
+    }
 
     /**
      * MOTOR CENTRAL: Busca o stock filtrando por pesquisa, disponibilidade e calendário
@@ -182,10 +228,14 @@ class ItemController extends Controller
         if ($items->count() > 0) {
             foreach ($items as $item) {
                 $txtDisponivel = session()->has('reserve') ? ' (Disp: ' . $item->quantidade_disponivel . ')' : '';
+                $imageHtml = view('user.partials.catalog-image', [
+                    'image' => $item->image,
+                    'alt' => $item->nome,
+                ])->render();
 
                 $output .= '<div class="col mb-5">
                     <div class="card h-100 kit-card" id="item">
-                        <img class="card-img-top rounded-top" src="../../' . $item->image . '" alt="..." />
+                        ' . $imageHtml . '
                         <div class="card-body p-4">
                             <div class="text-center">
                                 <h5 class="fw-bolder">' . htmlspecialchars($item->nome) . $txtDisponivel . '</h5>
@@ -195,7 +245,7 @@ class ItemController extends Controller
                         </div>
                         <div class="card-footer p-4 pt-0 border-top-0 bg-transparent">
                             <div class="text-center">
-                                <a class="btn btn-outline-dark mt-auto" href="/item/' . $item->id . '" style="width: 140px;">Ver Detalhes</a>
+                                <a class="btn btn-outline-dark mt-auto" href="' . htmlspecialchars(url('/item/' . $item->id), ENT_QUOTES, 'UTF-8') . '" style="width: 140px;">Ver Detalhes</a>
                             </div>
                         </div>
                     </div>
@@ -214,77 +264,83 @@ class ItemController extends Controller
 
 
     public function show($id)
-{
-    // 1. Procura o item ou falha se não existir
-    $item = Item::findOrFail($id);
-    
-    // Conta quantas unidades físicas ativas este item tem no total
-    $itemCount = DB::table('item_unity')
-        ->where('item_id', $item->id)
-        ->where('item_unity_state_id', 1)
-        ->count();
-
-    $quantidadeDisponivel = $itemCount; // Por defeito, assume o total físico
-
-    if (session()->has('reserve')) {
-        // Vai buscar a lista de todos os itens já filtrados por data
-        $itemsFiltrados = $this->getItensComStockFiltrado($item->categoria_id);
-        
-        // Procura o item atual dentro dessa lista filtrada
-        $itemNoPeriodo = $itemsFiltrados->firstWhere('id', $id);
-        
-        // Se o encontrar, a quantidade disponível passa a ser o stock real calculado para as datas da sessão
-        $quantidadeDisponivel = $itemNoPeriodo ? $itemNoPeriodo->quantidade_disponivel : 0;
-    }
-    
-    $today = Carbon::today();
-
-    // 2. Procura todas as reservas futuras ou em andamento que usem este item específico
-    $reservas = DB::table('item_reserve')
-        ->join('reserves', 'item_reserve.reserve_id', '=', 'reserves.id')
-        ->where('item_reserve.item_id', $id)
-        ->whereIn('reserves.reserve_state_id', [1, 2, 4, 7])
-        ->whereDate('reserves.end_date', '>=', $today)
-        ->select('reserves.start_date', 'reserves.end_date', 'item_reserve.quantity', 'reserves.ciclica_id')
-        ->get();
-
-    // 3. Mapeia a ocupação diária para o calendário visual do item
-    $ocupacaoPorDia = [];
-    foreach ($reservas as $reserva) {
-        $inicio = Carbon::parse($reserva->start_date);
-        $fim = Carbon::parse($reserva->end_date);
-
-        while ($inicio <= $fim) {
-            $ciclicaId = (int)$reserva->ciclica_id;
-
-            // Lógica Cíclica: Se for normal (1) OU se a regra cíclica coincidir com o dia da semana atual
-            if ($ciclicaId === 1 || $inicio->dayOfWeek === ($ciclicaId - 2)) {
-                $dia = $inicio->format('Y-m-d');
-                $ocupacaoPorDia[$dia] = ($ocupacaoPorDia[$dia] ?? 0) + $reserva->quantity;
+    {
+        $client = app(NodeApiClient::class);
+        $parameters = $this->reservationParameters();
+        try {
+            $response = $client->get('item/' . $id, $parameters);
+        } catch (\RuntimeException $exception) {
+            if ($exception->getCode() === 404) {
+                abort(404);
             }
-            $inicio->addDay();
+            throw $exception;
         }
+
+        $data = $response['data'] ?? null;
+        if (!is_array($data) || !empty($data['is_kit'])) {
+            abort(404);
+        }
+
+        $item = (object) [
+            'id' => $data['id'],
+            'categoria_id' => $data['categoria_id'] ?? null,
+            'nome' => $data['nome'] ?? '',
+            'model' => $data['model'] ?? null,
+            'image' => $data['image'] ?? null,
+            'observation' => $data['observacao'] ?? null,
+            'acessorio' => $data['acessorios'] ?? null,
+            'price_day' => $data['price_day'] ?? 0,
+            'itemCategorie' => (object) [
+                'description' => $data['categoria'] ?? 'Geral',
+            ],
+        ];
+
+        $availability = $client->get('item/' . $id . '/datas-esgotadas', [
+            'tipo' => 'item',
+        ]);
+        $availabilityData = $availability['data'] ?? [];
+
+        return view('user.itens.info', [
+            'item' => $item,
+            'itemCount' => (int) ($availabilityData['total'] ?? 0),
+            'quantidadeDisponivel' => (int) ($data['quantidade'] ?? 0),
+            'reservas' => $this->formatExhaustedDates($availabilityData['dias'] ?? []),
+        ]);
     }
 
-    // 4. Formata os dias totalmente esgotados para o Flatpickr/calendário da View
-    $reservasFormatted = [];
-    foreach ($ocupacaoPorDia as $dia => $ocupados) {
-        // Bloqueia o dia no calendário visual apenas se a soma das quantidades reservadas esgotar o stock físico
-        if ($ocupados >= $itemCount) {
-            $reservasFormatted[] = [
-                'start_date' => Carbon::parse($dia)->format('d/m/Y'),
-                'end_date'   => Carbon::parse($dia)->format('d/m/Y')
+    private function reservationParameters()
+    {
+        $reserve = session('reserve');
+        $startDate = data_get($reserve, 'start_date');
+        $endDate = data_get($reserve, 'end_date');
+        if (!$startDate || !$endDate) {
+            return [];
+        }
+
+        return [
+            'start_date' => Carbon::parse($startDate)->format('Y-m-d'),
+            'end_date' => Carbon::parse($endDate)->format('Y-m-d'),
+            'ciclica_id' => data_get($reserve, 'ciclica_id', 1),
+        ];
+    }
+
+    private function formatExhaustedDates(array $days)
+    {
+        $reservas = [];
+        foreach ($days as $date => $availability) {
+            if (empty($availability['esgotado'])) {
+                continue;
+            }
+
+            $formattedDate = Carbon::parse($date)->format('d/m/Y');
+            $reservas[] = [
+                'start_date' => $formattedDate,
+                'end_date' => $formattedDate,
+                'ciclica_id' => 1,
             ];
         }
-    }
 
-    // 5. Retorna a view de detalhes do item com as variáveis adaptadas
-    return view('user.itens.info', [
-        'item' => $item,
-        'itemCount' => $itemCount,
-        'quantidadeDisponivel' => $quantidadeDisponivel,
-        'reservas' => $reservasFormatted,
-    ]);
-}
+        return $reservas;
+    }
 
 }
