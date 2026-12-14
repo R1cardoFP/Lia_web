@@ -1,15 +1,18 @@
-# Ambiente e Configurações Sensíveis
+# Ambiente e configurações sensíveis
 .env
 .env.backup
 .env.production
+/frontend/.env
+/frontend/.env.*
+!/frontend/.env.example
+/api/.env
+/api/.env.*
+!/api/.env.example
 
 # Dependências (nunca subir as pastas de pacotes)
-/vendor
-/node_modules
-/node-api/node_modules
-/node-api/.env
-/node-api/.env.*
-!/node-api/.env.example
+/frontend/vendor
+/frontend/node_modules
+/api/node_modules
 
 # Ficheiros de Sistema e IDE
 .phpunit.result.cache
@@ -20,20 +23,20 @@ Homestead.yaml
 auth.json
 
 # Logs e Cache de Runtime
-/storage/*.key
-/storage/framework/cache/data/*
-/storage/framework/sessions/*
-/storage/framework/testing/*
-/storage/framework/views/*
-/storage/logs/*
+/frontend/storage/*.key
+/frontend/storage/framework/cache/data/*
+/frontend/storage/framework/sessions/*
+/frontend/storage/framework/testing/*
+/frontend/storage/framework/views/*
+/frontend/storage/logs/*
 
 # Compilação de Assets (Vite/Mix)
-/public/build
-/public/hot
-/public/storage
+/frontend/public/build
+/frontend/public/hot
+/frontend/public/storage
 
 # Artefactos da API Node
-/node-api/dist
-/node-api/build
-/node-api/coverage
-/node-api/.nyc_output
+/api/dist
+/api/build
+/api/coverage
+/api/.nyc_output
