@@ -354,6 +354,21 @@ async function getReservationHistory(request, response) {
       return response.status(200).json({ status: 'success', data: [] });
     }
 
+    const hoje = new Date().toISOString().slice(0, 10);
+    const atrasadasIds = reservations
+      .filter((r) => Number(r.reserve_state_id) === 7 && r.end_date && String(r.end_date).slice(0, 10) < hoje)
+      .map((r) => r.id);
+    if (atrasadasIds.length > 0) {
+      await pool.query(
+        `UPDATE reserves SET reserve_state_id = 4, updated_at = CURRENT_TIMESTAMP
+          WHERE id IN (${atrasadasIds.map(() => '?').join(', ')})`,
+        atrasadasIds,
+      );
+      reservations.forEach((r) => {
+        if (atrasadasIds.includes(r.id)) r.reserve_state_id = 4;
+      });
+    }
+
     const reservationIds = reservations.map((reservation) => reservation.id);
     const placeholders = reservationIds.map(() => '?').join(', ');
     const stateIds = [...new Set(reservations.map((reservation) => reservation.reserve_state_id))];

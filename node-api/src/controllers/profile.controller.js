@@ -29,9 +29,11 @@ async function removeFile(filePath) {
 
 async function updateProfile(request, response) {
   const body = request.body ?? {};
+  const tipoProvided = isProvided(body, 'tipo_user') && String(body.tipo_user).trim() !== '';
   const phoneProvided = isProvided(body, 'phone');
   const phone = phoneProvided ? String(body.phone).trim() : request.user.phone;
-  if (phoneProvided && !/^\d{9}$/.test(phone)) {
+
+  if (!tipoProvided && phoneProvided && !/^\d{9}$/.test(phone)) {
     try {
       await removeFile(request.file?.path);
     } catch (error) {
@@ -44,22 +46,93 @@ async function updateProfile(request, response) {
   }
 
   const values = {
-    name: isProvided(body, 'name') ? body.name : request.user.name,
+    name: isProvided(body, 'name') ? String(body.name).trim() : request.user.name,
     phone,
     curso: isProvided(body, 'curso') ? body.curso : request.user.curso,
     n_aluno: isProvided(body, 'n_aluno') ? body.n_aluno : request.user.n_aluno,
     image: request.file ? `profiles/${request.file.filename}` : request.user.image,
   };
 
+  if (tipoProvided) {
+    const tipoUser = Number(body.tipo_user);
+    const errors = {};
+    if (!values.name) {
+      errors.name = ['O utilizador deve ter um nome!'];
+    }
+    if (!phone || !/^\d{9}$/.test(String(phone))) {
+      errors.phone = ['O número de telemóvel deve conter exatamente 9 dígitos!'];
+    }
+    if (tipoUser === 1) {
+      if (!values.curso || String(values.curso).trim() === '') {
+        errors.curso = ['Um aluno deve pertencer a um curso!'];
+      }
+      if (!values.n_aluno || String(values.n_aluno).trim() === '') {
+        errors.n_aluno = ['Um aluno deve ter um número!'];
+      }
+    }
+
+    if (!errors.phone) {
+      const [dupPhone] = await pool.query(
+        'SELECT id FROM users WHERE phone = ? AND id <> ? LIMIT 1',
+        [phone, request.user.id],
+      );
+      if (dupPhone.length > 0) {
+        errors.phone = ['Já existe uma conta com este número de telemóvel!'];
+      }
+    }
+    if (tipoUser === 1 && !errors.n_aluno) {
+      const [dupAluno] = await pool.query(
+        'SELECT id FROM users WHERE n_aluno = ? AND id <> ? LIMIT 1',
+        [String(values.n_aluno).trim(), request.user.id],
+      );
+      if (dupAluno.length > 0) {
+        errors.n_aluno = ['O número de aluno deve ser único!'];
+      }
+    }
+
+    if (Object.keys(errors).length > 0) {
+      try {
+        await removeFile(request.file?.path);
+      } catch (error) {
+        console.error(error);
+      }
+      return response.status(422).json({
+        status: 'error',
+        message: 'The given data was invalid.',
+        errors,
+      });
+    }
+  }
+
   let profileUpdated = false;
   try {
-    await pool.query(
-      `UPDATE users
-          SET name = ?, phone = ?, curso = ?, n_aluno = ?, image = ?,
-              updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?`,
-      [values.name, values.phone, values.curso, values.n_aluno, values.image, request.user.id],
-    );
+    if (tipoProvided) {
+      const novoUserTypeId = Number(request.user.user_type_id) === 6 ? 4 : request.user.user_type_id;
+      await pool.query(
+        `UPDATE users
+            SET name = ?, phone = ?, curso = ?, n_aluno = ?, tipo_user = ?, user_type_id = ?, image = ?,
+                updated_at = CURRENT_TIMESTAMP
+          WHERE id = ?`,
+        [
+          values.name,
+          values.phone,
+          values.curso || null,
+          values.n_aluno || null,
+          Number(body.tipo_user),
+          novoUserTypeId,
+          values.image,
+          request.user.id,
+        ],
+      );
+    } else {
+      await pool.query(
+        `UPDATE users
+            SET name = ?, phone = ?, curso = ?, n_aluno = ?, image = ?,
+                updated_at = CURRENT_TIMESTAMP
+          WHERE id = ?`,
+        [values.name, values.phone, values.curso, values.n_aluno, values.image, request.user.id],
+      );
+    }
     profileUpdated = true;
     const [users] = await pool.query('SELECT * FROM users WHERE id = ? LIMIT 1', [request.user.id]);
     if (!users[0]) throw new Error('Utilizador não encontrado após atualizar o perfil.');
@@ -139,4 +212,14 @@ async function estatisticas(request, response) {
   }
 }
 
-module.exports = { updateProfile, estatisticas };
+async function listarTiposUtilizador(_request, response) {
+  try {
+    const [tipos] = await pool.query('SELECT id, description FROM user_types ORDER BY id ASC');
+    return response.status(200).json({ status: 'success', data: tipos });
+  } catch (error) {
+    console.error(error);
+    return response.status(500).json({ status: 'error', message: error.message });
+  }
+}
+
+module.exports = { updateProfile, estatisticas, listarTiposUtilizador };
