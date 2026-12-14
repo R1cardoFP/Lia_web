@@ -13,106 +13,68 @@ class ReserveController extends Controller
 {
     public function index()
     {
-        if (Auth::user()->user_type_id == 6) {
-            return redirect()->to('/perfil')->with('toast_error', 'Atualize o seu perfíl antes de criar uma reserva!');
-        }
+        return $this->renderCartPage();
+    }
 
-        $client = app(NodeApiClient::class);
-        $ciclicasResp = $client->getAsUser('ciclicas');
-        $centrosResp = $client->getAsUser('centros-custo');
-
-        $ciclicas = collect(isset($ciclicasResp['data']) ? $ciclicasResp['data'] : [])->map(function ($row) {
-            return (object) $row;
-        });
-        $costCenters = collect(isset($centrosResp['data']) ? $centrosResp['data'] : [])->map(function ($row) {
-            return (object) $row;
-        });
-
-        return view('user.reserve.create', [
-            'ciclica' => $ciclicas,
-            'costCenters' => $costCenters,
-        ]);
+    public function reserveInfo()
+    {
+        return $this->renderCartPage();
     }
 
     public function create(Request $request)
     {
         $request->validate([
-            'description' => 'required',
-            'start_date' => 'required',
-            'end_date' => 'required',
+            'start_date' => 'required|date',
+            'end_date' => 'required|date',
         ], [
-            'description.required' => 'Necessita de uma razão para efetuar a reserva',
-            'start_date.required' => 'Data de inicio da reserva é necessaria',
-            'end_date.required' => 'Data de fim da reserva é necessaria',
+            'start_date.required' => 'Indique a data de início.',
+            'end_date.required' => 'Indique a data de fim.',
         ]);
 
         if ($request->start_date > $request->end_date) {
-            return redirect()->to('/reserve')->with('toast_error', 'As datas escolhidas não são válidas!');
+            return redirect()->route('reserve.index')->withInput()->with('toast_error', 'A data de fim deve ser igual ou posterior à data de início.');
         }
 
         $ciclicaId = (int) $request->input('ciclica_id', 1);
-
-        if ($ciclicaId > 1) {
-            $startDate = Carbon::parse($request->start_date);
-            $endDate = Carbon::parse($request->end_date);
-            $periodoDatas = [];
-
-            for ($date = $startDate->copy(); $date <= $endDate; $date->addDay()) {
-                if ($date->dayOfWeek === ($ciclicaId - 2)) {
-                    $periodoDatas[] = $date->format('Y-m-d');
-                }
-            }
-
-            if (empty($periodoDatas)) {
-                return redirect()->back()->withInput()->with('toast_error', 'O dia de semana selecionado não existe no período escolhido!');
-            }
+        if (!$this->hasValidCyclicDay($request->start_date, $request->end_date, $ciclicaId)) {
+            return redirect()->route('reserve.index')->withInput()->with('toast_error', 'O dia de semana selecionado não existe no período escolhido!');
         }
 
-        $reserve = [
-            'user_id' => Auth::id(),
-            'start_date' => $request->start_date,
-            'end_date' => $request->end_date,
-            'description' => $request->description,
-            'cost_center_id' => $request->cost_center_id,
-            'ciclica_id' => $request->ciclica_id,
-            'cost' => 0,
-            'kits' => [],
-            'delivery_date' => null,
-            'return_date' => null,
-        ];
-
+        $this->ensureCartInitialized();
+        $reserve = session()->get('reserve', []);
+        $reserve['start_date'] = $request->start_date;
+        $reserve['end_date'] = $request->end_date;
+        $reserve['ciclica_id'] = $ciclicaId;
+        if ($request->filled('cost_center_id')) {
+            $reserve['cost_center_id'] = $request->cost_center_id;
+        }
+        if ($request->has('description')) {
+            $reserve['description'] = $request->description;
+        }
         session()->put('reserve', $reserve);
 
-        return redirect()->to('/reserve/info')->with('toast_success', 'Reserva iniciada!');
-    }
-
-    public function reserveInfo()
-    {
-        return view('user.reserve.info');
+        return redirect()->route('reserve.index')->with('toast_success', 'Período aplicado! O catálogo mostra agora o stock disponível nestas datas.');
     }
 
     public function addItem(Request $request, $id)
     {
-        if (!session()->has('reserve')) {
-            return redirect()->route('reserve.index')->with('warning', 'Deve iniciar uma reserva para poder adicionar itens!');
-        }
-
         $quantidadeDesejada = (int) $request->input('quantity', 1);
         if ($quantidadeDesejada <= 0) {
-            return back()->with('warning', 'Quantidade inválida!');
+            return $this->cartErrorResponse($request, 'Quantidade inválida!');
         }
 
+        $this->ensureCartInitialized();
+
         try {
-            $response = app(NodeApiClient::class)->get('item/' . (int) $id, [
-                'start_date' => Carbon::parse(session()->get('reserve.start_date'))->format('Y-m-d'),
-                'end_date' => Carbon::parse(session()->get('reserve.end_date'))->format('Y-m-d'),
-                'ciclica_id' => (int) session()->get('reserve.ciclica_id', 1),
-            ]);
+            $response = app(NodeApiClient::class)->get(
+                'item/' . (int) $id,
+                $this->periodQueryParameters()
+            );
         } catch (RuntimeException $exception) {
             if ($exception->getCode() === 404) {
                 abort(404);
             }
-            return back()->with('toast_error', $exception->getMessage());
+            return $this->cartErrorResponse($request, $exception->getMessage());
         }
 
         $data = isset($response['data']) && is_array($response['data']) ? $response['data'] : null;
@@ -121,53 +83,56 @@ class ReserveController extends Controller
         }
 
         if (!isset($data['price_day']) || !is_numeric($data['price_day'])) {
-            return back()->with('toast_error', "O item '{$data['nome']}' não tem preço diário definido. Contacte o administrador.");
+            return $this->cartErrorResponse($request, "O item '{$data['nome']}' não tem preço diário definido. Contacte o administrador.");
         }
 
         $itemId = (int) $data['id'];
         $existingItems = session()->get('reserve.items', []);
         $jaNoCarrinho = isset($existingItems[$itemId]) ? (int) $existingItems[$itemId]['quantity'] : 0;
         $totalAAdicionar = $jaNoCarrinho + $quantidadeDesejada;
-        $minimoDisponivelNoPeriodo = (int) ($data['quantidade'] ?? 0);
+        $maxDisponivel = (int) ($data['quantidade'] ?? 0);
 
-        if ($totalAAdicionar > $minimoDisponivelNoPeriodo) {
-            return back()->with('warning', 'Quantidade indisponível! Máximo livre neste período: ' . $minimoDisponivelNoPeriodo);
+        if ($totalAAdicionar > $maxDisponivel) {
+            return $this->cartErrorResponse($request, 'Quantidade indisponível! Máximo disponível: ' . $maxDisponivel);
         }
 
         $existingItems[$itemId] = [
             'id' => $itemId,
             'name' => $data['nome'],
             'price' => (float) $data['price_day'],
+            'image' => $data['image'] ?? null,
             'quantity' => $totalAAdicionar,
         ];
 
         session()->put('reserve.items', $existingItems);
-        return back()->with('toast_success', 'Item adicionado!');
+
+        return $this->cartSuccessResponse(
+            $request,
+            "'{$data['nome']}' adicionado ao carrinho!",
+            $totalAAdicionar,
+            max(0, $maxDisponivel - $totalAAdicionar)
+        );
     }
 
     public function addKit(Request $request, $id)
     {
-        if (!session()->has('reserve')) {
-            return redirect()->route('reserve.index')->with('warning', 'Deve iniciar uma reserva para poder adicionar kits!');
-        }
-
         $quantidadeDesejada = (int) $request->input('quantity', 1);
         if ($quantidadeDesejada <= 0) {
-            return back()->with('warning', 'Quantidade inválida!');
+            return $this->cartErrorResponse($request, 'Quantidade inválida!');
         }
 
+        $this->ensureCartInitialized();
+
         try {
-            $response = app(NodeApiClient::class)->get('item/' . (int) $id, [
-                'tipo' => 'kit',
-                'start_date' => Carbon::parse(session()->get('reserve.start_date'))->format('Y-m-d'),
-                'end_date' => Carbon::parse(session()->get('reserve.end_date'))->format('Y-m-d'),
-                'ciclica_id' => (int) session()->get('reserve.ciclica_id', 1),
-            ]);
+            $response = app(NodeApiClient::class)->get(
+                'item/' . (int) $id,
+                array_merge($this->periodQueryParameters(), ['tipo' => 'kit'])
+            );
         } catch (RuntimeException $exception) {
             if ($exception->getCode() === 404) {
                 abort(404);
             }
-            return back()->with('toast_error', $exception->getMessage());
+            return $this->cartErrorResponse($request, $exception->getMessage());
         }
 
         $data = isset($response['data']) && is_array($response['data']) ? $response['data'] : null;
@@ -176,28 +141,100 @@ class ReserveController extends Controller
         }
 
         if (!isset($data['price_day']) || !is_numeric($data['price_day'])) {
-            return back()->with('toast_error', "O kit '{$data['nome']}' não tem preço diário definido. Contacte o administrador.");
+            return $this->cartErrorResponse($request, "O kit '{$data['nome']}' não tem preço diário definido. Contacte o administrador.");
         }
 
         $kitId = (int) $data['id'];
         $existingKits = session()->get('reserve.kits', []);
         $jaNoCarrinho = isset($existingKits[$kitId]) ? (int) $existingKits[$kitId]['quantity'] : 0;
         $totalAAdicionar = $jaNoCarrinho + $quantidadeDesejada;
-        $minimoDisponivelNoPeriodo = (int) ($data['quantidade'] ?? 0);
+        $maxDisponivel = (int) ($data['quantidade'] ?? 0);
 
-        if ($totalAAdicionar > $minimoDisponivelNoPeriodo) {
-            return back()->with('warning', 'Quantidade indisponível! Máximo livre neste período: ' . $minimoDisponivelNoPeriodo);
+        if ($totalAAdicionar > $maxDisponivel) {
+            return $this->cartErrorResponse($request, 'Quantidade indisponível! Máximo disponível: ' . $maxDisponivel);
         }
 
         $existingKits[$kitId] = [
             'id' => $kitId,
             'name' => $data['nome'],
             'price_day' => (float) $data['price_day'],
+            'image' => $data['image'] ?? null,
             'quantity' => $totalAAdicionar,
         ];
 
         session()->put('reserve.kits', $existingKits);
-        return back()->with('toast_success', 'Kit adicionado!');
+
+        return $this->cartSuccessResponse(
+            $request,
+            "'{$data['nome']}' adicionado ao carrinho!",
+            $totalAAdicionar,
+            max(0, $maxDisponivel - $totalAAdicionar)
+        );
+    }
+
+    public function updateItem(Request $request, $id)
+    {
+        $items = session()->get('reserve.items', []);
+        $itemId = (int) $id;
+        if (!isset($items[$itemId])) {
+            return redirect()->route('reserve.index');
+        }
+
+        $novaQtd = (int) $request->input('quantity', 0);
+        if ($novaQtd <= 0) {
+            unset($items[$itemId]);
+            session()->put('reserve.items', $items);
+            return redirect()->route('reserve.index')->with('toast_success', 'Item removido do carrinho.');
+        }
+
+        try {
+            $response = app(NodeApiClient::class)->get('item/' . $itemId, $this->periodQueryParameters());
+            $maxDisponivel = (int) ($response['data']['quantidade'] ?? 0);
+            if ($novaQtd > $maxDisponivel) {
+                return redirect()->route('reserve.index')->with('warning', 'Quantidade indisponível! Máximo disponível: ' . $maxDisponivel);
+            }
+        } catch (RuntimeException $exception) {
+            return redirect()->route('reserve.index')->with('toast_error', $exception->getMessage());
+        }
+
+        $items[$itemId]['quantity'] = $novaQtd;
+        session()->put('reserve.items', $items);
+
+        return redirect()->route('reserve.index');
+    }
+
+    public function updateKit(Request $request, $id)
+    {
+        $kits = session()->get('reserve.kits', []);
+        $kitId = (int) $id;
+        if (!isset($kits[$kitId])) {
+            return redirect()->route('reserve.index');
+        }
+
+        $novaQtd = (int) $request->input('quantity', 0);
+        if ($novaQtd <= 0) {
+            unset($kits[$kitId]);
+            session()->put('reserve.kits', $kits);
+            return redirect()->route('reserve.index')->with('toast_success', 'Kit removido do carrinho.');
+        }
+
+        try {
+            $response = app(NodeApiClient::class)->get(
+                'item/' . $kitId,
+                array_merge($this->periodQueryParameters(), ['tipo' => 'kit'])
+            );
+            $maxDisponivel = (int) ($response['data']['quantidade'] ?? 0);
+            if ($novaQtd > $maxDisponivel) {
+                return redirect()->route('reserve.index')->with('warning', 'Quantidade indisponível! Máximo disponível: ' . $maxDisponivel);
+            }
+        } catch (RuntimeException $exception) {
+            return redirect()->route('reserve.index')->with('toast_error', $exception->getMessage());
+        }
+
+        $kits[$kitId]['quantity'] = $novaQtd;
+        session()->put('reserve.kits', $kits);
+
+        return redirect()->route('reserve.index');
     }
 
     public function removeKit($id)
@@ -228,28 +265,72 @@ class ReserveController extends Controller
             session()->forget('reserve');
         }
 
-        return redirect('/reserve')->with('success', 'A reserva foi cancelada com sucesso!');
+        return redirect()->route('reserve.index')->with('toast_success', 'Carrinho esvaziado com sucesso.');
     }
 
-    public function confirmReserve()
+    public function confirmReserve(Request $request)
     {
-        if (!session()->has('reserve')) {
-            return redirect()->route('reserve.index')->with('toast_error', 'Não existe uma reserva em preparação.');
+        if (Auth::user()->user_type_id == 6) {
+            return redirect()->route('perfil.edit')->with('toast_error', 'Complete os dados do seu perfil (telemóvel) antes de confirmar a reserva!');
+        }
+
+        $this->ensureCartInitialized();
+        $reserve = session()->get('reserve', []);
+
+        $startDate = $request->input('start_date', $reserve['start_date'] ?? null);
+        $endDate = $request->input('end_date', $reserve['end_date'] ?? null);
+        $description = $request->input('description', $reserve['description'] ?? null);
+        $costCenterId = $request->input('cost_center_id', $reserve['cost_center_id'] ?? 1);
+        $ciclicaId = (int) ($request->input('ciclica_id', $reserve['ciclica_id'] ?? 1) ?: 1);
+
+        $reserve['start_date'] = $startDate;
+        $reserve['end_date'] = $endDate;
+        $reserve['description'] = $description;
+        $reserve['cost_center_id'] = $costCenterId;
+        $reserve['ciclica_id'] = $ciclicaId;
+        session()->put('reserve', $reserve);
+
+        $request->merge([
+            'start_date' => $startDate,
+            'end_date' => $endDate,
+            'description' => $description,
+            'cost_center_id' => $costCenterId,
+            'ciclica_id' => $ciclicaId,
+        ]);
+
+        $request->validate([
+            'description' => 'required|string',
+            'start_date' => 'required|date',
+            'end_date' => 'required|date',
+            'cost_center_id' => 'required',
+        ], [
+            'description.required' => 'Indique o motivo da requisição.',
+            'start_date.required' => 'Indique a data de início da reserva.',
+            'end_date.required' => 'Indique a data de fim da reserva.',
+            'cost_center_id.required' => 'Selecione um centro de custos.',
+        ]);
+
+        if ($startDate > $endDate) {
+            return redirect()->route('reserve.index')->withInput()->with('toast_error', 'A data de fim deve ser igual ou posterior à data de início.');
+        }
+
+        if (!$this->hasValidCyclicDay($startDate, $endDate, $ciclicaId)) {
+            return redirect()->route('reserve.index')->withInput()->with('toast_error', 'O dia de semana selecionado não existe no período escolhido!');
         }
 
         $kits = session()->get('reserve.kits', []);
         $items = session()->get('reserve.items', []);
         if (empty($kits) && empty($items)) {
-            return back()->with('warning', 'Adicione pelo menos um kit ou um item à reserva para poder concluir!');
+            return redirect()->route('reserve.index')->withInput()->with('warning', 'Adicione pelo menos um kit ou um item ao carrinho antes de confirmar!');
         }
 
         try {
             $response = app(NodeApiClient::class)->postAsUser('reservas/criar', [
-                'description' => session()->get('reserve.description'),
-                'start_date' => session()->get('reserve.start_date'),
-                'end_date' => session()->get('reserve.end_date'),
-                'cost_center_id' => session()->get('reserve.cost_center_id'),
-                'ciclica_id' => session()->get('reserve.ciclica_id') ?: 1,
+                'description' => $description,
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'cost_center_id' => $costCenterId,
+                'ciclica_id' => $ciclicaId,
                 'items' => array_values(array_map(function ($item) {
                     return ['id' => $item['id'], 'quantity' => $item['quantity']];
                 }, $items)),
@@ -258,12 +339,12 @@ class ReserveController extends Controller
                 }, $kits)),
             ]);
         } catch (RuntimeException $error) {
-            return back()->with('toast_error', $error->getMessage());
+            return redirect()->route('reserve.index')->withInput()->with('toast_error', $error->getMessage());
         }
 
         session()->forget('reserve');
 
-        $redirect = redirect('/')->with('success', $response['message'] ?? 'Reserva efetuada com sucesso!');
+        $redirect = redirect()->route('perfil.reserves')->with('toast_success', $response['message'] ?? 'Reserva efetuada com sucesso!');
         if (!empty($response['warning'])) {
             $redirect->with('warning', $response['warning']);
         }
@@ -280,5 +361,112 @@ class ReserveController extends Controller
         }
 
         return back()->with('toast_success', $response['message'] ?? 'Reserva cancelada com sucesso.');
+    }
+
+    private function renderCartPage()
+    {
+        $client = app(NodeApiClient::class);
+        $ciclicasResp = $client->getAsUser('ciclicas');
+        $centrosResp = $client->getAsUser('centros-custo');
+
+        $ciclicas = collect(isset($ciclicasResp['data']) ? $ciclicasResp['data'] : [])->map(function ($row) {
+            return (object) $row;
+        });
+        $costCenters = collect(isset($centrosResp['data']) ? $centrosResp['data'] : [])->map(function ($row) {
+            return (object) $row;
+        });
+
+        return view('user.reserve.info', [
+            'ciclicas' => $ciclicas,
+            'costCenters' => $costCenters,
+            'needsProfileUpdate' => Auth::user()->user_type_id == 6,
+        ]);
+    }
+
+    private function ensureCartInitialized()
+    {
+        if (!session()->has('reserve') || !is_array(session('reserve'))) {
+            session()->put('reserve', [
+                'user_id' => Auth::id(),
+                'start_date' => null,
+                'end_date' => null,
+                'description' => null,
+                'cost_center_id' => 1,
+                'ciclica_id' => 1,
+                'cost' => 0,
+                'items' => [],
+                'kits' => [],
+            ]);
+        }
+    }
+
+    private function periodQueryParameters()
+    {
+        $startDate = session('reserve.start_date');
+        $endDate = session('reserve.end_date');
+        if (!$startDate || !$endDate) {
+            return [];
+        }
+
+        return [
+            'start_date' => Carbon::parse($startDate)->format('Y-m-d'),
+            'end_date' => Carbon::parse($endDate)->format('Y-m-d'),
+            'ciclica_id' => (int) (session('reserve.ciclica_id') ?: 1),
+        ];
+    }
+
+    private function hasValidCyclicDay($startDate, $endDate, $ciclicaId)
+    {
+        if ((int) $ciclicaId <= 1) {
+            return true;
+        }
+        $start = Carbon::parse($startDate);
+        $end = Carbon::parse($endDate);
+        for ($date = $start->copy(); $date <= $end; $date->addDay()) {
+            if ($date->dayOfWeek === ((int) $ciclicaId - 2)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function totalCartUnits()
+    {
+        $total = 0;
+        foreach (session()->get('reserve.items', []) as $item) {
+            $total += (int) ($item['quantity'] ?? 0);
+        }
+        foreach (session()->get('reserve.kits', []) as $kit) {
+            $total += (int) ($kit['quantity'] ?? 0);
+        }
+        return $total;
+    }
+
+    private function cartSuccessResponse(Request $request, $message, $lineQuantity, $remaining)
+    {
+        if ($request->ajax() || $request->expectsJson()) {
+            return response()->json([
+                'status' => 'success',
+                'message' => $message,
+                'cart_count' => $this->totalCartUnits(),
+                'line_quantity' => $lineQuantity,
+                'remaining' => $remaining,
+            ]);
+        }
+
+        return back()->with('toast_success', $message);
+    }
+
+    private function cartErrorResponse(Request $request, $message)
+    {
+        if ($request->ajax() || $request->expectsJson()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $message,
+                'cart_count' => $this->totalCartUnits(),
+            ], 422);
+        }
+
+        return back()->with('warning', $message);
     }
 }
