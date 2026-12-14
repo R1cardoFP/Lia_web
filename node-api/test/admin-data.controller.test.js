@@ -27,7 +27,7 @@ function installQuery(t, query) {
   });
 }
 
-test('category deletion refuses to remove a category that still has items', async (t) => {
+test('impede eliminar uma categoria que ainda tenha itens associados', async (t) => {
   const statements = [];
   installQuery(t, async (sql) => {
     statements.push(sql);
@@ -42,7 +42,7 @@ test('category deletion refuses to remove a category that still has items', asyn
   assert.equal(statements.length, 1);
 });
 
-test('last-manager protection prevents user-type changes', async (t) => {
+test('impede alterar o perfil do último gestor do sistema', async (t) => {
   let updateAttempted = false;
   installQuery(t, async (sql) => {
     if (sql.startsWith('SELECT id, user_type_id FROM users')) return [[{ id: 4, user_type_id: 1 }]];
@@ -62,7 +62,7 @@ test('last-manager protection prevents user-type changes', async (t) => {
   assert.match(response.body.message, /pelo menos 1 gestor/);
 });
 
-test('availability range creation skips weekends and stores grouped dates', async (t) => {
+test('criação de disponibilidade entre datas ignora fins de semana e agrupa intervalo', async (t) => {
   const inserts = [];
   installQuery(t, async (sql, params) => {
     if (sql.startsWith('SELECT id FROM disponibilidade')) return [[]];
@@ -86,7 +86,7 @@ test('availability range creation skips weekends and stores grouped dates', asyn
   assert.ok(inserts.every((row) => row[3] === '11/12/2026 até 15/12/2026'));
 });
 
-test('admin API role middleware forbids non-admin users', () => {
+test('middleware de administração bloqueia utilizadores sem perfil de gestor', () => {
   const middleware = requireUserTypes(1);
   const response = createResponse();
   let nextCalled = false;

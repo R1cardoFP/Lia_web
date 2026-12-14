@@ -18,7 +18,7 @@ function createResponse() {
   };
 }
 
-test('rejects users without admin role before querying the database', async () => {
+test('rejeita utilizadores sem perfil de administração antes de consultar a BD', async () => {
   const response = createResponse();
 
   await dashboard({ user: { user_type_id: 4 } }, response);
@@ -27,7 +27,7 @@ test('rejects users without admin role before querying the database', async () =
   assert.equal(response.body.status, 'error');
 });
 
-test('returns dashboard data with nested reservation relations', async (t) => {
+test('devolve dados do painel com as relações das reservas preenchidas', async (t) => {
   const originalQuery = pool.query;
   const queries = [];
   pool.query = async (sql) => {

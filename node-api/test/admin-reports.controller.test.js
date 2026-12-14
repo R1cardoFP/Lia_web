@@ -21,7 +21,7 @@ function createResponse() {
   };
 }
 
-test('requires an admin role for unit reports', async (t) => {
+test('exige perfil de administração para relatórios de unidades', async (t) => {
   const originalQuery = pool.query;
   let queried = false;
   pool.query = async () => {
@@ -39,7 +39,7 @@ test('requires an admin role for unit reports', async (t) => {
   assert.equal(queried, false);
 });
 
-test('rejects invalid reservation report dates', async (t) => {
+test('rejeita datas inválidas no relatório de reservas', async (t) => {
   const originalQuery = pool.query;
   let queried = false;
   pool.query = async () => {
@@ -60,7 +60,7 @@ test('rejects invalid reservation report dates', async (t) => {
   assert.equal(queried, false);
 });
 
-test('hydrates reservation report relations from Node database results', async (t) => {
+test('preenche as relações das reservas no relatório a partir da BD', async (t) => {
   const originalQuery = pool.query;
   const calls = [];
   pool.query = async (sql, params) => {

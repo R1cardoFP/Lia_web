@@ -44,7 +44,7 @@ function createDatabase(reservation) {
   };
 }
 
-test('reservation details do not query item.ipvc_ref, which is not in the item table', async () => {
+test('detalhes da reserva não consultam item.ipvc_ref inexistente na tabela item', async () => {
   const queries = [];
   const db = {
     async query(sql) {
@@ -79,7 +79,7 @@ test('reservation details do not query item.ipvc_ref, which is not in the item t
   });
 });
 
-test('admin role middleware allows user types 1 and 2 and rejects others', () => {
+test('middleware de reservas permite perfis 1 e 2 e rejeita os restantes', () => {
   const middleware = requireUserTypes(1, 2);
   for (const userTypeId of [1, '2']) {
     let continued = false;
@@ -94,7 +94,7 @@ test('admin role middleware allows user types 1 and 2 and rejects others', () =>
   assert.equal(continued, false);
 });
 
-test('authorizes a pending reservation and applies its estimated cost atomically', async () => {
+test('autoriza reserva pendente e aplica o custo estimado na transação', async () => {
   const db = createDatabase({
     id: 8,
     reserve_state_id: 1,
@@ -116,7 +116,7 @@ test('authorizes a pending reservation and applies its estimated cost atomically
   assert.ok(db.calls.some(({ sql }) => sql === 'RELEASE'));
 });
 
-test('releases assignments and reverts unpaid cost when cancelling', async () => {
+test('liberta unidades atribuídas e reverte dívida ao cancelar reserva', async () => {
   const db = createDatabase({
     id: 8,
     reserve_state_id: 2,
@@ -138,7 +138,7 @@ test('releases assignments and reverts unpaid cost when cancelling', async () =>
   assert.ok(db.calls.some(({ sql }) => sql === 'COMMIT'));
 });
 
-test('marks a reservation paid and subtracts its cost from the cost-center debt', async () => {
+test('marca reserva como paga e abate o valor na dívida do centro de custos', async () => {
   const db = createDatabase({
     id: 8,
     reserve_state_id: 5,
@@ -158,7 +158,7 @@ test('marks a reservation paid and subtracts its cost from the cost-center debt'
   assert.ok(db.calls.some(({ sql }) => sql === 'COMMIT'));
 });
 
-test('rejects duplicate physical unit assignments before opening a transaction', async () => {
+test('rejeita atribuição de unidades físicas duplicadas antes de abrir transação', async () => {
   const db = createDatabase({ id: 8, reserve_state_id: 2 });
   const controller = createAdminReservationController(db);
   const response = createResponse();

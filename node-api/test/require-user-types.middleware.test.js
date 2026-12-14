@@ -17,7 +17,7 @@ function createResponse() {
   };
 }
 
-test('allows an authenticated user with an explicitly permitted role', () => {
+test('permite acesso a utilizador autenticado com perfil autorizado', () => {
   const response = createResponse();
   let continued = false;
 
@@ -29,7 +29,7 @@ test('allows an authenticated user with an explicitly permitted role', () => {
   assert.equal(response.statusCode, null);
 });
 
-test('rejects users outside the permitted roles', () => {
+test('rejeita utilizadores fora dos perfis permitidos', () => {
   const response = createResponse();
   let continued = false;
 

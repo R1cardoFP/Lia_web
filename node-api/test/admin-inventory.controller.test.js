@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const pool = require('../src/config/database.config');
 const {
-  createItem, createKit, updateKitUnit, annulKitUnit,
+  createItem, createKit, updateKitUnit, annulKitUnit, kitUnitDetail,
 } = require('../src/controllers/admin-inventory.controller');
 const { requireUserTypes } = require('../src/middleware/require-user-types.middleware');
 
@@ -36,7 +36,7 @@ function transactionConnection(query) {
   };
 }
 
-test('allows only the existing inventory admin roles', () => {
+test('permite apenas os perfis autorizados na gestão de inventário', () => {
   const guard = requireUserTypes(1, 2);
   const response = createResponse();
   let continued = false;
@@ -48,7 +48,7 @@ test('allows only the existing inventory admin roles', () => {
   assert.equal(continued, true);
 });
 
-test('creates an item and all physical units in one transaction', async (t) => {
+test('cria um item e todas as unidades físicas numa única transação', async (t) => {
   const original = pool.getConnection;
   const connection = transactionConnection((sql) => {
     if (sql.includes('item_categories')) return [[{ id: 2 }]];
@@ -73,7 +73,7 @@ test('creates an item and all physical units in one transaction', async (t) => {
   assert.equal(connection.statements.filter((sql) => sql.includes('INSERT INTO item_unity')).length, 2);
 });
 
-test('rolls back kit creation when any selected physical item is already assigned', async (t) => {
+test('faz rollback na criação de kit quando alguma peça física já está atribuída', async (t) => {
   const original = pool.getConnection;
   const connection = transactionConnection((sql) => {
     if (sql.includes('INSERT INTO kits')) return [{ insertId: 5 }];
@@ -97,7 +97,7 @@ test('rolls back kit creation when any selected physical item is already assigne
   assert.equal(connection.statements.includes('COMMIT'), false);
 });
 
-test('updates kit contents atomically and hides kits containing unavailable items', async (t) => {
+test('atualiza peças do kit e oculta a mala quando contém itens indisponíveis', async (t) => {
   const original = pool.getConnection;
   const connection = transactionConnection((sql) => {
     if (sql.includes('SELECT id, kit_id FROM kit_unity')) return [[{ id: 4, kit_id: 9 }]];
@@ -127,7 +127,7 @@ test('updates kit contents atomically and hides kits containing unavailable item
   assert.ok(connection.statements.some((sql) => sql.includes('UPDATE item_unity SET kit_unity_id = NULL')));
 });
 
-test('annuls a kit unit atomically and returns its components to free stock', async (t) => {
+test('anula unidade de kit e liberta os seus componentes para o stock livre', async (t) => {
   const original = pool.getConnection;
   const connection = transactionConnection((sql) => {
     if (sql.includes('SELECT id, kit_id')) return [[{ id: 4, kit_id: 9, kit_unity_state_id: 1 }]];
@@ -143,4 +143,30 @@ test('annuls a kit unit atomically and returns its components to free stock', as
   assert.equal(connection.statements.at(-1), 'COMMIT');
   assert.ok(connection.statements.some((sql) => sql.includes('UPDATE kits SET quantity')));
   assert.ok(connection.statements.some((sql) => sql.includes('UPDATE item_unity SET kit_unity_id = NULL')));
+});
+
+test('detalhe da unidade de kit junta kit_unity_states ao listar unidades do mesmo kit', async (t) => {
+  const original = pool.query;
+  const sqlList = [];
+  pool.query = async (sql) => {
+    sqlList.push(sql);
+    if (sql.includes('FROM kit_unity ku INNER JOIN kits k')) {
+      return [[{ id: 4, kit_id: 9, kit_unity_state_id: 1, name: 'Kit Vídeo', price: 100, price_day: 5, quantity: 1 }]];
+    }
+    if (sql.includes('SELECT id, description FROM kit_unity_states')) {
+      return [[{ id: 1, description: 'Ativo' }]];
+    }
+    if (sql.includes('LEFT JOIN kit_unity_states kus ON kus.id = ku.kit_unity_state_id')) {
+      return [[{ id: 4, kit_id: 9, lia_code: 'KIT-4', state_description: 'Ativo', active_reservation_id: null }]];
+    }
+    return [[]];
+  };
+  t.after(() => { pool.query = original; });
+
+  const response = createResponse();
+  await kitUnitDetail({ params: { id: '4' } }, response);
+
+  assert.equal(response.statusCode, null);
+  assert.equal(response.body.status, 'success');
+  assert.ok(sqlList.some((sql) => sql.includes('LEFT JOIN kit_unity_states kus ON kus.id = ku.kit_unity_state_id')));
 });
