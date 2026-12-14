@@ -1,0 +1,184 @@
+const pool = require('../config/database.config');
+
+function isAdmin(request) {
+  return [1, 2].includes(Number(request.user?.user_type_id));
+}
+
+function validDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function forbidden(response) {
+  return response.status(403).json({
+    status: 'error',
+    message: 'Não tens permissão para consultar os relatórios.',
+  });
+}
+
+async function units(request, response) {
+  if (!isAdmin(request)) return forbidden(response);
+  const stateId = Number(request.query.state_id);
+  if (![1, 2].includes(stateId)) {
+    return response.status(422).json({ status: 'error', message: 'Estado de unidade inválido.' });
+  }
+
+  try {
+    const [rows] = await pool.query(
+      `SELECT iu.*, i.nome AS item_nome, i.model AS item_model,
+              i.price_day AS item_price_day
+         FROM item_unity iu
+         INNER JOIN item i ON i.id = iu.item_id
+        WHERE iu.item_unity_state_id = ?
+        ORDER BY LOWER(i.nome), iu.id`,
+      [stateId],
+    );
+    return response.status(200).json({
+      status: 'success',
+      data: rows.map((row) => ({
+        ...row,
+        item: {
+          nome: row.item_nome,
+          model: row.item_model,
+          price_day: row.item_price_day,
+        },
+      })),
+    });
+  } catch (error) {
+    console.error(error);
+    return response.status(500).json({ status: 'error', message: 'Erro ao carregar o relatório de unidades.' });
+  }
+}
+
+async function reservations(request, response) {
+  if (!isAdmin(request)) return forbidden(response);
+  const { start_date: startDate, end_date: endDate } = request.query;
+  if (!validDate(startDate) || !validDate(endDate) || startDate > endDate) {
+    return response.status(422).json({
+      status: 'error',
+      message: 'O intervalo de datas do relatório é inválido.',
+    });
+  }
+
+  try {
+    const [rows] = await pool.query(
+      `SELECT r.*, u.name AS user_name, c.name AS cost_center_name, cy.dia_semana
+         FROM reserves r
+         LEFT JOIN users u ON u.id = r.user_id
+         LEFT JOIN cost_centers c ON c.id = r.cost_center_id
+         LEFT JOIN ciclica cy ON cy.id = r.ciclica_id
+        WHERE DATE(r.start_date) BETWEEN ? AND ?
+          AND DATE(r.end_date) BETWEEN ? AND ?
+        ORDER BY r.start_date, r.id`,
+      [startDate, endDate, startDate, endDate],
+    );
+    if (rows.length === 0) {
+      return response.status(200).json({ status: 'success', data: [] });
+    }
+
+    const reservationIds = rows.map((row) => row.id);
+    const placeholders = reservationIds.map(() => '?').join(', ');
+    const [itemRows] = await pool.query(
+      `SELECT ir.id, ir.reserve_id, ir.quantity, i.nome AS item_name,
+              iur.item_unity_id, iu.lia_code
+         FROM item_reserve ir
+         LEFT JOIN item i ON i.id = ir.item_id
+         LEFT JOIN item_unity_reserve iur ON iur.item_reserve_id = ir.id
+         LEFT JOIN item_unity iu ON iu.id = iur.item_unity_id
+        WHERE ir.reserve_id IN (${placeholders})`,
+      reservationIds,
+    );
+    const [kitRows] = await pool.query(
+      `SELECT kr.id, kr.reserve_id, kr.quantity, k.name AS kit_name,
+              kur.kit_unity_id, ku.lia_code
+         FROM kit_reserve kr
+         LEFT JOIN kits k ON k.id = kr.kit_id
+         LEFT JOIN kit_unity_reserve kur ON kur.kit_reserve_id = kr.id
+         LEFT JOIN kit_unity ku ON ku.id = kur.kit_unity_id
+        WHERE kr.reserve_id IN (${placeholders})`,
+      reservationIds,
+    );
+
+    const itemReserves = new Map();
+    itemRows.forEach((row) => {
+      const key = String(row.id);
+      const itemReserve = itemReserves.get(key) ?? {
+        id: row.id,
+        reserve_id: row.reserve_id,
+        quantity: row.quantity,
+        item: { nome: row.item_name },
+        itemUnityReserves: [],
+      };
+      if (row.item_unity_id != null) {
+        itemReserve.itemUnityReserves.push({
+          itemUnity: { lia_code: row.lia_code },
+        });
+      }
+      itemReserves.set(key, itemReserve);
+    });
+    const kitReserves = new Map();
+    kitRows.forEach((row) => {
+      const key = String(row.id);
+      const kitReserve = kitReserves.get(key) ?? {
+        id: row.id,
+        reserve_id: row.reserve_id,
+        quantity: row.quantity,
+        kit: { name: row.kit_name },
+        kitUnityReserves: [],
+      };
+      if (row.kit_unity_id != null) {
+        kitReserve.kitUnityReserves.push({
+          kitUnity: { lia_code: row.lia_code },
+        });
+      }
+      kitReserves.set(key, kitReserve);
+    });
+
+    return response.status(200).json({
+      status: 'success',
+      data: rows.map((row) => ({
+        ...row,
+        user: { name: row.user_name },
+        costcenter: { name: row.cost_center_name },
+        ciclica: { dia_semana: row.dia_semana },
+        itemReserves: [...itemReserves.values()].filter((item) => item.reserve_id === row.id),
+        kitReserves: [...kitReserves.values()].filter((kit) => kit.reserve_id === row.id),
+      })),
+    });
+  } catch (error) {
+    console.error(error);
+    return response.status(500).json({ status: 'error', message: 'Erro ao carregar o relatório de reservas.' });
+  }
+}
+
+async function liaReservations(request, response) {
+  if (!isAdmin(request)) return forbidden(response);
+  const { start_date: startDate, end_date: endDate } = request.query;
+  if (!validDate(startDate) || !validDate(endDate) || startDate > endDate) {
+    return response.status(422).json({
+      status: 'error',
+      message: 'O intervalo de datas do relatório é inválido.',
+    });
+  }
+
+  try {
+    const [reservationsRows] = await pool.query(
+      `SELECT * FROM space_reserves
+        WHERE DATE(start_date) BETWEEN ? AND ?
+          AND DATE(end_date) BETWEEN ? AND ?
+        ORDER BY start_date, id`,
+      [startDate, endDate, startDate, endDate],
+    );
+    const [users] = await pool.query('SELECT id, name FROM users');
+    return response.status(200).json({
+      status: 'success',
+      data: { reservations: reservationsRows, users },
+    });
+  } catch (error) {
+    console.error(error);
+    return response.status(500).json({ status: 'error', message: 'Erro ao carregar o relatório do Espaço LIA.' });
+  }
+}
+
+module.exports = { units, reservations, liaReservations };

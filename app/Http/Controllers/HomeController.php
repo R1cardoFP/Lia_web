@@ -2,25 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ItemCategorie;
-use App\Models\Reserve;
-use App\Models\CostCenter;
-use App\Models\User;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use App\Models\Item;
-use App\Models\Kit;
-use App\Models\KitReserve;
-use App\Models\ItemReserve;
-use App\Models\SpaceReserve;
-use Carbon\Carbon;
 use PDF;
 use Maatwebsite\Excel\Facades\Excel;
 use Maatwebsite\Excel\Concerns\FromView;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
-use App\Models\ItemUnity;
 use App\Services\NodeApiClient;
+use RuntimeException;
 
 
 
@@ -41,67 +30,37 @@ class HomeController extends Controller
    public function adminIndex()
     {
         if (Auth::user()->user_type_id == 1 || Auth::user()->user_type_id == 2) {
-            $centros = CostCenter::all();
-            $totalCost = $centros->sum('total_cost');
-            $totalDebt = $centros->sum('total_debt');
-            $totalUsers = User::all()->count();
-            $reserves = Reserve::all();
+            $response = app(NodeApiClient::class)->getAsUser('admin/dashboard');
+            $data = $response['data'] ?? null;
+            if (!is_array($data) || !isset($data['reserves']) || !is_array($data['reserves'])) {
+                throw new RuntimeException('A API Node devolveu dados inválidos para o painel administrativo.');
+            }
 
-            $ongoingReserves = $reserves->filter(fn($r) => $r->reserveState->id == 7 || $r->reserveState->id == 8);
-            $ongoingCount = $ongoingReserves->count();
-            $pendingCount = $reserves->filter(fn($r) => $r->reserveState->id == 1)->count();
-            $delayedReserves = $reserves->filter(fn($r) => $r->reserveState->id == 4);
-
-            // 1. GRÁFICO CENTROS DE CUSTO
-            $stats = Reserve::select('cost_center_id', DB::raw('count(*) as total'))
-                ->groupBy('cost_center_id')
-                ->with('costCenter')
-                ->orderByDesc('total')
-                ->limit(10)
-                ->get();
-            $labels = $stats->map(fn($s) => $s->costCenter->name ?? 'Sem Centro')->toArray();
-            $values = $stats->pluck('total')->toArray();
-
-            // 2. TOP 10 EQUIPAMENTOS (QUANTIDADE)
-            $topItens = ItemReserve::with(['item', 'reserve'])->get()->groupBy('item_id')->map(fn($g) => [
-                'nome' => $g->first()->item->nome ?? 'Item Desconhecido',
-                'total' => $g->count()
-            ]);
-            $topKits = KitReserve::with(['kit', 'reserve'])->get()->groupBy('kit_id')->map(fn($g) => [
-                'nome' => ($g->first()->kit->name ?? 'Kit Desconhecido') . ' (Kit)',
-                'total' => $g->count()
-            ]);
-            $topEquipamentos = $topItens->concat($topKits)->sortByDesc('total')->take(10)->values();
-            $topNomes = $topEquipamentos->pluck('nome')->toArray();
-            $topValores = $topEquipamentos->pluck('total')->toArray();
-
-            // 3. MATERIAIS MAIS LUCRATIVOS (VALOR)
-            $calcLucro = function($g, $tipo) {
-                $total = 0;
-                foreach ($g as $pivot) {
-                    $res = $pivot->reserve;
-                    if ($res && $res->start_date && $res->end_date) {
-                        $dias = max(1, Carbon::parse($res->start_date)->diffInDays(Carbon::parse($res->end_date)));
-                        $preco = ($tipo == 'item' ? ($pivot->item->price_day ?? 0) : ($pivot->kit->price_day ?? 0));
-                        $total += ($dias * $preco);
+            $reserves = collect($data['reserves'])->map(function ($reserve) {
+                $reserve = (object) $reserve;
+                foreach (['user', 'reserveState', 'costCenter', 'ciclica'] as $relation) {
+                    if (isset($reserve->{$relation}) && is_array($reserve->{$relation})) {
+                        $reserve->{$relation} = (object) $reserve->{$relation};
                     }
                 }
-                return $total;
-            };
 
-            $lucroItens = ItemReserve::with(['item', 'reserve'])->get()->groupBy('item_id')->map(fn($g) => [
-                'nome' => $g->first()->item->nome ?? 'Item Desconhecido',
-                'dinheiro_gerado' => $calcLucro($g, 'item')
-            ]);
-            $lucroKits = KitReserve::with(['kit', 'reserve'])->get()->groupBy('kit_id')->map(fn($g) => [
-                'nome' => ($g->first()->kit->name ?? 'Kit Desconhecido') . ' (Kit)',
-                'dinheiro_gerado' => $calcLucro($g, 'kit')
-            ]);
-
-            $topDinheiro = $lucroItens->concat($lucroKits)->sortByDesc('dinheiro_gerado')->take(5)->values();
+                return $reserve;
+            });
+            $ongoingReserves = $reserves->filter(fn($r) => isset($r->reserveState->id) && in_array((int) $r->reserveState->id, [7, 8], true));
+            $ongoingCount = $ongoingReserves->count();
+            $pendingCount = $reserves->filter(fn($r) => isset($r->reserveState->id) && (int) $r->reserveState->id === 1)->count();
+            $delayedReserves = $reserves->filter(fn($r) => isset($r->reserveState->id) && (int) $r->reserveState->id === 4);
+            $totalCost = (float) ($data['total_cost'] ?? 0);
+            $totalDebt = (float) ($data['total_debt'] ?? 0);
+            $totalUsers = (int) ($data['total_users'] ?? 0);
+            $labels = $data['cost_centers'] ?? [];
+            $values = $data['cost_center_totals'] ?? [];
+            $topNomes = collect($data['popular_items'] ?? [])->pluck('nome')->all();
+            $topValores = collect($data['popular_items'] ?? [])->pluck('total')->all();
+            $topDinheiro = collect($data['top_revenue'] ?? []);
 
             return view('layouts.admin-home', compact(
-                'reserves', 'ongoingReserves', 'ongoingCount', 'pendingCount', 'delayedReserves', 
+                'reserves', 'ongoingReserves', 'ongoingCount', 'pendingCount', 'delayedReserves',
                 'totalCost', 'totalDebt', 'totalUsers', 'labels', 'values', 'topNomes', 'topValores', 'topDinheiro'
             ));
         }
@@ -110,12 +69,8 @@ class HomeController extends Controller
 
    public function PDFItensDisp()
     {
-        $unidades = \App\Models\ItemUnity::with('item')
-            ->where('item_unity_state_id', 1) // 1 = Disponível
-            ->whereHas('item')
-            ->get()
-            ->sortBy(fn($u) => mb_strtolower($u->item->nome ?? ''))
-            ->values();
+        $response = app(NodeApiClient::class)->getAsUser('admin/reports/units', ['state_id' => 1]);
+        $unidades = $this->mapReportUnits($response);
 
         $pdf = PDF::loadview('admin.reports.PDFitensdisp', compact('unidades'));
         return $pdf->download('RelatorioEquipamentosDisponiveis.pdf');
@@ -123,12 +78,8 @@ class HomeController extends Controller
 
     public function PDFItensInd()
     {
-        $unidades = \App\Models\ItemUnity::with('item')
-            ->where('item_unity_state_id', 2) // 2 = Oculto/Indisponível
-            ->whereHas('item')
-            ->get()
-            ->sortBy(fn($u) => mb_strtolower($u->item->nome ?? ''))
-            ->values();
+         $response = app(NodeApiClient::class)->getAsUser('admin/reports/units', ['state_id' => 2]);
+         $unidades = $this->mapReportUnits($response);
 
         $pdf = PDF::loadview('admin.reports.PDFitensind', compact('unidades'));
         return $pdf->download('RelatorioEquipamentosIndisponiveis.pdf');
@@ -145,40 +96,25 @@ class HomeController extends Controller
             return redirect()->back()->with('toast_error', 'Por favor, selecione as datas de início e fim!');
         }
 
-        // Filtrar as reservas baseado nas datas
-        $reservas = Reserve::whereBetween('start_date', [$dataInicio, $dataFim])
-            ->whereBetween('end_date', [$dataInicio, $dataFim])
-            ->get();
-        $reservas_kits = KitReserve::all();
-        $kits = Kit::all();
-        $reservas_itens = ItemReserve::all();
-        $itens = Item::all();
+        $response = app(NodeApiClient::class)->getAsUser('admin/reports/reservations', [
+            'start_date' => $dataInicio,
+            'end_date' => $dataFim,
+        ]);
+        $reservas = $this->mapReservationReport($response);
 
-        $export = new class($reservas, $reservas_kits, $kits, $reservas_itens, $itens) implements FromView
+        $export = new class($reservas) implements FromView
         {
             protected $reservas;
-            protected $reservas_kits;
-            protected $kits;
-            protected $reservas_itens;
-            protected $itens;
 
-            public function __construct($reservas, $reservas_kits, $kits, $reservas_itens, $itens)
+            public function __construct($reservas)
             {
                 $this->reservas = $reservas;
-                $this->reservas_kits = $reservas_kits;
-                $this->kits = $kits;
-                $this->reservas_itens = $reservas_itens;
-                $this->itens = $itens;
             }
 
             public function view(): View
             {
                 return view('admin.reports.Excelres', [
                     'reservas' => $this->reservas,
-                    'reservas_kits' => $this->reservas_kits,
-                    'kits' => $this->kits,
-                    'reservas_itens' => $this->reservas_itens,
-                    'itens' => $this->itens
                 ]);
             }
         };
@@ -202,11 +138,21 @@ class HomeController extends Controller
             return redirect()->back()->with('toast_error', 'Por favor, selecione as datas de início e fim!');
         }
 
-        // Filtrar as reservas baseado nas datas
-        $reservas = SpaceReserve::whereBetween('start_date', [$dataInicio, $dataFim])
-            ->whereBetween('end_date', [$dataInicio, $dataFim])
-            ->get();
-        $users = User::all();
+        $response = app(NodeApiClient::class)->getAsUser('admin/reports/lia-reservations', [
+            'start_date' => $dataInicio,
+            'end_date' => $dataFim,
+        ]);
+        $data = $response['data'] ?? null;
+        if (!is_array($data) || !isset($data['reservations'], $data['users']) ||
+            !is_array($data['reservations']) || !is_array($data['users'])) {
+            throw new RuntimeException('A API Node devolveu dados inválidos para o relatório do Espaço LIA.');
+        }
+        $reservas = collect($data['reservations'])->map(function ($row) {
+            return (object) $row;
+        });
+        $users = collect($data['users'])->map(function ($row) {
+            return (object) $row;
+        });
 
         $export = new class($reservas, $users) implements FromView
         {
@@ -234,5 +180,74 @@ class HomeController extends Controller
         $fileName = 'RelatorioReservasLia_' . $dataInicioFormatted . '_to_' . $dataFimFormatted . '.xlsx';
 
         return Excel::download($export, $fileName);
+    }
+
+    private function mapReportUnits(array $response)
+    {
+        $rows = $response['data'] ?? null;
+        if (!is_array($rows)) {
+            throw new RuntimeException('A API Node devolveu dados inválidos para o relatório de unidades.');
+        }
+
+        return collect($rows)->map(function ($row) {
+            if (!is_array($row) || !isset($row['item']) || !is_array($row['item'])) {
+                throw new RuntimeException('A API Node devolveu uma unidade inválida para o relatório.');
+            }
+
+            $row['item'] = (object) $row['item'];
+            return (object) $row;
+        });
+    }
+
+    private function mapReservationReport(array $response)
+    {
+        $rows = $response['data'] ?? null;
+        if (!is_array($rows)) {
+            throw new RuntimeException('A API Node devolveu dados inválidos para o relatório de reservas.');
+        }
+
+        return collect($rows)->map(function ($row) {
+            if (!is_array($row)) {
+                throw new RuntimeException('A API Node devolveu uma reserva inválida para o relatório.');
+            }
+            foreach (['user', 'costcenter', 'ciclica'] as $relation) {
+                if (isset($row[$relation]) && is_array($row[$relation])) {
+                    $row[$relation] = (object) $row[$relation];
+                }
+            }
+            foreach (['itemReserves', 'kitReserves'] as $relation) {
+                $entries = $row[$relation] ?? [];
+                if (!is_array($entries)) {
+                    throw new RuntimeException('A API Node devolveu linhas inválidas para o relatório de reservas.');
+                }
+                $row[$relation] = collect($entries)->map(function ($pivot) use ($relation) {
+                    if (!is_array($pivot)) {
+                        throw new RuntimeException('A API Node devolveu uma linha de material inválida para o relatório.');
+                    }
+                    $itemRelation = $relation === 'itemReserves' ? 'item' : 'kit';
+                    $unitRelations = $relation === 'itemReserves' ? 'itemUnityReserves' : 'kitUnityReserves';
+                    if (isset($pivot[$itemRelation]) && is_array($pivot[$itemRelation])) {
+                        $pivot[$itemRelation] = (object) $pivot[$itemRelation];
+                    }
+                    $unitEntries = $pivot[$unitRelations] ?? [];
+                    if (!is_array($unitEntries)) {
+                        throw new RuntimeException('A API Node devolveu unidades inválidas para o relatório de reservas.');
+                    }
+                    $pivot[$unitRelations] = collect($unitEntries)->map(function ($unitReserve) use ($relation) {
+                        if (!is_array($unitReserve)) {
+                            throw new RuntimeException('A API Node devolveu uma unidade inválida para o relatório de reservas.');
+                        }
+                        $unitRelation = $relation === 'itemReserves' ? 'itemUnity' : 'kitUnity';
+                        if (isset($unitReserve[$unitRelation]) && is_array($unitReserve[$unitRelation])) {
+                            $unitReserve[$unitRelation] = (object) $unitReserve[$unitRelation];
+                        }
+                        return (object) $unitReserve;
+                    });
+                    return (object) $pivot;
+                });
+            }
+
+            return (object) $row;
+        });
     }
 }
