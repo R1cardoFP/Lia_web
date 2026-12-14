@@ -20,6 +20,7 @@ use Maatwebsite\Excel\Concerns\FromView;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use App\Models\ItemUnity;
+use App\Services\NodeApiClient;
 
 
 
@@ -32,20 +33,9 @@ class HomeController extends Controller
      */
  public function index()
     {
-        $reservas = Reserve::all();
-
-        foreach ($reservas as $reserve) {
-            if ($reserve->id == 7) {
-                $todaydate = date('Y-m-d');
-                if ($todaydate > $reserve->end_date) {
-                    $reserve->reserve_state_id = 4;
-                }
-                $reserve->save();
-            }
-        }
-
-        session()->put('categories', ItemCategorie::all());
-        return view('layouts.menu', ['categories' => ItemCategorie::all()]);
+        $categories = app(NodeApiClient::class)->getCategories();
+        session()->put('categories', $categories);
+        return view('layouts.menu', ['categories' => $categories]);
     }
 
    public function adminIndex()

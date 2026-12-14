@@ -2,76 +2,71 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Exceptions\NodeApiException;
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Services\NodeApiClient;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Foundation\Auth\RegistersUsers;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class RegisterController extends Controller
 {
-    /*
-    |--------------------------------------------------------------------------
-    | Register Controller
-    |--------------------------------------------------------------------------
-    |
-    | This controller handles the registration of new users as well as their
-    | validation and creation. By default this controller uses a trait to
-    | provide this functionality without requiring any additional code.
-    |
-    */
-
     use RegistersUsers;
 
-    /**
-     * Where to redirect users after registration.
-     *
-     * @var string
-     */
     protected $redirectTo = '/';
 
-    /**
-     * Create a new controller instance.
-     *
-     * @return void
-     */
     public function __construct()
     {
         $this->middleware('guest');
     }
 
-    /**
-     * Get a validator for an incoming registration request.
-     *
-     * @param  array  $data
-     * @return \Illuminate\Contracts\Validation\Validator
-     */
     protected function validator(array $data)
     {
         return Validator::make($data, [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
+            'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
     }
 
-    /**
-     * Create a new user instance after a valid registration.
-     *
-     * @param  array  $data
-     * @return \App\User
-     */
-    protected function create(array $data)
+    public function register(Request $request)
     {
-        $path = "images/empty.png";
+        $this->validator($request->all())->validate();
 
-        return User::create([
-            'name' => $data['name'],
-            'email' => $data['email'],
-            'password' => Hash::make($data['password']),
-            'user_type_id' => '6',
-            'user_status_id' => '1',
-            'image' => $path
-        ]);
+        try {
+            $response = app(NodeApiClient::class)->post('register', [
+                'name' => $request->input('name'),
+                'email' => $request->input('email'),
+                'password' => $request->input('password'),
+                'device_name' => 'LIA_Web',
+            ]);
+        } catch (NodeApiException $exception) {
+            $errors = $exception->getErrors();
+            if (!empty($errors)) {
+                throw ValidationException::withMessages($errors);
+            }
+            throw ValidationException::withMessages([
+                'email' => [$exception->getMessage()],
+            ]);
+        } catch (RuntimeException $exception) {
+            throw ValidationException::withMessages([
+                'email' => [$exception->getMessage()],
+            ]);
+        }
+
+        $userId = isset($response['user']['id']) ? (int) $response['user']['id'] : 0;
+        $user = $this->guard()->loginUsingId($userId);
+        if (!empty($response['token'])) {
+            $request->session()->put('node_api_token', $response['token']);
+        }
+        if ($user) {
+            event(new Registered($user));
+        }
+
+        return $this->registered($request, $user)
+            ?: redirect($this->redirectPath());
     }
 }
