@@ -193,11 +193,18 @@ class KitsController extends Controller
         $output = '';
 
         if ($kits->count() > 0) {
+            $hasDates = !empty(session('reserve.start_date')) && !empty(session('reserve.end_date'));
             foreach ($kits as $kit) {
-                $txtDisponivel = session()->has('reserve') ? ' (Disp: ' . $kit->quantidade_disponivel . ')' : '';
+                $txtDisponivel = $hasDates ? ' (Disp: ' . $kit->quantidade_disponivel . ')' : '';
                 $imageHtml = view('user.partials.catalog-image', [
                     'image' => $kit->image,
                     'alt' => $kit->name,
+                ])->render();
+                $actionsHtml = view('user.partials.catalog-card-actions', [
+                    'detailUrl' => url('/kit/' . $kit->id),
+                    'addUrl' => route('kit.add', ['id' => $kit->id]),
+                    'availableQty' => $kit->quantidade_disponivel ?? 0,
+                    'priceDay' => $kit->price_day ?? null,
                 ])->render();
 
                 $output .= '<div class="col mb-5">
@@ -211,9 +218,7 @@ class KitsController extends Controller
                             </div>
                         </div>
                         <div class="card-footer p-4 pt-0 border-top-0 bg-transparent">
-                            <div class="text-center">
-                                <a class="btn btn-outline-dark mt-auto" href="' . htmlspecialchars(url('/kit/' . $kit->id), ENT_QUOTES, 'UTF-8') . '" style="width: 140px;">Ver Detalhes</a>
-                            </div>
+                            ' . $actionsHtml . '
                         </div>
                     </div>
                 </div>';
