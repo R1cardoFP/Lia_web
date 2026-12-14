@@ -168,7 +168,7 @@ async function catalogo(request, response) {
     }
 
     const categorias = pagina === 1
-      ? (await pool.query('SELECT id, description FROM item_categories'))[0]
+      ? (await pool.query('SELECT id, description, image FROM item_categories'))[0]
       : [];
     return response.status(200).json({
       status: 'success',
@@ -423,4 +423,20 @@ async function datasEsgotadas(request, response) {
   }
 }
 
-module.exports = { catalogo, detalheItem, datasEsgotadas };
+async function listarCategorias(_request, response) {
+  try {
+    const [categorias] = await pool.query('SELECT id, description, image FROM item_categories');
+    return response.status(200).json({
+      status: 'success',
+      data: categorias,
+    });
+  } catch (error) {
+    console.error(error);
+    return response.status(500).json({
+      status: 'error',
+      message: `Erro ao carregar categorias: ${error.message}`,
+    });
+  }
+}
+
+module.exports = { catalogo, detalheItem, datasEsgotadas, listarCategorias };
