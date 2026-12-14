@@ -1,20 +1,20 @@
-<link href="/css/navbar.css" rel="stylesheet">
-<link href="/vendor/bootstrap-icons/bootstrap-icons.css" rel="stylesheet">
+<link href="{{ url('/css/navbar.css') }}" rel="stylesheet">
+<link href="{{ url('/vendor/bootstrap-icons/bootstrap-icons.css') }}" rel="stylesheet">
 
 <header id="header" class="header d-flex align-items-center sticky-top">
     <div class="container-fluid position-relative d-flex align-items-center justify-content-between">
 
-        <a href="/" class="logo d-flex align-items-center me-auto me-xl-0">
-            <img src="{{url('/images/logo_1.png')}}">
+        <a href="{{ url('/') }}" class="logo d-flex align-items-center me-auto me-xl-0">
+            <img src="{{ url('/images/logo_1.png') }}" alt="LIA">
         </a>
 
         <nav id="navmenu" class="navmenu">
     <ul>
-        <li><a href="/kits/">{{ "Kits" }}<br></a></li>
+        <li><a href="{{ url('/kits/') }}">{{ "Kits" }}<br></a></li>
         <li class="dropdown"><a href="#"><span>ITENS</span> <i class="bi bi-chevron-down toggle-dropdown"></i></a>
             <ul>
                 @foreach ($navbarCategories as $category)
-                    <li><a href="/categoria/{{ $category->id }}">{{ $category->description }}</a></li>
+                    <li><a href="{{ url('/categoria/' . $category->id) }}">{{ $category->description }}</a></li>
                 @endforeach
             </ul>
         </li>

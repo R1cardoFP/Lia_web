@@ -7,17 +7,12 @@ use App\Models\Ciclica;
 use App\Models\CostCenter;
 use App\Models\Kit;
 use App\Models\Item;
-use App\Models\KitReserve;
-use App\Models\ItemReserve;
 use App\Models\KitUnity;
 use Carbon\Carbon;
-use App\Models\Reserve;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use App\Models\User;
-use App\Notifications\PedidoRequisicao;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\DB;
+use App\Services\NodeApiClient;
 
 class ReserveController extends Controller
 {
@@ -369,138 +364,64 @@ public function removeItem($id)
 
 
     public function confirmReserve()
-{
-    $kits = session()->get('reserve.kits', []);
-    $items = session()->get('reserve.items', []);
-
-    // --- ALTERAÇÃO 2: Verificação de Segurança (Bloqueia se AMBOS estiverem vazios) ---
-    if (empty($kits) && empty($items)) {
-        return back()->with('warning', 'Adicione pelo menos um kit ou um item à reserva para poder concluir!');
-    }
-
-
-    $startDate = Carbon::parse(session()->get('reserve.start_date'));
-    $endDate = Carbon::parse(session()->get('reserve.end_date'));
-    $ciclicaId = session()->get('reserve.ciclica_id', 1);
-    $numero_dias = 0;
-
-    // Lógica de contagem de dias (igual à que tens no admin)
-    if ($ciclicaId == 1 || $ciclicaId == null) {
-        $numero_dias = $startDate->diffInDays($endDate) + 1;
-        if ($numero_dias == 0) $numero_dias = 1;
-    } else {
-        $diaSemanaAlvo = $ciclicaId - 2;
-        $numero_dias = $startDate->diffInDaysFiltered(function (Carbon $date) use ($diaSemanaAlvo) {
-            return $date->dayOfWeek === $diaSemanaAlvo;
-        }, $endDate);
-
-        if ($endDate->dayOfWeek === $diaSemanaAlvo) {
-            $numero_dias++;
-        }
-        if ($numero_dias == 0) {
-            return back()->with('toast_error', 'O dia de semana cíclico selecionado não ocorre nenhuma vez no período de datas configurado.');
-        }
-    }
-
-    $custo_estimado = 0;
-
-    foreach ($items as $itemData) {
-        if (is_null($itemData['price'])) {
-            return back()->with('toast_error', "O item '{$itemData['name']}' não tem um preço válido. Remova-o ou contacte o administrador.");
-        }
-        $custo_estimado += ($itemData['price'] * $numero_dias * $itemData['quantity']);
-    }
-    
-
-    // Somar preço dos kits do carrinho com validação de nulos
-    foreach ($kits as $kitData) {
-        if (is_null($kitData['price_day'])) {
-            return back()->with('toast_error', "O kit '{$kitData['name']}' não tem um preço válido. Remova-o ou contacte o administrador.");
-        }
-        $custo_estimado += ($kitData['price_day'] * $numero_dias * $kitData['quantity']);
-    }
-
-
-    
-    // PASSO 2: Início da Transação de Segurança
-    DB::beginTransaction();
-
-    try {
-        // PASSO 3: Criação da Reserva Principal
-        $reserve = Reserve::create([
-            'description'      => session()->get('reserve.description'),
-            'cost_center_id'   => session()->get('reserve.cost_center_id'),
-            'ciclica_id'       => session()->get('reserve.ciclica_id'),
-            'user_id'          => session()->get('reserve.user_id'),
-            'start_date'       => session()->get('reserve.start_date'),
-            'end_date'         => session()->get('reserve.end_date'),
-            'cost'             => 0,
-            'estimated_cost'   => $custo_estimado,
-            'reserve_state_id' => 1, 
-            'delivery_date'    => null,
-            'return_date'      => null  
-        ]);
-
-        
-
-        if (!empty($kits)) {
-            foreach ($kits as $kitId => $kitData) {
-                KitReserve::create([
-                    'reserve_id' => $reserve->id,
-                    'kit_id'     => $kitId, 
-                    'quantity'   => $kitData['quantity'] 
-                ]);
-            }
-        }
-
-        if (!empty($items)) {
-            foreach ($items as $itemId => $itemData) {
-                ItemReserve::create([
-                    'reserve_id' => $reserve->id,
-                    'item_id'    => $itemId, 
-                    'quantity'   => $itemData['quantity'] 
-                ]);
-            }
-        }
-
-        // PASSO 5: Finalização com Sucesso (Commit)
-        DB::commit();
-
-    } catch (\Exception $e) {
-        // PASSO 6: Cancelamento em caso de Falha (Rollback)
-        DB::rollBack();
-        return back()->with('toast_error', 'Ocorreu um erro ao processar a reserva. Tente novamente.');
-    }
-
-    // PASSO 7: Notificação dos Gestores
-    $gestores = User::where('user_type_id', 1)->get(); 
-    if ($gestores->isNotEmpty()) {
-        Notification::send($gestores, new PedidoRequisicao($reserve));
-    }
-
-    // PASSO 8: Limpeza de Memória
-    session()->forget('reserve');
-
-    return redirect('/')->with('success', 'Reserva efetuada com sucesso!');
-}
-
-public function cancelarMinhaReserva($id)
     {
-        $reserve = \App\Models\Reserve::findOrFail($id);
-
-        // Só o dono da reserva a pode cancelar
-        if ($reserve->user_id != \Illuminate\Support\Facades\Auth::id()) {
-            return back()->with('toast_error', 'Não tem permissão para cancelar esta reserva.');
+        if (!session()->has('reserve')) {
+            return redirect()->route('reserve.index')->with('toast_error', 'Não existe uma reserva em preparação.');
         }
 
-        // Só é possível cancelar enquanto está pendente (ainda não foi processada)
-        if ($reserve->reserve_state_id != 1) {
-            return back()->with('toast_error', 'Só pode cancelar reservas que ainda estão pendentes.');
+        $kits = session()->get('reserve.kits', []);
+        $items = session()->get('reserve.items', []);
+        if (empty($kits) && empty($items)) {
+            return back()->with('warning', 'Adicione pelo menos um kit ou um item à reserva para poder concluir!');
         }
 
-        $reserve->reserve_state_id = 10; // Cancelada
-        $reserve->save();
+        try {
+            $response = $this->postToNodeApiAsAuthenticatedUser('reservas/criar', [
+                'description' => session()->get('reserve.description'),
+                'start_date' => session()->get('reserve.start_date'),
+                'end_date' => session()->get('reserve.end_date'),
+                'cost_center_id' => session()->get('reserve.cost_center_id'),
+                'ciclica_id' => session()->get('reserve.ciclica_id') ?: 1,
+                'items' => array_values(array_map(function ($item) {
+                    return ['id' => $item['id'], 'quantity' => $item['quantity']];
+                }, $items)),
+                'kits' => array_values(array_map(function ($kit) {
+                    return ['id' => $kit['id'], 'quantity' => $kit['quantity']];
+                }, $kits)),
+            ]);
+        } catch (\RuntimeException $error) {
+            return back()->with('toast_error', $error->getMessage());
+        }
 
-        return back()->with('toast_success', 'Reserva cancelada com sucesso!');
+        session()->forget('reserve');
+
+        $redirect = redirect('/')->with('success', $response['message'] ?? 'Reserva efetuada com sucesso!');
+        if (!empty($response['warning'])) {
+            $redirect->with('warning', $response['warning']);
+        }
+
+        return $redirect;
+    }
+
+    public function cancelarMinhaReserva($id)
+    {
+        try {
+            $response = $this->postToNodeApiAsAuthenticatedUser('reservas/' . (int) $id . '/cancelar', []);
+        } catch (\RuntimeException $error) {
+            return back()->with('toast_error', $error->getMessage());
+        }
+
+        return back()->with('toast_success', $response['message'] ?? 'Reserva cancelada com sucesso.');
+    }
+
+    private function postToNodeApiAsAuthenticatedUser($path, array $data)
+    {
+        $token = Auth::user()->createToken('web_reservation');
+
+        try {
+            return app(NodeApiClient::class)->post($path, $data, $token->plainTextToken);
+        } finally {
+            $token->accessToken->delete();
+        }
     }
 }

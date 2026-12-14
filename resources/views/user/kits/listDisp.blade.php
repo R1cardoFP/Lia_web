@@ -1,6 +1,5 @@
 @extends('index')
 @section('content')
-<link href="/css/custom.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shepherd.js/dist/css/shepherd.css">
 <div class="page-title">
     <nav class="breadcrumbs">
@@ -34,7 +33,7 @@
         @forelse ($kits as $kit)
         <div class="col mb-5">
             <div class="card h-100" id="kit">
-                <img class="card-img-top rounded-top" src="../{{ $kit->image }}" alt="..." />
+                @include('user.partials.catalog-image', ['image' => $kit->image, 'alt' => $kit->name])
                 <div class="card-body p-4">
                     <div class="text-center">
                       <h5 class="fw-bolder">{{ $kit->name }}</h5>
@@ -43,7 +42,7 @@
                     </div>
                 </div>
                 <div class="card-footer p-4 pt-0 border-top-0 bg-transparent">
-                    <div class="text-center"><a class="btn btn-outline-dark mt-auto" href="/kit/{{ $kit->id }}" style="width: 140px;">Ver Detalhes</a></div>
+                    <div class="text-center"><a class="btn btn-outline-dark mt-auto" href="{{ url('/kit/' . $kit->id) }}" style="width: 140px;">Ver Detalhes</a></div>
                 </div>
             </div>
         </div>
