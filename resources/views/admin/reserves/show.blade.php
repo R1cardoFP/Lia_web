@@ -68,21 +68,11 @@
                     $custo_calculado = 0;
 
                     foreach ($reserve_itens as $ri) {
-                        foreach ($itens as $i) {
-                            if ($i->id == $ri->item_id) {
-                                $qtd = $ri->quantity ?? 1;
-                                $custo_calculado += ($i->price_day * $dias * $qtd);
-                            }
-                        }
+                        $custo_calculado += (($ri->item->price_day ?? 0) * $dias * ($ri->quantity ?? 1));
                     }
 
                     foreach ($reserve_kits as $rk) {
-                        foreach ($kits as $k) {
-                            if ($k->id == $rk->kit_id) {
-                                $qtd = $rk->quantity ?? 1;
-                                $custo_calculado += ($k->price_day * $dias * $qtd);
-                            }
-                        }
+                        $custo_calculado += (($rk->kit->price_day ?? 0) * $dias * ($rk->quantity ?? 1));
                     }
                 @endphp
 
@@ -98,7 +88,7 @@
                             <b>Data de fim: </b>{{ \Carbon\Carbon::parse($reserve->end_date)->format('d/m/Y') }}
                         </li>
                         <li class="list-group-item">
-                            <b>Cíclica: </b>{{ $reserve->ciclica->dia_semana }}
+                            <b>Cíclica: </b>{{ optional($reserve->ciclica)->dia_semana ?? '—' }}
                         </li>
                         <li class="list-group-item">
                             <b>Estado da reserva: </b>{{ $reserve->reserveState->description }}
@@ -218,34 +208,20 @@
                 {{-- A. ATRIBUIR KITS --}}
                 @foreach ($reserve_kits as $rk)
                         @php
-                            $assignedKitCount = \Illuminate\Support\Facades\DB::table('kit_unity_reserve')
-                                            ->where('kit_reserve_id', $rk->id)->count();
+                            $assignedKitCount = $rk->assigned_count;
                             $quantidadeKitPedida = $rk->quantity ?? 1;
                             $toAssignKit = $quantidadeKitPedida - $assignedKitCount;
-
-                            $kitAtual = $kits->firstWhere('id', $rk->kit_id);
-
-                            // Kits incompletos (alguma peça interna não está disponível)
-                            $kitsIncompletos = \App\Models\ItemUnity::whereNotNull('kit_unity_id')
-                                ->where('item_unity_state_id', '!=', 1)
-                                ->pluck('kit_unity_id')
-                                ->toArray();
-
-                            // Malas disponíveis para atribuir
-                            $kitsDisponiveis = \App\Models\KitUnity::where('kit_id', $rk->kit_id)
-                                ->where('kit_unity_state_id', 1)
-                                ->whereNotIn('id', $kitsIncompletos)
-                                ->whereNotIn('id', $kitUnitiesOcupadas)
-                                ->get();
+                            $kitAtual = $rk->kit;
+                            $kitsDisponiveis = $rk->available_unities;
                         @endphp
 
                         @if ($toAssignKit > 0)
-                            @if ($kitsDisponiveis->count() < $toAssignKit)
+                            @if (count($kitsDisponiveis) < $toAssignKit)
                             <div class="col-12">
                                 <div class="alert alert-warning">
                                     <i class="fas fa-exclamation-triangle"></i>
                                     <strong>{{ optional($kitAtual)->name }} (Kit):</strong>
-                                    foram pedidas {{ $toAssignKit }} mala(s), mas só há {{ $kitsDisponiveis->count() }} disponível(is) para atribuir.
+                                    foram pedidas {{ $toAssignKit }} mala(s), mas só há {{ count($kitsDisponiveis) }} disponível(is) para atribuir.
                                     As restantes estão <strong>incompletas</strong> (uma peça está em manutenção ou já foi entregue individualmente noutra reserva) ou já atribuídas a outra reserva em curso.
                                 </div>
                             </div>
@@ -271,27 +247,21 @@
                 {{-- 2. ATRIBUIR UNIDADES FÍSICAS DOS ITENS --}}
                 @foreach ($reserve_itens as $ri)
                     @php
-                        $assignedCount = \Illuminate\Support\Facades\DB::table('item_unity_reserve')
-                                        ->where('item_reserve_id', $ri->id)
-                                        ->count();
+                        $assignedCount = $ri->assigned_count;
 
                         $quantidadePedida = $ri->quantity ?? 1;
                         $toAssign = $quantidadePedida - $assignedCount;
 
-                        // Unidades realmente disponíveis para atribuir a este item
-                        $unidadesDisponiveis = \App\Models\ItemUnity::where('item_id', $ri->item_id)
-                                        ->where('item_unity_state_id', 1)
-                                        ->whereNotIn('id', $itemUnitiesIndisponiveis)
-                                        ->get();
+                        $unidadesDisponiveis = $ri->available_unities;
                     @endphp
 
                     @if ($toAssign > 0)
-                        @if ($unidadesDisponiveis->count() < $toAssign)
+                        @if (count($unidadesDisponiveis) < $toAssign)
                         <div class="col-12">
                             <div class="alert alert-warning">
                                 <i class="fas fa-exclamation-triangle"></i>
                                 <strong>{{ $ri->item->nome }} (Item):</strong>
-                                foram pedidas {{ $toAssign }} unidade(s), mas só há {{ $unidadesDisponiveis->count() }} unidade(s) solta(s) disponível(is) para atribuir.
+                                foram pedidas {{ $toAssign }} unidade(s), mas só há {{ count($unidadesDisponiveis) }} unidade(s) solta(s) disponível(is) para atribuir.
                                 As restantes estão <strong>dentro de um kit desta reserva</strong> ou já atribuídas a outra reserva em curso — por isso não podem ser entregues individualmente.
                             </div>
                         </div>
@@ -359,12 +329,8 @@
                                     {{-- Listar KITS para Checkbox --}}
                                     @foreach ($reserve_kits as $rk)
                                         @php
-                                            $kit = $kits->firstWhere('id', $rk->kit_id);
-                                            $assignedKitUnities = \Illuminate\Support\Facades\DB::table('kit_unity_reserve')
-                                                ->join('kit_unity', 'kit_unity_reserve.kit_unity_id', '=', 'kit_unity.id')
-                                                ->where('kit_unity_reserve.kit_reserve_id', $rk->id)
-                                                ->select('kit_unity.id', 'kit_unity.lia_code')
-                                                ->get();
+                                            $kit = $rk->kit;
+                                            $assignedKitUnities = $rk->assigned_unities;
                                         @endphp
                                         @if($kit)
                                             @foreach($assignedKitUnities as $unity)
@@ -381,12 +347,8 @@
                                     {{-- Listar ITENS para Checkbox --}}
                                     @foreach ($reserve_itens as $ri)
                                         @php
-                                            $item = $itens->firstWhere('id', $ri->item_id);
-                                            $assignedUnities = \Illuminate\Support\Facades\DB::table('item_unity_reserve')
-                                                ->join('item_unity', 'item_unity_reserve.item_unity_id', '=', 'item_unity.id')
-                                                ->where('item_unity_reserve.item_reserve_id', $ri->id)
-                                                ->select('item_unity.id', 'item_unity.lia_code')
-                                                ->get();
+                                            $item = $ri->item;
+                                            $assignedUnities = $ri->assigned_unities;
                                         @endphp
                                         @if($item)
                                             @foreach($assignedUnities as $unity)
@@ -444,8 +406,8 @@
                 </thead>
                 <tbody>
                     @foreach ($reserve_kits as $rk)
-                        @foreach ($kits as $k)
-                            @if ($k->id == $rk->kit_id)
+                            @php $k = $rk->kit; @endphp
+                            @if ($k)
                             <tr>
                                 <td>{{ $k->name }}</td>
                                 <td>
@@ -453,17 +415,11 @@
                                     <span class="badge badge-secondary ml-2">Qtd: {{ $rk->quantity ?? 1 }}</span>
                                 </td>
                                 <td>
-                                    @php
-                                        // Vai à tabela pivot dos KITS procurar os LIAs
-                                        $assignedKitUnities = \Illuminate\Support\Facades\DB::table('kit_unity_reserve')
-                                            ->join('kit_unity', 'kit_unity_reserve.kit_unity_id', '=', 'kit_unity.id')
-                                            ->where('kit_unity_reserve.kit_reserve_id', $rk->id)
-                                            ->pluck('kit_unity.lia_code');
-                                    @endphp
+                                    @php $assignedKitUnities = $rk->assigned_unities; @endphp
 
-                                    @if ($assignedKitUnities->count() > 0)
-                                        @foreach($assignedKitUnities as $lia)
-                                            <span class="badge badge-info mb-1" style="font-size: 14px;">LIA: {{ $lia }}</span><br>
+                                    @if (count($assignedKitUnities) > 0)
+                                        @foreach($assignedKitUnities as $unity)
+                                            <span class="badge badge-info mb-1" style="font-size: 14px;">LIA: {{ $unity->lia_code }}</span><br>
                                         @endforeach
                                     @else
                                         <span class="badge badge-warning">Pendente de Entrega</span>
@@ -471,7 +427,6 @@
                                 </td>
                             </tr>
                             @endif
-                        @endforeach
                     @endforeach
                 </tbody>
             </table>
@@ -499,17 +454,11 @@
                             <span class="badge badge-secondary ml-2">Qtd: {{ $ri->quantity ?? 1 }}</span>
                         </td>
                         <td>
-                            @php
-                                // Vai à tabela pivot dos ITENS procurar os LIAs
-                                $assignedUnities = \Illuminate\Support\Facades\DB::table('item_unity_reserve')
-                                    ->join('item_unity', 'item_unity_reserve.item_unity_id', '=', 'item_unity.id')
-                                    ->where('item_unity_reserve.item_reserve_id', $ri->id)
-                                    ->pluck('item_unity.lia_code');
-                            @endphp
+                            @php $assignedUnities = $ri->assigned_unities; @endphp
 
-                            @if ($assignedUnities->count() > 0)
-                                @foreach($assignedUnities as $lia)
-                                    <span class="badge badge-info mb-1" style="font-size: 14px;">LIA: {{ $lia }}</span><br>
+                            @if (count($assignedUnities) > 0)
+                                @foreach($assignedUnities as $unity)
+                                    <span class="badge badge-info mb-1" style="font-size: 14px;">LIA: {{ $unity->lia_code }}</span><br>
                                 @endforeach
                             @else
                                 <span class="badge badge-warning">Pendente de Entrega</span>
