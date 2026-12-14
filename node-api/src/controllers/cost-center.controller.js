@@ -22,7 +22,7 @@ async function listarCentrosCusto(_request, response) {
 async function listarCiclicas(_request, response) {
   try {
     const [ciclicas] = await pool.query(
-      'SELECT id, dia_semana FROM ciclicas ORDER BY id ASC',
+      'SELECT id, dia_semana FROM ciclica ORDER BY id ASC',
     );
 
     return response.status(200).json({

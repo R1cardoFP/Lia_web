@@ -7,6 +7,7 @@ const catalogRoutes = require('./routes/catalog.routes');
 const costCenterRoutes = require('./routes/cost-center.routes');
 const profileRoutes = require('./routes/profile.routes');
 const reserveRoutes = require('./routes/reserve.routes');
+const liaSpaceRoutes = require('./routes/lia-space.routes');
 
 const app = express();
 const host = process.env.HOST ?? '127.0.0.1';
@@ -21,6 +22,7 @@ app.use('/api', catalogRoutes);
 app.use('/api', costCenterRoutes);
 app.use('/api', profileRoutes);
 app.use('/api', reserveRoutes);
+app.use('/api', liaSpaceRoutes);
 
 app.listen(port, host, () => {
   console.log(`Server listening at http://${host}:${port}`);
