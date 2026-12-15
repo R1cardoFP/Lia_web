@@ -1,33 +1,55 @@
 # Lia
 
-The repository contains the Laravel web application and the Node.js API as separate projects:
+O repositório contém a aplicação web Laravel e a API Node.js como projetos separados:
 
-- `frontend/` — Laravel, Blade views, and frontend asset build.
-- `api/` — Node.js API, its tests, and Postman collection.
-- `docs/` — shared project and API reference documentation.
+- `frontend/` — Laravel, páginas Blade e compilação dos ficheiros de frontend.
+- `api/` — API Node.js, respetivos testes e coleção do Postman.
+- `docs/` — documentação partilhada do projeto e referências da API.
 
-## Run locally with XAMPP
+## Executar localmente com XAMPP
 
-1. Start Apache and MySQL in XAMPP.
-2. Start the Node API in a terminal:
+1. Inicia o Apache e o MySQL no XAMPP.
 
-   ```powershell
-   Set-Location C:\xampp\htdocs\lia\api
-   npm run dev
-   ```
+2. Inicia a API Node.js num terminal:
 
-   The API health check is `http://127.0.0.1:3001/health`.
-3. Open the Laravel site at `http://localhost/lia/frontend/public`.
+```powershell
+Set-Location C:\xampp\htdocs\lia\api
+npm run dev
+```
 
-Laravel serves the Blade pages and forwards data operations to the Node API. Laravel API routes are not registered.
+O endereço para verificar se a API está a funcionar é:
 
-## Project commands
+http://127.0.0.1:3001/health
 
-Run Laravel and Composer commands from `frontend/`, for example:
+3. Abre o site Laravel no navegador:
+
+http://localhost/lia/frontend/public
+
+## Como funciona o projeto
+
+O Laravel é responsável por apresentar as páginas Blade e encaminhar as operações de dados para a API Node.js.
+
+As rotas da API não estão registadas no Laravel.
+
+## Comandos do projeto
+
+Executa os comandos do Laravel e do Composer dentro da pasta `frontend/`.
+
+Por exemplo:
 
 ```powershell
 Set-Location C:\xampp\htdocs\lia\frontend
 php artisan route:list
 ```
 
-Run Node API commands from `api/`. Run Laravel Mix asset commands from `frontend/`.
+Executa os comandos da API Node.js dentro da pasta `api/`.
+
+Executa os comandos de compilação dos ficheiros de frontend (Laravel Mix) dentro da pasta `frontend/`.
+
+## Resumo da estrutura
+
+- `frontend/` → aplicação Laravel e interface do utilizador.
+- `api/` → servidor Node.js e funcionalidades da API.
+- `docs/` → documentação do projeto.
+
+Cada projeto tem os seus próprios comandos e deve ser executado a partir da respetiva pasta.

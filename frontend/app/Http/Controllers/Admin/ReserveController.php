@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Exceptions\NodeApiException;
 use App\Services\NodeApiClient;
+use App\Services\PdfDownloadService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use PDF;
 
 class ReserveController extends Controller
 {
@@ -103,15 +103,13 @@ class ReserveController extends Controller
 
         $data = app(NodeApiClient::class)->getAsUser('admin/reservas/' . (int) $id)['data'] ?? [];
         $data = $this->hydrate($data);
-        $pdf = PDF::loadview('admin.reserves.PDF', [
+        return app(PdfDownloadService::class)->download('admin.reserves.PDF', [
             'reserve' => $data->reserve,
             'reserve_kits' => collect($data->reserve_kits ?? []),
             'kits' => collect($data->kits ?? []),
             'reserve_itens' => collect($data->reserve_itens ?? []),
             'itens' => collect($data->itens ?? []),
-        ]);
-
-        return $pdf->download('Requisicao.pdf');
+        ], 'Requisicao.pdf');
     }
 
     private function runAction($id, $action, array $payload = [], $success = null, $failureRedirect = null)
