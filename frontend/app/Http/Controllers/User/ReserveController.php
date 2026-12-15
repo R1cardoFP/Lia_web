@@ -24,11 +24,13 @@ class ReserveController extends Controller
     public function create(Request $request)
     {
         $request->validate([
-            'start_date' => 'required|date',
-            'end_date' => 'required|date',
+            'start_date' => 'required|date_format:Y-m-d',
+            'end_date' => 'required|date_format:Y-m-d',
         ], [
             'start_date.required' => 'Indique a data de início.',
+            'start_date.date_format' => 'A data de início deve ser válida.',
             'end_date.required' => 'Indique a data de fim.',
+            'end_date.date_format' => 'A data de fim deve ser válida.',
         ]);
 
         if ($request->start_date > $request->end_date) {

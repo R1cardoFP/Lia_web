@@ -54,9 +54,25 @@ function validCode(value) {
   return typeof value === 'string' && value.trim().length > 0 && value.trim().length <= 190;
 }
 
+function validAcquisitionDate(value) {
+  if (value == null || value === '') return true;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value &&
+    value <= new Date().toISOString().slice(0, 10);
+}
+
 function validateUnits(units, quantity, field = 'lia_codes') {
   if (!Array.isArray(units) || units.length !== Number(quantity) || units.length < 1) {
     return invalid('A quantidade de unidades não corresponde à quantidade indicada.', field);
+  }
+  const invalidDateIndex = units.findIndex((unit) => !validAcquisitionDate(unit.data_aquisicao));
+  if (invalidDateIndex !== -1) {
+    return invalid(
+      'A data de aquisição deve ser válida no formato AAAA-MM-DD e não pode ser futura.',
+      `data_aquisicao.${invalidDateIndex}`,
+    );
   }
   const codes = units.map((unit) => unit.lia_code);
   if (codes.some((code) => typeof code !== 'string' || !code.trim()) || hasDuplicates(codes)) {
@@ -204,6 +220,11 @@ async function updateItemUnit(request, response) {
     lia_code: code, item_unity_state_id: stateId, data_aquisicao: acquired,
     ipvc_ref: reference, serial_number: serial, observacoes: observations,
   } = request.body;
+  if (!validAcquisitionDate(acquired)) {
+    return respondError(response, 422, 'A data de aquisição é inválida.', {
+      data_aquisicao: ['A data deve ter o formato AAAA-MM-DD e não pode ser futura.'],
+    });
+  }
   if (!validCode(code) || ![1, 2, 3, 4].includes(Number(stateId))) {
     return respondError(response, 422, 'Dados da unidade inválidos.', {
       lia_code: !code ? ['O código LIA é obrigatório.'] : [],
@@ -389,6 +410,12 @@ async function updateItem(request, response) {
       !Number.isInteger(Number(item.categoria_id)) || Number(item.categoria_id) < 1 ||
       !validPrice(item.preco) || !validPrice(item.price_day)) {
     return respondError(response, 422, 'Dados do item inválidos.');
+  }
+  if ([...currentUnits, ...newUnits].some((unit) =>
+    unit && !validAcquisitionDate(unit.data_aquisicao))) {
+    return respondError(response, 422, 'A data de aquisição é inválida.', {
+      data_aquisicao: ['A data deve ter o formato AAAA-MM-DD e não pode ser futura.'],
+    });
   }
   if (hasDuplicateUnitIdentifiers([...currentUnits, ...newUnits])) {
     return respondError(response, 422, 'Os códigos LIA não podem repetir-se.');
