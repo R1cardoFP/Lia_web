@@ -73,6 +73,30 @@ test('cria um item e todas as unidades físicas numa única transação', async 
   assert.equal(connection.statements.filter((sql) => sql.includes('INSERT INTO item_unity')).length, 2);
 });
 
+test('explica que referências de unidades de item têm de ser únicas', async (t) => {
+  const original = pool.getConnection;
+  const connection = transactionConnection((sql) => {
+    if (sql.includes('item_categories')) return [[{ id: 2 }]];
+    if (sql.includes('SELECT id FROM item_unity')) return [[{ id: 9 }]];
+    return [{ insertId: 31 }];
+  });
+  pool.getConnection = async () => connection;
+  t.after(() => { pool.getConnection = original; });
+
+  const response = createResponse();
+  await createItem({
+    user: { user_type_id: 2 },
+    body: {
+      item: { nome: 'Câmara', model: 'X1', categoria_id: 2, preco: 10, price_day: 2, quantity: 1 },
+      units: [{ lia_code: 'LIA-1', ipvc_ref: 'IPVC-1' }],
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 409);
+  assert.match(response.body.message, /referências IPVC.*têm de ser diferentes/);
+  assert.equal(connection.statements.at(-1), 'ROLLBACK');
+});
+
 test('faz rollback na criação de kit quando alguma peça física já está atribuída', async (t) => {
   const original = pool.getConnection;
   const connection = transactionConnection((sql) => {

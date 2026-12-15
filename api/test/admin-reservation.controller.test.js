@@ -173,3 +173,66 @@ test('rejeita atribuição de unidades físicas duplicadas antes de abrir transa
   assert.match(response.body.message, /mais do que uma vez/);
   assert.equal(db.calls.length, 0);
 });
+
+test('rejeita IDs de item repetidos em linhas de reserva diferentes', async () => {
+  const db = createDatabase({ id: 8, reserve_state_id: 2 });
+  const controller = createAdminReservationController(db);
+  const response = createResponse();
+
+  await controller.deliver({
+    params: { id: '8' },
+    body: { atribuicao: { 3: [10], 4: [10] } },
+  }, response);
+
+  assert.equal(response.statusCode, 422);
+  assert.match(response.body.message, /mesmo item mais do que uma vez/);
+  assert.equal(db.calls.length, 0);
+});
+
+test('rejeita referências LIA ou IPVC repetidas entre unidades de itens e kits', async () => {
+  for (const duplicateField of ['lia_code', 'ipvc_ref']) {
+    const calls = [];
+    const connection = {
+      async query(sql) {
+        calls.push(sql);
+        if (sql.startsWith('SELECT * FROM reserves')) return [[{ id: 8, reserve_state_id: 2 }]];
+        if (sql.startsWith('SELECT id, item_id, quantity FROM item_reserve')) {
+          return [[{ id: 3, item_id: 5, quantity: 1 }]];
+        }
+        if (sql.startsWith('SELECT id, kit_id, quantity FROM kit_reserve')) {
+          return [[{ id: 4, kit_id: 6, quantity: 1 }]];
+        }
+        if (sql.startsWith('SELECT COUNT(*) AS count FROM item_unity_reserve')) return [[{ count: 0 }]];
+        if (sql.startsWith('SELECT COUNT(*) AS count FROM kit_unity_reserve')) return [[{ count: 0 }]];
+        if (sql.startsWith('SELECT id, lia_code, ipvc_ref FROM item_unity')) {
+          return [[{ id: 10, lia_code: 'LIA-1', ipvc_ref: 'IPVC-1' }]];
+        }
+        if (sql.startsWith('SELECT id, lia_code, ipvc_ref FROM kit_unity')) {
+          return [[{
+            id: 20,
+            lia_code: duplicateField === 'lia_code' ? 'lia-1' : 'KIT-1',
+            ipvc_ref: duplicateField === 'ipvc_ref' ? 'ipvc-1' : 'KIT-IPVC-1',
+          }]];
+        }
+        return [[]];
+      },
+      async beginTransaction() { calls.push('BEGIN'); },
+      async commit() { calls.push('COMMIT'); },
+      async rollback() { calls.push('ROLLBACK'); },
+      release() { calls.push('RELEASE'); },
+    };
+    const db = { calls, async getConnection() { return connection; } };
+    const controller = createAdminReservationController(db);
+    const response = createResponse();
+
+    await controller.deliver({
+      params: { id: '8' },
+      body: { atribuicao: { 3: [10] }, atribuicao_kit: { 4: [20] } },
+    }, response);
+
+    assert.equal(response.statusCode, 422);
+    assert.match(response.body.message, new RegExp(duplicateField === 'lia_code' ? 'LIA' : 'IPVC'));
+    assert.ok(calls.includes('ROLLBACK'));
+    assert.equal(calls.some((sql) => typeof sql === 'string' && sql.startsWith('INSERT INTO')), false);
+  }
+});

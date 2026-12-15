@@ -255,6 +255,7 @@ class ItemController extends Controller
         if (!$this->allowed()) {
             return redirect('/');
         }
+        $request->session()->keep(['item_data', 'item_nome', 'quantity']);
         $request->validate([
             'lia_codes' => 'required|array|min:1',
             'lia_codes.*' => 'required|string|max:190|distinct',
@@ -264,6 +265,10 @@ class ItemController extends Controller
             'serial_number.*' => 'nullable|string|max:190|distinct',
             'data_aquisicao' => 'nullable|array',
             'data_aquisicao.*' => 'nullable|date|before_or_equal:today',
+        ], [
+            'lia_codes.*.distinct' => 'Cada código LIA tem de ser diferente.',
+            'ipvc_ref.*.distinct' => 'Cada referência IPVC tem de ser diferente.',
+            'serial_number.*.distinct' => 'Cada número de série tem de ser diferente.',
         ]);
         $item = session('item_data');
         if (!$item) {
