@@ -42,7 +42,7 @@
                     </div>
                 </div>
                 <div class="col-12 col-md-6 text-md-right">
-                    <img src="../{{ Auth::user()->image }}" class="img-fluid" style="max-width: 220px; border-radius:10px;" alt="User Image">
+                    <img src="{{ asset(Auth::user()->image) }}" class="img-fluid" style="max-width: 220px; border-radius:10px;" alt="Imagem de perfil">
                 </div>
             </div>
         </div>

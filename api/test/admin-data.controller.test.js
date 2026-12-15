@@ -27,6 +27,27 @@ function installQuery(t, query) {
   });
 }
 
+test('guarda o caminho da imagem carregada ao criar uma categoria', async (t) => {
+  const calls = [];
+  installQuery(t, async (sql, params) => {
+    calls.push({ sql, params });
+    if (sql.startsWith('INSERT INTO item_categories')) return [{ insertId: 12 }];
+    if (sql.startsWith('SELECT id, description, image FROM item_categories WHERE id')) {
+      return [[{ id: 12, description: 'Categoria', image: 'images/categories/categoria.jpg' }]];
+    }
+    return [[]];
+  });
+  const response = createResponse();
+
+  await controller.criarCategoria({
+    body: { description: 'Categoria', image: 'images/categories/categoria.jpg' },
+  }, response);
+
+  assert.equal(response.statusCode, 201);
+  assert.deepEqual(calls[0].params, ['Categoria', 'images/categories/categoria.jpg']);
+  assert.equal(response.body.data.image, 'images/categories/categoria.jpg');
+});
+
 test('impede eliminar uma categoria que ainda tenha itens associados', async (t) => {
   const statements = [];
   installQuery(t, async (sql) => {

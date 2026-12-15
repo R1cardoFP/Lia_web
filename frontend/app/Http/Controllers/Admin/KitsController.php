@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Services\NodeApiClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class KitsController extends Controller
 {
@@ -205,7 +206,7 @@ class KitsController extends Controller
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ]);
         $image = $request->hasFile('image')
-            ? $request->file('image')->storeAs('images/kits', time() . '.' . $request->file('image')->getClientOriginalExtension(), 'public')
+            ? $request->file('image')->storeAs('images/kits', Str::uuid()->toString() . '.' . $request->file('image')->getClientOriginalExtension(), 'public')
             : 'images/empty.png';
         $kitData = $request->only(['name', 'description', 'ipvc_ref', 'price', 'price_day', 'quantity']);
         $kitData['image_path'] = $image;
@@ -334,7 +335,7 @@ class KitsController extends Controller
             }
             $kit = $request->only(['name', 'description', 'ipvc_ref', 'price', 'price_day']);
             $kit['image'] = $request->hasFile('image')
-                ? $request->file('image')->storeAs('images/kits', time() . '.' . $request->file('image')->getClientOriginalExtension(), 'public')
+                ? $request->file('image')->storeAs('images/kits', Str::uuid()->toString() . '.' . $request->file('image')->getClientOriginalExtension(), 'public')
                 : ($existing['image'] ?? 'images/empty.png');
             $this->requestNode('PUT', 'admin/inventory/kits/' . (int) $id, ['kit' => $kit]);
             return redirect()->route('kits.index')->with('toast_success', 'Kit atualizado com sucesso!');

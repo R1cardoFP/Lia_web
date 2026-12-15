@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const pool = require('../src/config/database.config');
 const {
-  createItem, createKit, updateKitUnit, annulKitUnit, kitUnitDetail,
+  createItem, updateItem, createKit, updateKit, updateKitUnit, annulKitUnit, kitUnitDetail,
 } = require('../src/controllers/admin-inventory.controller');
 const { requireUserTypes } = require('../src/middleware/require-user-types.middleware');
 
@@ -23,14 +23,17 @@ function createResponse() {
 
 function transactionConnection(query) {
   const statements = [];
+  const queries = [];
   return {
     statements,
+    queries,
     async beginTransaction() { statements.push('BEGIN'); },
     async commit() { statements.push('COMMIT'); },
     async rollback() { statements.push('ROLLBACK'); },
     async release() {},
     async query(sql, values = []) {
       statements.push(sql);
+      queries.push({ sql, values });
       return query(sql, values);
     },
   };
@@ -62,7 +65,15 @@ test('cria um item e todas as unidades físicas numa única transação', async 
   await createItem({
     user: { user_type_id: 2 },
     body: {
-      item: { nome: 'Câmara', model: 'X1', categoria_id: 2, preco: 10, price_day: 2, quantity: 2 },
+      item: {
+        nome: 'Câmara',
+        model: 'X1',
+        categoria_id: 2,
+        preco: 10,
+        price_day: 2,
+        quantity: 2,
+        image: 'images/itens/item-test.jpg',
+      },
       units: [{ lia_code: 'LIA-1' }, { lia_code: 'LIA-2' }],
     },
   }, response);
@@ -71,6 +82,107 @@ test('cria um item e todas as unidades físicas numa única transação', async 
   assert.equal(connection.statements[0], 'BEGIN');
   assert.equal(connection.statements.at(-1), 'COMMIT');
   assert.equal(connection.statements.filter((sql) => sql.includes('INSERT INTO item_unity')).length, 2);
+  const itemInsert = connection.queries.find(({ sql }) => sql.includes('INSERT INTO item ('));
+  assert.equal(itemInsert.values[8], 'images/itens/item-test.jpg');
+});
+
+test('guarda no registo do kit o caminho relativo da imagem carregada', async (t) => {
+  const original = pool.getConnection;
+  const connection = transactionConnection((sql) => {
+    if (sql.includes('INSERT INTO kits')) return [{ insertId: 5 }];
+    if (sql.includes('SELECT id, item_unity_state_id, kit_unity_id')) {
+      return [[{ id: 8, item_unity_state_id: 1, kit_unity_id: null }]];
+    }
+    if (sql.includes('INSERT INTO kit_unity')) return [{ insertId: 12 }];
+    return [{ affectedRows: 1 }];
+  });
+  pool.getConnection = async () => connection;
+  t.after(() => { pool.getConnection = original; });
+
+  const response = createResponse();
+  await createKit({
+    user: { user_type_id: 1 },
+    body: {
+      kit: {
+        name: 'Kit',
+        description: 'Desc',
+        price: 10,
+        price_day: 2,
+        quantity: 1,
+        image: 'images/kits/kit-test.jpg',
+      },
+      units: [{ lia_code: 'KIT-1', items: [8] }],
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 201);
+  const kitInsert = connection.queries.find(({ sql }) => sql.includes('INSERT INTO kits'));
+  assert.equal(kitInsert.values[5], 'images/kits/kit-test.jpg');
+});
+
+test('guarda no artigo personalizado o caminho da nova imagem', async (t) => {
+  const original = pool.getConnection;
+  const connection = transactionConnection((sql) => {
+    if (sql.includes('SELECT i.*, c.description')) {
+      return [[{ id: 31, categoria_id: 2, nome: 'Câmara', model: 'X1' }]];
+    }
+    if (sql.includes('SELECT id FROM item_unity WHERE item_id')) return [[{ id: 8 }]];
+    if (sql.includes('item_categories')) return [[{ id: 2 }]];
+    return [[]];
+  });
+  pool.getConnection = async () => connection;
+  t.after(() => { pool.getConnection = original; });
+
+  const response = createResponse();
+  await updateItem({
+    user: { user_type_id: 2 },
+    params: { id: 31 },
+    body: {
+      item: {
+        nome: 'Câmara',
+        model: 'X1',
+        categoria_id: 2,
+        preco: 100,
+        price_day: 4.99,
+        quantity: 1,
+        image: 'images/itens/custom-item.jpg',
+      },
+      current_units: [{ id: 8, lia_code: 'LIA-8' }],
+      new_units: [],
+    },
+  }, response);
+
+  assert.equal(response.body.status, 'success');
+  const imageUpdate = connection.queries.find(({ sql }) => sql === 'UPDATE item SET image = ?, updated_at = NOW() WHERE id = ?');
+  assert.deepEqual(imageUpdate.values, ['images/itens/custom-item.jpg', 31]);
+});
+
+test('guarda no kit personalizado o caminho da nova imagem', async (t) => {
+  const original = pool.query;
+  const calls = [];
+  pool.query = async (sql, values) => {
+    calls.push({ sql, values });
+    if (sql.startsWith('SELECT id FROM kits')) return [[{ id: 5 }]];
+    return [{ affectedRows: 1 }];
+  };
+  t.after(() => { pool.query = original; });
+
+  const response = createResponse();
+  await updateKit({
+    params: { id: 5 },
+    body: {
+      kit: {
+        name: 'Kit',
+        description: 'Desc',
+        price: 100,
+        price_day: 20,
+        image: 'images/kits/custom-kit.jpg',
+      },
+    },
+  }, response);
+
+  assert.equal(response.body.status, 'success');
+  assert.equal(calls[0].values[4], 'images/kits/custom-kit.jpg');
 });
 
 test('explica que referências de unidades de item têm de ser únicas', async (t) => {
