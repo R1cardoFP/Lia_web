@@ -11,7 +11,9 @@
                     <h3 class="profile-username text-center">
                         {{ $user->name ? $user->name : 'Utilizador' }}
                     </h3>
-                    <p class="text-muted text-center">{{ $user->userType->description }}</p>
+                    <p class="text-muted text-center">
+                        Permissão do sistema: {{ $user->userType->description }}
+                    </p>
                     <ul class="list-group list-group-unbordered mb-3">
                         <li class="list-group-item">
                             <b>Email</b> <a class="float-right">{{ $user->email }}</a>

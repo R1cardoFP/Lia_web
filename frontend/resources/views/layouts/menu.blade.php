@@ -6,7 +6,7 @@
     <div class="col-sm-4">
         <a href="{{ route('user.categoria.index', $category->id) }}" class="card-link">
             <div class="card categoria-container" style="background-color: black;">
-                <img src="{{ $category->image }}" class="imgcard" />
+                <img src="{{ asset(ltrim($category->image, '/')) }}" class="imgcard" />
                 <div class="nome">
                     <div class="nome-texto" style="font-size:x-large;">
                         {{ $category->description }}

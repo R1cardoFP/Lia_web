@@ -54,7 +54,7 @@
         
         @empty
         {{-- MENSAGEM DE ECRÃ VAZIO --}}
-        <div class="col-12 text-center" style="margin-top: 80px; margin-bottom: 80px;">
+        <div class="col-12 text-center" id="kit" style="margin-top: 80px; margin-bottom: 80px;">
             <i class="fas fa-box-open fa-4x text-muted mb-3"></i>
             <h3 class="text-muted font-weight-bold">Sem Kits Disponíveis</h3>
             <p class="text-muted" style="font-size: 1.1rem;">
@@ -88,8 +88,12 @@
     });
 
     tour.addStep({
-        title: 'Kit - Etapa 3/5',
-        text: 'Se deseja adicionar kit à sua reserva, clique em "Ver Detalhes".',
+        title: 'Escolher um kit - Etapa 1/1',
+        text: @json(count($kits) === 0
+            ? 'Não existem kits disponíveis nesta lista. Altere o período da reserva ou consulte os itens individuais.'
+            : (!Auth::check()
+                ? 'Entre na sua conta para reservar. Depois pode adicionar o kit disponível diretamente ao carrinho ou abrir "Ver Detalhes" para escolher a quantidade.'
+                : 'Use "Adicionar" para colocar uma unidade disponível diretamente no carrinho ou "Ver Detalhes" para consultar o kit e escolher a quantidade.')),
         attachTo: {
             element: '#kit',
             on: 'top'

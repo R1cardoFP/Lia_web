@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const pool = require('../src/config/database.config');
 const {
-  createItem, updateItem, createKit, updateKit, updateKitUnit, annulKitUnit, kitUnitDetail,
+  createItem, updateItem, updateItemUnit, createKit, updateKit, updateKitUnit, annulKitUnit, kitUnitDetail,
 } = require('../src/controllers/admin-inventory.controller');
 const { requireUserTypes } = require('../src/middleware/require-user-types.middleware');
 
@@ -84,6 +84,76 @@ test('cria um item e todas as unidades físicas numa única transação', async 
   assert.equal(connection.statements.filter((sql) => sql.includes('INSERT INTO item_unity')).length, 2);
   const itemInsert = connection.queries.find(({ sql }) => sql.includes('INSERT INTO item ('));
   assert.equal(itemInsert.values[8], 'images/itens/item-test.jpg');
+});
+
+test('rejeita anos com mais de quatro algarismos na aquisição antes de criar o item', async (t) => {
+  const original = pool.getConnection;
+  pool.getConnection = async () => { throw new Error('A validação não devia abrir uma transação.'); };
+  t.after(() => { pool.getConnection = original; });
+
+  const response = createResponse();
+  await createItem({
+    user: { user_type_id: 2 },
+    body: {
+      item: {
+        nome: 'Câmara',
+        model: 'X1',
+        categoria_id: 2,
+        preco: 10,
+        price_day: 2,
+        quantity: 1,
+      },
+      units: [{ lia_code: 'LIA-1', data_aquisicao: '12345-01-01' }],
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 422);
+  assert.ok(response.body.errors['data_aquisicao.0']);
+});
+
+test('rejeita ano inválido na atualização de uma unidade antes de consultar a BD', async (t) => {
+  const original = pool.query;
+  pool.query = async () => { throw new Error('A validação não devia consultar a BD.'); };
+  t.after(() => { pool.query = original; });
+
+  const response = createResponse();
+  await updateItemUnit({
+    params: { id: 8 },
+    body: {
+      lia_code: 'LIA-8',
+      item_unity_state_id: 1,
+      data_aquisicao: '12345-01-01',
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 422);
+  assert.ok(response.body.errors.data_aquisicao);
+});
+
+test('rejeita ano inválido nas unidades ao atualizar um item antes de abrir transação', async (t) => {
+  const original = pool.getConnection;
+  pool.getConnection = async () => { throw new Error('A validação não devia abrir uma transação.'); };
+  t.after(() => { pool.getConnection = original; });
+
+  const response = createResponse();
+  await updateItem({
+    params: { id: 31 },
+    body: {
+      item: {
+        nome: 'Câmara',
+        model: 'X1',
+        categoria_id: 2,
+        preco: 10,
+        price_day: 2,
+        quantity: 1,
+      },
+      current_units: [],
+      new_units: [{ lia_code: 'LIA-1', data_aquisicao: '12345-01-01' }],
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 422);
+  assert.ok(response.body.errors.data_aquisicao);
 });
 
 test('guarda no registo do kit o caminho relativo da imagem carregada', async (t) => {

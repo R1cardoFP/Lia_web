@@ -19,7 +19,48 @@ function createResponse() {
   };
 }
 
-test('registo web permite criar utilizador visitante sem telemóvel', async (t) => {
+test('exige telemóvel, mas não exige curso nem identificador no registo', async (t) => {
+  const originalQuery = pool.query;
+  pool.query = async () => { throw new Error('Dados inválidos não devem chegar à base de dados.'); };
+  t.after(() => { pool.query = originalQuery; });
+
+  const response = createResponse();
+  await register({
+    body: {
+      name: 'Ana Silva',
+      email: 'ana@ipvc.pt',
+      password: 'password123',
+      device_name: 'LIA_Web',
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 422);
+  assert.ok(response.body.errors.phone);
+  assert.ok(!response.body.errors.course);
+  assert.ok(!response.body.errors.student_number);
+});
+
+test('rejeita telemóvel com comprimento diferente de nove dígitos', async (t) => {
+  const originalQuery = pool.query;
+  pool.query = async () => { throw new Error('Dados inválidos não devem chegar à base de dados.'); };
+  t.after(() => { pool.query = originalQuery; });
+
+  const response = createResponse();
+  await register({
+    body: {
+      name: 'Ana Silva',
+      email: 'ana@ipvc.pt',
+      password: 'password123',
+      phone: '91234567',
+      device_name: 'LIA_Web',
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 422);
+  assert.ok(response.body.errors.phone);
+});
+
+test('regista sem curso nem identificador quando esses campos são omitidos', async (t) => {
   const originalQuery = pool.query;
   const queries = [];
   pool.query = async (sql, params) => {
@@ -32,7 +73,10 @@ test('registo web permite criar utilizador visitante sem telemóvel', async (t) 
         name: 'Ana Silva',
         email: 'ana@ipvc.pt',
         password: 'hash',
-        user_type_id: 6,
+        phone: '912345678',
+        n_aluno: null,
+        curso: null,
+        user_type_id: 4,
       }]];
     }
     if (sql.includes('INSERT INTO personal_access_tokens')) return [{ insertId: 9 }];
@@ -46,15 +90,18 @@ test('registo web permite criar utilizador visitante sem telemóvel', async (t) 
       name: 'Ana Silva',
       email: 'ana@ipvc.pt',
       password: 'password123',
+      phone: '912345678',
       device_name: 'LIA_Web',
     },
   }, response);
 
   assert.equal(response.statusCode, 201);
-  assert.equal(response.body.user.user_type_id, 6);
+  assert.equal(response.body.user.user_type_id, 4);
   const insertUser = queries.find((q) => q.sql.includes('INSERT INTO users'));
-  assert.equal(insertUser.params[3], null);
-  assert.equal(insertUser.params[5], 6);
+  assert.equal(insertUser.params[3], '912345678');
+  assert.equal(insertUser.params[4], null);
+  assert.equal(insertUser.params[5], null);
+  assert.equal(insertUser.params[6], 4);
 });
 
 test('login web remove apenas tokens LIA_Web sem invalidar sessão mobile', async (t) => {

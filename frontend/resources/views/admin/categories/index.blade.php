@@ -21,7 +21,7 @@
                 </div>
             </div>
             <div class="card-content">
-                <img src="../../{{ $category->image }}" class="imgcardcategories">
+                <img src="{{ asset(ltrim($category->image, '/')) }}" class="imgcardcategories">
             </div>
         </div>
     </div>

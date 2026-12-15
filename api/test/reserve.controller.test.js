@@ -86,7 +86,15 @@ test('creates a reservation and persists its estimated cost', async (t) => {
 
   await createReservation({
     body: requestBody,
-    user: { id: 12, name: 'Utilizador de teste', user_type_id: 4 },
+    user: {
+      id: 12,
+      name: 'Utilizador de teste',
+      user_type_id: 4,
+      tipo_user: 1,
+      phone: '912345678',
+      curso: 'ECGM',
+      n_aluno: 'A12345',
+    },
   }, response);
 
   assert.equal(response.statusCode, 201);
@@ -101,6 +109,28 @@ test('creates a reservation and persists its estimated cost', async (t) => {
     description: 'Reserva de teste',
     requesterName: 'Utilizador de teste',
   });
+});
+
+test('rejects reservations for accounts with incomplete profiles', async (t) => {
+  const calls = installConnection(t);
+  const response = createResponse();
+
+  await createReservation({
+    body: requestBody,
+    user: {
+      id: 12,
+      name: 'Utilizador de teste',
+      user_type_id: 6,
+      tipo_user: 1,
+      phone: '912345678',
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 422);
+  assert.ok(response.body.errors.curso);
+  assert.ok(response.body.errors.n_aluno);
+  assert.ok(response.body.errors.profile);
+  assert.ok(!calls.some((call) => call.sql === 'BEGIN'));
 });
 
 test('guarda os preços diários de item e kit e calcula o total em cêntimos', async (t) => {
@@ -121,7 +151,15 @@ test('guarda os preços diários de item e kit e calcula o total em cêntimos', 
       items: [{ id: 8, quantity: 1 }],
       kits: [{ id: 12, quantity: 1 }],
     },
-    user: { id: 12, name: 'Utilizador de teste', user_type_id: 4 },
+    user: {
+      id: 12,
+      name: 'Utilizador de teste',
+      user_type_id: 4,
+      tipo_user: 1,
+      phone: '912345678',
+      curso: 'ECGM',
+      n_aluno: 'A12345',
+    },
   }, response);
 
   assert.equal(response.statusCode, 201);
@@ -133,6 +171,28 @@ test('guarda os preços diários de item e kit e calcula o total em cêntimos', 
   assert.deepEqual(kitInsert.params, [321, 12, 1, '20.00']);
 });
 
+test('rejects reservation when the user has no valid nine-digit phone number', async (t) => {
+  const calls = installConnection(t);
+  const response = createResponse();
+
+  await createReservation({
+    body: requestBody,
+    user: {
+      id: 12,
+      name: 'Utilizador de teste',
+      user_type_id: 4,
+      tipo_user: 1,
+      phone: '12345678',
+      curso: 'ECGM',
+      n_aluno: 'A12345',
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 422);
+  assert.equal(response.body.errors.phone[0], 'O telemóvel deve ter exatamente 9 dígitos.');
+  assert.ok(!calls.some((call) => call.sql === 'BEGIN'));
+});
+
 test('rejects a reservation whose requested quantity exceeds stock', async (t) => {
   const calls = installConnection(t, { stock: 1 });
   stubNotification(t);
@@ -140,7 +200,15 @@ test('rejects a reservation whose requested quantity exceeds stock', async (t) =
 
   await createReservation({
     body: requestBody,
-    user: { id: 12, user_type_id: 4 },
+    user: {
+      id: 12,
+      name: 'Utilizador de teste',
+      user_type_id: 4,
+      tipo_user: 1,
+      phone: '912345678',
+      curso: 'ECGM',
+      n_aluno: 'A12345',
+    },
   }, response);
 
   assert.equal(response.statusCode, 422);
@@ -165,7 +233,15 @@ test('keeps the created reservation successful when manager email delivery fails
 
   await createReservation({
     body: requestBody,
-    user: { id: 12, name: 'Utilizador de teste', user_type_id: 4 },
+    user: {
+      id: 12,
+      name: 'Utilizador de teste',
+      user_type_id: 4,
+      tipo_user: 1,
+      phone: '912345678',
+      curso: 'ECGM',
+      n_aluno: 'A12345',
+    },
   }, response);
 
   assert.equal(response.statusCode, 201);

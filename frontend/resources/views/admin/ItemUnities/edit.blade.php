@@ -105,9 +105,13 @@
     <script>
         // Aguarda a página carregar totalmente
         window.addEventListener('load', function() {
-            // Atrasa o alerta em 100 milissegundos para o AdminLTE respirar
+            // Aguarda o carregamento dos scripts do AdminLTE antes de mostrar o erro.
             setTimeout(function() {
-                alert("Erro: {{ $errors->first() }}");
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Erro de validação',
+                    text: @json($errors->first())
+                });
             }, 100);
         });
     </script>

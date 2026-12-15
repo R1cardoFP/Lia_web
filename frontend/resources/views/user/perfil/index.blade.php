@@ -1,6 +1,15 @@
 @extends('index')
 
 @section('content')
+@php
+    $profileTypeLabels = [
+        1 => 'Aluno',
+        2 => 'Docente',
+        3 => 'Funcionário',
+        4 => 'Outro',
+    ];
+    $profileTypeLabel = $profileTypeLabels[(int) Auth::user()->tipo_user] ?? null;
+@endphp
 <link href="{{ url('/css/custom.css') }}" rel="stylesheet">
 <div class="page-title">
     <nav class="breadcrumbs">
@@ -22,11 +31,9 @@
                     <br>
                     <p style="font-size:16px"><b style="font-size:18px">Email: </b>{{ Auth::user()->email }}</p>
                     <p style="font-size:16px"><b style="font-size:18px">Telemóvel: </b>{{ Auth::user()->phone }}</p>
-                    @foreach ($userTypes as $type)
-                        @if ($type->id == Auth::user()->user_type_id)
-                            <p style="font-size:16px"><b style="font-size:18px">Tipo de Utilizador: </b>{{ $type->description }}</p>
-                        @endif
-                    @endforeach
+                    @if ($profileTypeLabel)
+                        <p style="font-size:16px"><b style="font-size:18px">Tipo de Utilizador: </b>{{ $profileTypeLabel }}</p>
+                    @endif
                     <div class="mt-4">
                         <form action="{{ route('perfil.edit') }}" method="GET" class="d-inline">
                             <button type="submit" class="btn btn-outline-dark mt-auto" style="width: 140px;">Editar Perfil</button>

@@ -592,7 +592,11 @@
 
             // Função para exibir mensagens de erro no modal
             function mostrarModalErro(mensagem) {
-                alert(mensagem);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Ocorreu um erro',
+                    text: mensagem
+                });
             }
 
             window.createSpace = createSpace;

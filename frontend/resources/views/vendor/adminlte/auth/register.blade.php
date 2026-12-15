@@ -53,6 +53,26 @@
             @enderror
         </div>
 
+        {{-- Profile fields --}}
+        <div class="input-group mb-3">
+            <input type="tel" name="phone" inputmode="numeric" pattern="[0-9]{9}" minlength="9" maxlength="9"
+                   autocomplete="tel" required
+                   class="form-control @error('phone') is-invalid @enderror"
+                   value="{{ old('phone') }}" placeholder="Telemóvel (9 dígitos)">
+
+            <div class="input-group-append">
+                <div class="input-group-text">
+                    <span class="fas fa-phone {{ config('adminlte.classes_auth_icon', '') }}"></span>
+                </div>
+            </div>
+
+            @error('phone')
+                <span class="invalid-feedback" role="alert">
+                    <strong>{{ $message }}</strong>
+                </span>
+            @enderror
+        </div>
+
         {{-- Password field --}}
         <div class="input-group mb-3">
             <input type="password" name="password" class="form-control @error('password') is-invalid @enderror"

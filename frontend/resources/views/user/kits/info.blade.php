@@ -162,8 +162,12 @@
     });
 
     tour.addStep({
-        title: 'Adicionar ao Carrinho',
-        text: 'Escolha a quantidade desejada e clique em "Adicionar". Depois aceda ao Carrinho no topo da página para escolher as datas e confirmar.',
+        title: 'Adicionar ao carrinho - Etapa 1/1',
+        text: @json(!Auth::check()
+            ? 'Entre na sua conta para reservar. Depois escolha a quantidade e adicione o kit ao carrinho.'
+            : ($restanteParaAdicionar > 0
+                ? 'Confira a disponibilidade, escolha a quantidade e clique em "Adicionar". No carrinho, indique as datas e os restantes dados da reserva; também pode guardar as datas antes para filtrar o catálogo.'
+                : 'Não há unidades disponíveis para adicionar neste momento. Altere as datas no carrinho e volte a consultar a disponibilidade.')),
         attachTo: {
             element: '#kit',
             on: 'left'

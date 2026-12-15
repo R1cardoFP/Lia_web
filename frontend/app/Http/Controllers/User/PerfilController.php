@@ -12,9 +12,7 @@ class PerfilController extends Controller
 {
     public function index()
     {
-        return view('user.perfil.index', [
-            'userTypes' => $this->fetchUserTypes(),
-        ]);
+        return view('user.perfil.index');
     }
 
     public function reserves()

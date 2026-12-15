@@ -52,7 +52,7 @@
 
         @empty
         {{-- MENSAGEM DE ECRÃ VAZIO --}}
-        <div class="col-12 text-center" style="margin-top: 80px; margin-bottom: 80px;">
+        <div class="col-12 text-center" id="item" style="margin-top: 80px; margin-bottom: 80px;">
             <i class="fas fa-camera-slash fa-4x text-muted mb-3"></i>
             <h3 class="text-muted font-weight-bold">Sem Equipamento Disponível</h3>
             <p class="text-muted" style="font-size: 1.1rem;">
@@ -84,8 +84,12 @@
     });
 
     tour.addStep({
-        title: 'Item - Etapa 3/5',
-        text: 'Se deseja adicionar item à sua reserva, clique em "Ver Detalhes".',
+        title: 'Escolher um item - Etapa 1/1',
+        text: @json(count($itens) === 0
+            ? 'Não existem itens disponíveis nesta lista. Altere o período da reserva ou consulte os kits.'
+            : (!Auth::check()
+                ? 'Entre na sua conta para reservar. Depois pode adicionar o item disponível diretamente ao carrinho ou abrir "Ver Detalhes" para escolher a quantidade.'
+                : 'Use "Adicionar" para colocar uma unidade disponível diretamente no carrinho ou "Ver Detalhes" para consultar o item e escolher a quantidade.')),
         attachTo: {
             element: '#item',
             on: 'top'

@@ -28,7 +28,11 @@ class RegisterController extends Controller
         return Validator::make($data, [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255'],
+            'phone' => ['required', 'digits:9'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'phone.required' => 'Indique o telemóvel.',
+            'phone.digits' => 'O telemóvel deve ter exatamente 9 dígitos.',
         ]);
     }
 
@@ -41,6 +45,7 @@ class RegisterController extends Controller
                 'name' => $request->input('name'),
                 'email' => $request->input('email'),
                 'password' => $request->input('password'),
+                'phone' => $request->input('phone'),
                 'device_name' => 'LIA_Web',
             ]);
         } catch (NodeApiException $exception) {

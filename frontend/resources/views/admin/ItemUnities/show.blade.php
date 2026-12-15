@@ -309,8 +309,12 @@
             }
         });
          @if($errors->any())
-            let mensagemErro = "{{ $errors->first() }}";
-            alert(mensagemErro);
+            let mensagemErro = @json($errors->first());
+            Swal.fire({
+                icon: 'error',
+                title: 'Não foi possível guardar a unidade',
+                text: mensagemErro
+            });
         @endif
     });
 
