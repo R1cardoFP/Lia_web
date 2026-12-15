@@ -226,11 +226,18 @@ class ItemController extends Controller
         $output = '';
 
         if ($items->count() > 0) {
+            $hasDates = !empty(session('reserve.start_date')) && !empty(session('reserve.end_date'));
             foreach ($items as $item) {
-                $txtDisponivel = session()->has('reserve') ? ' (Disp: ' . $item->quantidade_disponivel . ')' : '';
+                $txtDisponivel = $hasDates ? ' (Disp: ' . $item->quantidade_disponivel . ')' : '';
                 $imageHtml = view('user.partials.catalog-image', [
                     'image' => $item->image,
                     'alt' => $item->nome,
+                ])->render();
+                $actionsHtml = view('user.partials.catalog-card-actions', [
+                    'detailUrl' => url('/item/' . $item->id),
+                    'addUrl' => route('item.add', ['id' => $item->id]),
+                    'availableQty' => $item->quantidade_disponivel ?? 0,
+                    'priceDay' => $item->price_day ?? null,
                 ])->render();
 
                 $output .= '<div class="col mb-5">
@@ -244,9 +251,7 @@ class ItemController extends Controller
                             </div>
                         </div>
                         <div class="card-footer p-4 pt-0 border-top-0 bg-transparent">
-                            <div class="text-center">
-                                <a class="btn btn-outline-dark mt-auto" href="' . htmlspecialchars(url('/item/' . $item->id), ENT_QUOTES, 'UTF-8') . '" style="width: 140px;">Ver Detalhes</a>
-                            </div>
+                            ' . $actionsHtml . '
                         </div>
                     </div>
                 </div>';

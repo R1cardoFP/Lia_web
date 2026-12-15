@@ -42,7 +42,12 @@
                     </div>
                 </div>
                 <div class="card-footer p-4 pt-0 border-top-0 bg-transparent">
-                    <div class="text-center"><a class="btn btn-outline-dark mt-auto" href="{{ url('/kit/' . $kit->id) }}" style="width: 140px;">Ver Detalhes</a></div>
+                    @include('user.partials.catalog-card-actions', [
+                        'detailUrl' => url('/kit/' . $kit->id),
+                        'addUrl' => route('kit.add', ['id' => $kit->id]),
+                        'availableQty' => $kit->quantidade_disponivel ?? 0,
+                        'priceDay' => $kit->price_day ?? null,
+                    ])
                 </div>
             </div>
         </div>
