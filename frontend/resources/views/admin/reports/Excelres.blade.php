@@ -21,10 +21,15 @@
         </thead>
         <tbody>
             @foreach($reservas as $reserva)
+                @php
+                    $custoRelatorio = (float) ($reserva->estimated_cost ?? 0) > 0
+                        ? $reserva->estimated_cost
+                        : $reserva->cost;
+                @endphp
                 <tr>
                     <td>{{ $reserva->user->name }}</td>
                     <td>{{ $reserva->description }}</td>
-                    <td>{{ number_format($reserva->cost, 2, ',', '.') }} €</td>
+                    <td>{{ number_format($custoRelatorio, 2, ',', '.') }} €</td>
                     <td>{{ $reserva->costcenter->name }}</td>
                     <td>{{ $reserva->ciclica->dia_semana }}</td>
                     <td>{{\Carbon\Carbon::parse($reserva->start_date)->format('d/m/Y')}}</td>
@@ -47,7 +52,8 @@
                                 {{-- Se tem unidades associadas, listamos cada uma com o respetivo Código LIA --}}
                                 @foreach ($itemReserve->itemUnityReserves as $unityReserve)
                                     <li>
-                                        Item: {{ $itemReserve->item->nome }}; 
+                                        Item: {{ $itemReserve->item->nome }}
+                                        ({{ number_format((float) ($itemReserve->item->price_day ?? 0), 2, ',', '.') }} € / dia);
                                         Código Lia: {{ $unityReserve->itemUnity->lia_code }}
                                     </li><br>
                                 @endforeach
@@ -56,6 +62,7 @@
                                 <li>
                                     Item: {{ $itemReserve->item->nome }} 
                                     (Qtd: {{ $itemReserve->quantity }})
+                                    - {{ number_format((float) ($itemReserve->item->price_day ?? 0), 2, ',', '.') }} € / dia
                                     <span style="color: gray; font-style: italic;">- Aguardar atribuição de unidade (Sem LIA)</span>
                                 </li><br>
                             @endif
@@ -68,7 +75,8 @@
                                 {{-- Se tem malas associadas, listamos cada uma com o respetivo Código LIA --}}
                                 @foreach ($kitReserve->kitUnityReserves as $unityReserve)
                                     <li>
-                                        Kit: {{ $kitReserve->kit->name }}; 
+                                        Kit: {{ $kitReserve->kit->name }}
+                                        ({{ number_format((float) ($kitReserve->kit->price_day ?? 0), 2, ',', '.') }} € / dia);
                                         Código Lia: {{ $unityReserve->kitUnity->lia_code }}
                                     </li><br>
                                 @endforeach
@@ -77,6 +85,7 @@
                                 <li>
                                     Kit: {{ $kitReserve->kit->name }} 
                                     (Qtd: {{ $kitReserve->quantity }})
+                                    - {{ number_format((float) ($kitReserve->kit->price_day ?? 0), 2, ',', '.') }} € / dia
                                     <span style="color: gray; font-style: italic;">- Aguardar atribuição de unidade (Sem LIA)</span>
                                 </li><br>
                             @endif

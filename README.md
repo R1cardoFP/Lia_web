@@ -9,6 +9,7 @@ O repositório contém a aplicação web Laravel e a API Node.js como projetos s
 ## Executar localmente com XAMPP
 
 1. Inicia o Apache e o MySQL no XAMPP.
+   Para gerar PDFs de reservas, confirma que `extension=gd` está ativa no `php.ini` do XAMPP e reinicia o Apache depois de a alterar.
 
 2. Inicia a API Node.js num terminal:
 

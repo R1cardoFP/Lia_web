@@ -38,10 +38,27 @@ class ReservePdfDownloadTest extends TestCase
                         'start_date' => '2026-12-15',
                         'end_date' => '2026-12-16',
                         'cost' => 0,
+                        'estimated_cost' => 49.98,
                     ],
-                    'reserve_kits' => [],
+                    'reserve_kits' => [[
+                        'quantity' => 1,
+                        'kit' => [
+                            'name' => 'Kit vídeo',
+                            'description' => 'Conjunto de teste',
+                            'price_day' => '20.00',
+                        ],
+                        'assigned_unities' => [],
+                    ]],
                     'kits' => [],
-                    'reserve_itens' => [],
+                    'reserve_itens' => [[
+                        'quantity' => 1,
+                        'item' => [
+                            'nome' => 'Câmara',
+                            'model' => 'X1',
+                            'price_day' => '4.99',
+                        ],
+                        'assigned_unities' => [],
+                    ]],
                     'itens' => [],
                 ],
             ]);

@@ -30,11 +30,13 @@ function createResponse() {
 
 function installConnection(t, options = {}) {
   const calls = [];
+  const products = options.products ?? {};
   const connection = {
     async query(sql, params) {
       calls.push({ sql, params });
       if (sql.includes('AS name')) {
-        return [[{ id: 8, name: 'Câmara', price_day: '10.00' }]];
+        const type = sql.includes('FROM `kits`') ? 'kit' : 'item';
+        return [[products[type] ?? { id: 8, name: 'Câmara', price_day: '10.00' }]];
       }
       if (sql.includes('SELECT unity.id')) {
         return [Array.from({ length: options.stock ?? 5 }, (_, id) => ({ id }))];
@@ -99,6 +101,36 @@ test('creates a reservation and persists its estimated cost', async (t) => {
     description: 'Reserva de teste',
     requesterName: 'Utilizador de teste',
   });
+});
+
+test('guarda os preços diários de item e kit e calcula o total em cêntimos', async (t) => {
+  const calls = installConnection(t, {
+    products: {
+      item: { id: 8, name: 'Câmara', price_day: '4.99' },
+      kit: { id: 12, name: 'Kit vídeo', price_day: '20.00' },
+    },
+  });
+  stubNotification(t);
+  const response = createResponse();
+
+  await createReservation({
+    body: {
+      ...requestBody,
+      start_date: '2026-11-27',
+      end_date: '2026-11-28',
+      items: [{ id: 8, quantity: 1 }],
+      kits: [{ id: 12, quantity: 1 }],
+    },
+    user: { id: 12, name: 'Utilizador de teste', user_type_id: 4 },
+  }, response);
+
+  assert.equal(response.statusCode, 201);
+  const reserveInsert = calls.find((call) => call.sql.includes('INSERT INTO reserves'));
+  const itemInsert = calls.find((call) => call.sql.includes('INSERT INTO item_reserve'));
+  const kitInsert = calls.find((call) => call.sql.includes('INSERT INTO kit_reserve'));
+  assert.equal(reserveInsert.params[6], 49.98);
+  assert.deepEqual(itemInsert.params, [321, 8, 1, '4.99']);
+  assert.deepEqual(kitInsert.params, [321, 12, 1, '20.00']);
 });
 
 test('rejects a reservation whose requested quantity exceeds stock', async (t) => {

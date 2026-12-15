@@ -43,6 +43,30 @@ test('catalogo devolve 422 quando start_date é posterior a end_date', async () 
   assert.deepEqual(response.body, invalidPeriodResponse);
 });
 
+test('catálogo preserva os preços diários de 4,99 € e 20,00 €', async (t) => {
+  const originalQuery = pool.query;
+  pool.query = async (sql) => {
+    if (sql.includes('SELECT k.*, COUNT(ku.id) AS kit_unities_count')) {
+      return [[{ id: 12, name: 'Kit vídeo', price_day: '20.00', kit_unities_count: 1 }]];
+    }
+    if (sql.includes('SELECT i.*, COUNT(iu.id) AS item_unities_count')) {
+      return [[{ id: 8, nome: 'Câmara', price_day: '4.99', item_unities_count: 1 }]];
+    }
+    if (sql.includes('FROM item_categories')) return [[]];
+    throw new Error(`Unexpected query: ${sql}`);
+  };
+  t.after(() => {
+    pool.query = originalQuery;
+  });
+  const response = createResponse();
+
+  await catalogo({ query: { categoria_id: 'Todos' } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.data.itens[0].price_day, '4.99');
+  assert.equal(response.body.data.kits[0].price_day, '20.00');
+});
+
 test('detalheItem devolve 422 quando recebe datas inválidas', async () => {
   const response = createResponse();
   await detalheItem({

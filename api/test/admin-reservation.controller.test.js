@@ -70,6 +70,7 @@ test('detalhes da reserva não consultam item.ipvc_ref inexistente na tabela ite
   const details = await getReservationDetails(db, 8);
 
   assert.ok(queries.some((sql) => sql.includes('FROM item_reserve ir')));
+  assert.ok(queries.some((sql) => sql.includes('COALESCE(ir.price_day, i.price_day)')));
   assert.ok(queries.every((sql) => !sql.includes('i.ipvc_ref')));
   assert.deepEqual(details.reserve_itens[0].item, {
     id: 5,

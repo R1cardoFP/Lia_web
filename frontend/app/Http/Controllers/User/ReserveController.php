@@ -99,7 +99,7 @@ class ReserveController extends Controller
         $existingItems[$itemId] = [
             'id' => $itemId,
             'name' => $data['nome'],
-            'price' => (float) $data['price_day'],
+            'price_day' => (float) $data['price_day'],
             'image' => $data['image'] ?? null,
             'quantity' => $totalAAdicionar,
         ];

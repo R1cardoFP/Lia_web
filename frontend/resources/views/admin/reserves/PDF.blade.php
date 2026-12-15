@@ -32,6 +32,11 @@
 </head>
 
 <body>
+    @php
+        $custoReserva = (float) ($reserve->estimated_cost ?? 0) > 0
+            ? $reserve->estimated_cost
+            : ($reserve->cost ?? 0);
+    @endphp
     <div class="container">
         <div class="header-container">
             <div class="left">
@@ -73,7 +78,7 @@
                     <b>Kit:</b> {{ $kit->name }} - {{ $kit->description }} 
                     (<b>Qtd:</b> {{ $rk->quantity ?? 1 }}) 
                     - <b>LIA(s):</b> {{ $liaKitText }} 
-                    - {{ $kit->price_day }}€ por dia
+                    - {{ number_format((float) ($kit->price_day ?? 0), 2, ',', '.') }} € / dia
                 </li>
                 @endif
             @endforeach
@@ -94,7 +99,7 @@
                     <b>Item:</b> {{ $item->nome }} - {{ $item->model }} 
                     (<b>Qtd:</b> {{ $ri->quantity ?? 1 }}) 
                     - <b>LIA(s):</b> {{ $liaText }} 
-                    - {{ $item->price_day }}€ por dia
+                    - {{ number_format((float) ($item->price_day ?? 0), 2, ',', '.') }} € / dia
                 </li>
                 @endif
             @endforeach
@@ -102,7 +107,7 @@
 
         <div class="total-cost">
             <b>Custo Total da Reserva:</b> 
-            <span style="color: #28a745; font-weight: bold;">{{ number_format($reserve->cost, 2, ',', '.') }} €</span>
+            <span style="color: #28a745; font-weight: bold;">{{ number_format($custoReserva, 2, ',', '.') }} €</span>
         </div>
 
         <h4>

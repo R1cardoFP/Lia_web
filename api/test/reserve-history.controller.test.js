@@ -42,11 +42,16 @@ test('returns only the authenticated user reservations with eager-loaded relatio
       return [[{ id: 1, description: 'Pendente' }]];
     }
     if (sql.includes('FROM item_reserve')) {
-      return [[{ id: 41, reserve_id: 21, item_id: 8, quantity: 2 }]];
+      return [[{ id: 41, reserve_id: 21, item_id: 8, quantity: 2, price_day: '4.99' }]];
     }
-    if (sql.includes('FROM kit_reserve')) return [[]];
+    if (sql.includes('FROM kit_reserve')) {
+      return [[{ id: 42, reserve_id: 21, kit_id: 12, quantity: 1, price_day: '20.00' }]];
+    }
     if (sql.includes('FROM item WHERE')) {
-      return [[{ id: 8, nome: 'Câmara' }]];
+      return [[{ id: 8, nome: 'Câmara', price_day: '7.50' }]];
+    }
+    if (sql.includes('FROM kits WHERE')) {
+      return [[{ id: 12, name: 'Kit vídeo', price_day: '25.00' }]];
     }
     return [[]];
   });
@@ -57,6 +62,8 @@ test('returns only the authenticated user reservations with eager-loaded relatio
   assert.equal(response.statusCode, 200);
   assert.equal(response.body.status, 'success');
   assert.equal(response.body.data[0].item_reserves[0].item.nome, 'Câmara');
+  assert.equal(response.body.data[0].item_reserves[0].item.price_day, '4.99');
+  assert.equal(response.body.data[0].kit_reserves[0].kit.price_day, '20.00');
   assert.equal(response.body.data[0].reserve_state.description, 'Pendente');
   assert.ok(calls.some((call) =>
     call.sql.includes('FROM reserves') && call.params[0] === 7));

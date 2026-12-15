@@ -11,7 +11,7 @@
         $dailySubtotal += ((float) ($kitData['price_day'] ?? 0)) * ((int) ($kitData['quantity'] ?? 1));
     }
     foreach ($cartItems as $itemData) {
-        $dailySubtotal += ((float) ($itemData['price'] ?? 0)) * ((int) ($itemData['quantity'] ?? 1));
+        $dailySubtotal += ((float) ($itemData['price_day'] ?? $itemData['price'] ?? 0)) * ((int) ($itemData['quantity'] ?? 1));
     }
 
     $selectedStart = old('start_date', session('reserve.start_date'));
@@ -126,6 +126,9 @@
                                     @endforeach
 
                                     @foreach ($cartItems as $itemId => $item)
+                                        @php
+                                            $itemPriceDay = (float) ($item['price_day'] ?? $item['price'] ?? 0);
+                                        @endphp
                                         <tr>
                                             <td class="align-middle">
                                                 <span class="badge badge-secondary mr-1">Item</span>
@@ -134,7 +137,7 @@
                                                 </a>
                                             </td>
                                             <td class="align-middle text-nowrap">
-                                                {{ number_format($item['price'], 2, ',', '.') }} €
+                                                {{ number_format($itemPriceDay, 2, ',', '.') }} €
                                             </td>
                                             <td class="align-middle text-center">
                                                 <div class="d-inline-flex align-items-center">

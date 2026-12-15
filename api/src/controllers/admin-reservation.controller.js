@@ -120,13 +120,15 @@ async function getReservationDetails(db, id) {
     costCenter: row.cost_center_id == null ? null : { id: row.cost_center_id, name: row.cost_center_name },
   };
   const [itemLines] = await db.query(
-    `SELECT ir.*, i.nome AS item_nome, i.model AS item_model, i.price_day AS item_price_day
+    `SELECT ir.*, i.nome AS item_nome, i.model AS item_model,
+            COALESCE(ir.price_day, i.price_day) AS item_price_day
        FROM item_reserve ir LEFT JOIN item i ON i.id = ir.item_id
       WHERE ir.reserve_id = ? ORDER BY ir.id`,
     [id],
   );
   const [kitLines] = await db.query(
-    `SELECT kr.*, k.name AS kit_name, k.description AS kit_description, k.price_day AS kit_price_day
+    `SELECT kr.*, k.name AS kit_name, k.description AS kit_description,
+            COALESCE(kr.price_day, k.price_day) AS kit_price_day
        FROM kit_reserve kr LEFT JOIN kits k ON k.id = kr.kit_id
       WHERE kr.reserve_id = ? ORDER BY kr.id`,
     [id],
