@@ -114,16 +114,46 @@ test('accepts supported image uploads into the public profiles directory', async
   t.after(() => new Promise((resolve, reject) => {
     server.close((error) => error ? reject(error) : resolve());
   }));
+  for (const [mime, extension] of [
+    ['image/jpeg', 'jpg'],
+    ['image/png', 'png'],
+    ['image/webp', 'webp'],
+  ]) {
+    const form = new FormData();
+    form.append('image', new Blob(['test image'], { type: mime }), `avatar.${extension}`);
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/upload`, {
+      method: 'POST',
+      body: form,
+    });
+    const result = await response.json();
+    t.after(() => fs.rm(result.path, { force: true }));
+
+    assert.equal(response.status, 200);
+    assert.equal(path.dirname(result.path), PROFILE_DIRECTORY);
+    assert.ok(result.path.endsWith(`.${extension}`));
+    assert.deepEqual(await fs.readFile(result.path), Buffer.from('test image'));
+  }
+});
+
+test('rejects GIF uploads for profile images', async (t) => {
+  const app = express();
+  app.post('/upload', uploadProfileImage, (_request, response) => {
+    response.status(200).json({ status: 'success' });
+  });
+  const server = await new Promise((resolve) => {
+    const listeningServer = app.listen(0, '127.0.0.1', () => resolve(listeningServer));
+  });
+  t.after(() => new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+  }));
   const form = new FormData();
-  form.append('image', new Blob(['test image'], { type: 'image/png' }), 'avatar.png');
+  form.append('image', new Blob(['test image'], { type: 'image/gif' }), 'avatar.gif');
   const response = await fetch(`http://127.0.0.1:${server.address().port}/upload`, {
     method: 'POST',
     body: form,
   });
   const result = await response.json();
-  t.after(() => fs.rm(result.path, { force: true }));
 
-  assert.equal(response.status, 200);
-  assert.equal(path.dirname(result.path), PROFILE_DIRECTORY);
-  assert.deepEqual(await fs.readFile(result.path), Buffer.from('test image'));
+  assert.equal(response.status, 422);
+  assert.match(result.message, /JPEG, PNG ou WebP/);
 });

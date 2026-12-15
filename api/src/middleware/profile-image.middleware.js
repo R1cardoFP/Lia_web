@@ -7,7 +7,6 @@ const PROFILE_DIRECTORY = path.resolve(__dirname, '../../../frontend/public/prof
 const IMAGE_EXTENSIONS = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
-  'image/gif': '.gif',
   'image/webp': '.webp',
 };
 
@@ -25,7 +24,7 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter(_request, file, callback) {
     if (!IMAGE_EXTENSIONS[file.mimetype]) {
-      return callback(new Error('A imagem deve ser JPEG, PNG, GIF ou WebP.'));
+      return callback(new Error('A imagem deve ser JPEG, PNG ou WebP.'));
     }
     return callback(null, true);
   },

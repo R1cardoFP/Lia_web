@@ -33,7 +33,14 @@ class CategoryController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate(['description' => 'required']);
+        $request->validate([
+            'description' => 'required',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
+        ], [
+            'image.image' => 'O ficheiro da categoria tem de ser uma imagem válida.',
+            'image.mimes' => 'A imagem da categoria deve estar no formato JPEG, PNG ou WebP.',
+            'image.max' => 'A imagem da categoria não pode exceder 2 MB.',
+        ]);
 
         if ($request->image != null) {
             $imagePath = $request->file('image');
@@ -73,8 +80,16 @@ class CategoryController extends Controller
     public function update(Request $request, $id)
     {
         $request->validate(
-            ['description' => 'required'],
-            ['description.required' => 'A categoria deve ter um nome']
+            [
+                'description' => 'required',
+                'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
+            ],
+            [
+                'description.required' => 'A categoria deve ter um nome',
+                'image.image' => 'O ficheiro da categoria tem de ser uma imagem válida.',
+                'image.mimes' => 'A imagem da categoria deve estar no formato JPEG, PNG ou WebP.',
+                'image.max' => 'A imagem da categoria não pode exceder 2 MB.',
+            ]
         );
 
         try {
