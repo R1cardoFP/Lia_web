@@ -95,7 +95,7 @@ function inicializarCalendario() {
             } catch (error) {
                 console.error('Erro ao carregar eventos:', error);
                 failureCallback(error);
-                alert('Erro ao carregar reservas.');
+                window.liaShowToast('Erro ao carregar reservas.', 'error', false);
             }
         },
         eventClick: function (info) {

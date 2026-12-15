@@ -2,7 +2,6 @@
 
 @section('content')
 <link href="{{ url('/css/custom.css') }}" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shepherd.js/dist/css/shepherd.css">
 <div class="page-title">
     <nav class="breadcrumbs">
         <div class="container d-flex justify-content-between align-items-center">
@@ -15,7 +14,6 @@
             <a href="{{ route('download.pdf') }}">
                 <button class="btn btn-info">PDF <i class="bi bi-download"></i></button>
             </a>
-            <button id="start-tutorial" class="btn btn-info" style="float: right; margin-right: 10px; margin-left:10px;">Ajuda</button>
         </div>
     </nav>
 </div>
@@ -77,138 +75,6 @@
     </form>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/shepherd.js/dist/js/shepherd.min.js"></script>
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-    const tour = new Shepherd.Tour({
-        defaultStepOptions: {
-            scrollTo: true,
-            cancelIcon: {
-                enabled: true
-            },
-            classes: 'shepherd-theme-arrows',
-            modalOverlayOpeningPadding: 5,
-            modalOverlayOpeningRadius: 5
-        }
-    });
-
-    tour.addStep({
-        title: 'Data de Início - Etapa 1/5',
-        text: 'Escolha a data de início para a reserva.',
-        attachTo: {
-            element: '#start_date',
-            on: 'bottom'
-        },
-        buttons: [
-            {
-                text: 'Próximo',
-                action: tour.next
-            }
-        ]
-    });
-
-    tour.addStep({
-        title: 'Data de Fim - Etapa 1/5',
-        text: 'Escolha a data de fim para a reserva.',
-        attachTo: {
-            element: '#end_date',
-            on: 'bottom'
-        },
-        buttons: [
-            {
-                text: 'Anterior',
-                action: tour.back
-            },
-            {
-                text: 'Próximo',
-                action: tour.next
-            }
-        ]
-    });
-
-    tour.addStep({
-        title: 'Motivo de Requisição - Etapa 1/5',
-        text: 'Indique o motivo da reserva. (Por exemplo: "Projeto para cadeira de Produção Audiovisual"',
-        attachTo: {
-            element: '#reason',
-            on: 'bottom'
-        },
-        buttons: [
-            {
-                text: 'Anterior',
-                action: tour.back
-            },
-            {
-                text: 'Próximo',
-                action: tour.next
-            }
-        ]
-    });
-
-    tour.addStep({
-        title: 'Reserva Cíclica - Etapa 1/5',
-        text: 'Caso pretenda reservar todas as semanas, escolha o dia da semana apropriado.',
-        attachTo: {
-            element: '#ciclica',
-            on: 'bottom'
-        },
-        buttons: [
-            {
-                text: 'Anterior',
-                action: tour.back
-            },
-            {
-                text: 'Próximo',
-                action: tour.next
-            }
-        ]
-    });
-
-    tour.addStep({
-        title: 'Centro de Custos - Etapa 1/5',
-        text: 'Se pertencer a um centro de custos, por favor selecione o indicado.',
-        attachTo: {
-            element: '#cost_center',
-            on: 'bottom'
-        },
-        buttons: [
-            {
-                text: 'Anterior',
-                action: tour.back
-            },
-            {
-                text: 'Próximo',
-                action: tour.next
-            }
-        ]
-    });
-
-    tour.addStep({
-        title: 'Iniciar Reserva - Etapa 1/5',
-        text: 'Clique neste botão para enviar a sua reserva. Desta forma estará apto para adicionar kits/itens à sua reserva! (Através do menu consegue ver e selecionar o equipamento que deseja)',
-        attachTo: {
-            element: '#start-reservation',
-            on: 'top'
-        },
-        buttons: [
-            {
-                text: 'Anterior',
-                action: tour.back
-            },
-            {
-                text: 'Terminar',
-                action: tour.complete
-            }
-        ]
-    });
-
-    
-    document.getElementById('start-tutorial').addEventListener('click', function () {
-        tour.start();
-    });
-});
-
-</script>
 <script>
     start_date.min = new Date().toISOString().split("T")[0];
     end_date.min = new Date().toISOString().split("T")[0];

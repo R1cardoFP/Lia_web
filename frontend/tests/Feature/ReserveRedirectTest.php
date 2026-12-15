@@ -153,7 +153,7 @@ class ReserveRedirectTest extends TestCase
         );
     }
 
-    public function test_reservation_page_prompts_user_to_add_a_phone_number()
+    public function test_reservation_page_guides_users_through_the_current_cart_workflow()
     {
         $user = new User();
         $user->id = 10;
@@ -188,5 +188,8 @@ class ReserveRedirectTest extends TestCase
         $this->assertStringContainsString('curso, número de aluno/docente', $html);
         $this->assertStringContainsString('Confirmar Reserva', $html);
         $this->assertStringContainsString('disabled', $html);
+        $this->assertStringContainsString('Carrinho - Etapa 1/7', $html);
+        $this->assertStringContainsString('Continuar - Etapa 7/7', $html);
+        $this->assertStringContainsString('complete o seu perfil através do aviso apresentado', $html);
     }
 }

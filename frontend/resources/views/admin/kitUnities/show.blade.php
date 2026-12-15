@@ -413,7 +413,11 @@
 
             if (totalMarcados === 0) {
                 e.preventDefault();
-                alert('Ação bloqueada! O kit não pode ficar sem nenhum item associado. Selecione pelo menos um componente.');
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Ação bloqueada',
+                    text: 'O kit não pode ficar sem nenhum item associado. Selecione pelo menos um componente.'
+                });
                 return false;
             }
 
@@ -431,8 +435,12 @@
         // 4. MENSAGENS DE ERRO (TOASTS)
         // ==========================================
         @if($errors->any())
-            let mensagemErro = "{{ $errors->first() }}";
-            alert(mensagemErro);
+            let mensagemErro = @json($errors->first());
+            Swal.fire({
+                icon: 'error',
+                title: 'Não foi possível guardar o kit',
+                text: mensagemErro
+            });
         @endif
     });
 </script>

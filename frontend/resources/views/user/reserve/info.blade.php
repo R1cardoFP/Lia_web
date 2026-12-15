@@ -22,6 +22,7 @@
 @endphp
 
 <link href="{{ url('/css/custom.css') }}" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shepherd.js/dist/css/shepherd.css">
 
 <div class="page-title">
     <nav class="breadcrumbs">
@@ -30,9 +31,12 @@
                 <li><a href="{{ url('/') }}"><i class="bi bi-house"></i></a></li>
                 <li><a class="current" href="#">Carrinho de Reserva</a></li>
             </ol>
-            <a href="{{ route('download.pdf') }}" class="btn btn-sm btn-outline-secondary">
-                Manual PDF <i class="bi bi-download ml-1"></i>
-            </a>
+            <div class="d-flex align-items-center" style="gap: 8px;">
+                <a href="{{ route('download.pdf') }}" class="btn btn-sm btn-outline-secondary">
+                    Manual PDF <i class="bi bi-download ml-1"></i>
+                </a>
+                <button id="start-reservation-tutorial" type="button" class="btn btn-sm btn-info">Ajuda</button>
+            </div>
         </div>
     </nav>
 </div>
@@ -41,7 +45,7 @@
     <div class="row">
         {{-- COLUNA ESQUERDA: LISTA DE EQUIPAMENTOS NO CARRINHO --}}
         <div class="col-lg-7 mb-4">
-            <div class="card card-dark card-outline h-100">
+            <div class="card card-dark card-outline h-100" id="reservation-cart">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0 font-weight-bold">Equipamentos Selecionados</h5>
                     @if (!$isEmptyCart)
@@ -60,7 +64,7 @@
                             <i class="bi bi-cart3 text-muted" style="font-size: 3rem;"></i>
                             <h5 class="mt-3 font-weight-bold text-dark">O seu carrinho está vazio</h5>
                             <p class="text-muted mb-4">
-                                Adicione kits ou equipamentos diretamente nas páginas do catálogo e volte aqui apenas para confirmar as datas.
+                                Adicione kits ou equipamentos pelo catálogo. Defina aqui as datas e os restantes dados da reserva; também pode guardar as datas para filtrar a disponibilidade.
                             </p>
                             <div class="d-flex justify-content-center flex-wrap" style="gap: 10px;">
                                 <a href="{{ url('/kits') }}" class="btn btn-dark">Explorar Kits</a>
@@ -185,13 +189,13 @@
                     @csrf
                     <div class="card-body">
                         @unless ($hasCompleteProfile)
-                            <div class="alert alert-warning">
+                            <div class="alert alert-warning" id="profile-completion-warning">
                                 Para confirmar uma reserva, complete o seu perfil: indique o tipo de utilizador, curso, número de aluno/docente e um telemóvel válido com 9 dígitos.
                                 <a href="{{ route('perfil.edit') }}">Atualize o seu perfil</a> e volte a esta página.
                             </div>
                         @endunless
 
-                        <div class="form-row">
+                        <div class="form-row" id="reservation-period">
                             <div class="form-group col-sm-6">
                                 <label for="start_date">Data de Início</label>
                                 <input name="start_date" id="start_date" type="date" class="form-control" value="{{ $selectedStart }}" required>
@@ -240,7 +244,7 @@
                             @enderror
                         </div>
 
-                        <div class="p-3 rounded bg-light border">
+                        <div class="p-3 rounded bg-light border" id="reservation-summary">
                             <div class="d-flex justify-content-between small text-muted mb-1">
                                 <span>Subtotal por dia</span>
                                 <span>{{ number_format($dailySubtotal, 2, ',', '.') }} €</span>
@@ -256,13 +260,13 @@
                         </div>
                     </div>
 
-                    <div class="card-footer bg-white d-flex flex-column" style="gap: 8px;">
-                        <button type="submit" class="btn btn-dark btn-block font-weight-bold"
+                    <div class="card-footer bg-white d-flex flex-column" id="reservation-actions" style="gap: 8px;">
+                        <button id="confirm-reservation" type="submit" class="btn btn-dark btn-block font-weight-bold"
                                 {{ $isEmptyCart || !$hasCompleteProfile ? 'disabled' : '' }}>
                             Confirmar Reserva
                         </button>
 
-                        <button type="submit"
+                        <button id="save-reservation-dates" type="submit"
                                 formaction="{{ route('reserve.create') }}"
                                 formnovalidate
                                 class="btn btn-outline-secondary btn-sm btn-block">
@@ -349,5 +353,96 @@
             document.getElementById('cancelForm').submit();
         }
     }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/shepherd.js/dist/js/shepherd.min.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const hasItems = @json(!$isEmptyCart);
+        const hasCompleteProfile = @json($hasCompleteProfile);
+        const finalTarget = !hasItems
+            ? '#save-reservation-dates'
+            : (!hasCompleteProfile ? '#profile-completion-warning' : '#confirm-reservation');
+        const finalText = !hasItems
+            ? 'Se ainda não adicionou equipamentos, guarde as datas para filtrar a disponibilidade no catálogo. Depois adicione os itens e volte a este carrinho.'
+            : (!hasCompleteProfile
+                ? 'Antes de confirmar, complete o seu perfil através do aviso apresentado nesta página.'
+                : 'Reveja os dados e o total estimado. Quando estiver tudo correto, confirme a reserva.');
+        const tour = new Shepherd.Tour({
+            defaultStepOptions: {
+                scrollTo: true,
+                cancelIcon: { enabled: true },
+                classes: 'shepherd-theme-arrows',
+                modalOverlayOpeningPadding: 5,
+                modalOverlayOpeningRadius: 5
+            }
+        });
+
+        tour.addStep({
+            title: 'Carrinho - Etapa 1/7',
+            text: hasItems
+                ? 'Confira os itens e kits selecionados. Use os botões para ajustar quantidades ou remover equipamentos.'
+                : 'O carrinho está vazio. Adicione itens ou kits através do catálogo; depois volte aqui para completar a reserva.',
+            attachTo: { element: '#reservation-cart', on: 'right' },
+            buttons: [{ text: 'Próximo', action: tour.next }]
+        });
+        tour.addStep({
+            title: 'Datas - Etapa 2/7',
+            text: 'Indique as datas de início e fim. Pode guardar este período para filtrar a disponibilidade no catálogo.',
+            attachTo: { element: '#reservation-period', on: 'bottom' },
+            buttons: [
+                { text: 'Anterior', action: tour.back },
+                { text: 'Próximo', action: tour.next }
+            ]
+        });
+        tour.addStep({
+            title: 'Periodicidade - Etapa 3/7',
+            text: 'Escolha se a reserva é diária ou se se repete num dia específico da semana.',
+            attachTo: { element: '#ciclica', on: 'bottom' },
+            buttons: [
+                { text: 'Anterior', action: tour.back },
+                { text: 'Próximo', action: tour.next }
+            ]
+        });
+        tour.addStep({
+            title: 'Centro de custos - Etapa 4/7',
+            text: 'Selecione o centro de custos adequado, se aplicável.',
+            attachTo: { element: '#cost_center', on: 'bottom' },
+            buttons: [
+                { text: 'Anterior', action: tour.back },
+                { text: 'Próximo', action: tour.next }
+            ]
+        });
+        tour.addStep({
+            title: 'Motivo - Etapa 5/7',
+            text: 'Indique o motivo da requisição para completar os dados da reserva.',
+            attachTo: { element: '#reason', on: 'bottom' },
+            buttons: [
+                { text: 'Anterior', action: tour.back },
+                { text: 'Próximo', action: tour.next }
+            ]
+        });
+        tour.addStep({
+            title: 'Resumo - Etapa 6/7',
+            text: 'Consulte o subtotal diário, os dias contabilizados e o total estimado.',
+            attachTo: { element: '#reservation-summary', on: 'top' },
+            buttons: [
+                { text: 'Anterior', action: tour.back },
+                { text: 'Próximo', action: tour.next }
+            ]
+        });
+        tour.addStep({
+            title: 'Continuar - Etapa 7/7',
+            text: finalText,
+            attachTo: { element: finalTarget, on: 'top' },
+            buttons: [
+                { text: 'Anterior', action: tour.back },
+                { text: 'Terminar', action: tour.complete }
+            ]
+        });
+
+        document.getElementById('start-reservation-tutorial').addEventListener('click', function () {
+            tour.start();
+        });
+    });
 </script>
 @endsection

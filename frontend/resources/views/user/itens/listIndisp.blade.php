@@ -28,7 +28,7 @@
 <br>
 <div>
     <div class="row mycard gx-4 gx-lg-5 row-cols-2 row-cols-md-3 row-cols-xl-4 justify-content-center">
-        @foreach ($itens as $item)
+        @forelse ($itens as $item)
         <div class="col mb-5">
             <div class="card h-100" id="item">
                 @include('user.partials.catalog-image', ['image' => $item->image, 'alt' => $item->nome])
@@ -43,7 +43,15 @@
                 </div>
             </div>
         </div>
-        @endforeach
+        @empty
+        <div class="col-12 text-center" id="item" style="margin-top: 80px; margin-bottom: 80px;">
+            <i class="fas fa-camera-slash fa-4x text-muted mb-3"></i>
+            <h3 class="text-muted font-weight-bold">Sem Equipamento Indisponível</h3>
+            <p class="text-muted" style="font-size: 1.1rem;">
+                Não existem itens indisponíveis nesta categoria.
+            </p>
+        </div>
+        @endforelse
     </div>
 </div>
 
@@ -65,8 +73,10 @@
     });
 
     tour.addStep({
-        title: 'Item - Etapa 3/5',
-        text: 'Se deseja adicionar item à sua reserva, clique em "Ver Detalhes".',
+        title: 'Consultar um item - Etapa 1/1',
+        text: @json(count($itens) === 0
+            ? 'Não existem itens indisponíveis nesta lista.'
+            : 'Clique em "Ver Detalhes" para consultar a disponibilidade do item antes de o adicionar ao carrinho.'),
         attachTo: {
             element: '#item',
             on: 'top'

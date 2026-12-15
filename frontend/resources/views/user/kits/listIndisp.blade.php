@@ -28,7 +28,7 @@
 <br>
 <div>
     <div class="row mycard gx-4 gx-lg-5 row-cols-2 row-cols-md-3 row-cols-xl-4 justify-content-center">
-        @foreach ($kits as $kit)
+        @forelse ($kits as $kit)
         <div class="col mb-5">
             <div class="card h-100" id="kit">
                 @include('user.partials.catalog-image', ['image' => $kit->image, 'alt' => $kit->name])
@@ -44,7 +44,15 @@
                 </div>
             </div>
         </div>
-        @endforeach
+        @empty
+        <div class="col-12 text-center" id="kit" style="margin-top: 80px; margin-bottom: 80px;">
+            <i class="fas fa-box-open fa-4x text-muted mb-3"></i>
+            <h3 class="text-muted font-weight-bold">Sem Kits Indisponíveis</h3>
+            <p class="text-muted" style="font-size: 1.1rem;">
+                Não existem kits indisponíveis neste momento.
+            </p>
+        </div>
+        @endforelse
     </div>
 </div>
 
@@ -67,8 +75,10 @@
     });
 
     tour.addStep({
-        title: 'Kit - Etapa 3/5',
-        text: 'Se deseja adicionar kit à sua reserva, clique em "Ver Detalhes".',
+        title: 'Consultar um kit - Etapa 1/1',
+        text: @json(count($kits) === 0
+            ? 'Não existem kits indisponíveis nesta lista.'
+            : 'Clique em "Ver Detalhes" para consultar a disponibilidade do kit antes de o adicionar ao carrinho.'),
         attachTo: {
             element: '#kit',
             on: 'top'
