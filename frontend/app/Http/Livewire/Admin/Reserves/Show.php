@@ -6,8 +6,6 @@ use App\Models\Reserve;
 use Livewire\Component;
 use Jantinnerezo\LivewireAlert\LivewireAlert;
 
-use PDF;
-
 class Show extends Component
 {
     //use LivewireAlert;
@@ -53,12 +51,4 @@ class Show extends Component
         $this->emit('refresh');
     }
 
-    public function downloadPDF(){
-        $reserve = $this->reserve;
-        $pdf = PDF::loadview('pdf.PDF', compact('reserve'))->output();
-/*
-        return response()->streamDownload(
-            fn () => print($pdf),
-            'Requisicao.pdf');*/
-    }
 }

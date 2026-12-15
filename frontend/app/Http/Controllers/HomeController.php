@@ -3,12 +3,12 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\Auth;
-use PDF;
 use Maatwebsite\Excel\Facades\Excel;
 use Maatwebsite\Excel\Concerns\FromView;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use App\Services\NodeApiClient;
+use App\Services\PdfDownloadService;
 use RuntimeException;
 
 
@@ -72,8 +72,11 @@ class HomeController extends Controller
         $response = app(NodeApiClient::class)->getAsUser('admin/reports/units', ['state_id' => 1]);
         $unidades = $this->mapReportUnits($response);
 
-        $pdf = PDF::loadview('admin.reports.PDFitensdisp', compact('unidades'));
-        return $pdf->download('RelatorioEquipamentosDisponiveis.pdf');
+        return app(PdfDownloadService::class)->download(
+            'admin.reports.PDFitensdisp',
+            compact('unidades'),
+            'RelatorioEquipamentosDisponiveis.pdf'
+        );
     }
 
     public function PDFItensInd()
@@ -81,8 +84,11 @@ class HomeController extends Controller
          $response = app(NodeApiClient::class)->getAsUser('admin/reports/units', ['state_id' => 2]);
          $unidades = $this->mapReportUnits($response);
 
-        $pdf = PDF::loadview('admin.reports.PDFitensind', compact('unidades'));
-        return $pdf->download('RelatorioEquipamentosIndisponiveis.pdf');
+        return app(PdfDownloadService::class)->download(
+            'admin.reports.PDFitensind',
+            compact('unidades'),
+            'RelatorioEquipamentosIndisponiveis.pdf'
+        );
     }
 
     public function ExcelRes(Request $request)
