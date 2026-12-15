@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Services\NodeApiClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class CategoryController extends Controller
@@ -42,9 +43,9 @@ class CategoryController extends Controller
             'image.max' => 'A imagem da categoria não pode exceder 2 MB.',
         ]);
 
-        if ($request->image != null) {
+        if ($request->hasFile('image')) {
             $imagePath = $request->file('image');
-            $imageName = time() . '.' . $imagePath->getClientOriginalExtension();
+            $imageName = Str::uuid()->toString() . '.' . $imagePath->getClientOriginalExtension();
             $path = $imagePath->storeAs('images/categories', $imageName, 'public');
         } else {
             $path = 'images/categories/sc.jpg';
@@ -93,9 +94,9 @@ class CategoryController extends Controller
         );
 
         try {
-            if ($request->image != null) {
+            if ($request->hasFile('image')) {
                 $imagePath = $request->file('image');
-                $imageName = time() . '.' . $imagePath->getClientOriginalExtension();
+                $imageName = Str::uuid()->toString() . '.' . $imagePath->getClientOriginalExtension();
                 $path = $imagePath->storeAs('images/categories', $imageName, 'public');
             } else {
                 $current = app(NodeApiClient::class)->getAsUser('admin/categories/' . urlencode((string) $id));

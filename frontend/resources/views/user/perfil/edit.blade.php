@@ -52,7 +52,8 @@
             </div>
             <div class="form-group">
                 <label for="">Foto de Perfil</label>
-                <input type="file" class="form-control-file" name="image" id="image">
+                <input type="file" class="form-control-file" name="image" id="image" accept=".jpg,.jpeg,.png,.webp">
+                <span style="color:red">{{ $errors->first('image') }}</span>
             </div>
             <button type="submit" class="btn btn-outline-dark mt-auto" style="width: 140px;">Atualizar Dados</button>
             <p></p>

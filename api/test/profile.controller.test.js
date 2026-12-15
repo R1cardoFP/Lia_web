@@ -77,6 +77,44 @@ test('updates profile fields and omits the password from the response', async (t
   ]);
 });
 
+test('guarda no perfil o caminho relativo da imagem carregada', async (t) => {
+  const calls = [];
+  const filename = `lia-profile-${Date.now()}.png`;
+  const imagePath = path.join(PROFILE_DIRECTORY, filename);
+  await fs.mkdir(PROFILE_DIRECTORY, { recursive: true });
+  await fs.writeFile(imagePath, 'profile image');
+  t.after(() => fs.rm(imagePath, { force: true }));
+  installQuery(t, async (sql, params) => {
+    calls.push({ sql, params });
+    if (sql.startsWith('SELECT * FROM users')) {
+      return [[{
+        id: 7,
+        name: 'Utilizador',
+        email: 'user@example.test',
+        phone: '912345678',
+        image: `profiles/${filename}`,
+      }]];
+    }
+    return [{ affectedRows: 1 }];
+  });
+
+  const response = createResponse();
+  await updateProfile({
+    body: { phone: '912345678' },
+    file: { path: imagePath, filename },
+    user: {
+      id: 7,
+      name: 'Utilizador',
+      phone: '912345678',
+      image: 'images/empty.png',
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(calls[0].params[4], `profiles/${filename}`);
+  assert.equal(response.body.user.image, `profiles/${filename}`);
+});
+
 test('rejects invalid phone numbers without updating the database', async (t) => {
   let queryCount = 0;
   installQuery(t, async () => {
@@ -156,4 +194,5 @@ test('rejects GIF uploads for profile images', async (t) => {
 
   assert.equal(response.status, 422);
   assert.match(result.message, /JPEG, PNG ou WebP/);
+  assert.deepEqual(result.errors.image, [result.message]);
 });

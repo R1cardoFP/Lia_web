@@ -8,6 +8,7 @@ use App\Services\NodeApiClient;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class ItemController extends Controller
 {
@@ -220,7 +221,7 @@ class ItemController extends Controller
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ]);
         $path = $request->hasFile('image')
-            ? $request->file('image')->storeAs('images/itens', time() . '.' . $request->file('image')->getClientOriginalExtension(), 'public')
+            ? $request->file('image')->storeAs('images/itens', Str::uuid()->toString() . '.' . $request->file('image')->getClientOriginalExtension(), 'public')
             : 'images/empty.png';
         $itemData = $request->only([
             'nome', 'model', 'observation', 'acessorio', 'preco', 'categoria_id', 'price_day', 'quantity',
@@ -338,7 +339,7 @@ class ItemController extends Controller
             'nome', 'model', 'preco', 'price_day', 'quantity', 'categoria_id', 'observation', 'acessorio',
         ]);
         $item['image'] = $request->hasFile('image')
-            ? $request->file('image')->storeAs('images/itens', time() . '.' . $request->file('image')->getClientOriginalExtension(), 'public')
+            ? $request->file('image')->storeAs('images/itens', Str::uuid()->toString() . '.' . $request->file('image')->getClientOriginalExtension(), 'public')
             : ($detail['item']['image'] ?? 'images/empty.png');
         session(['dados_item_edicao' => $item]);
         return redirect()->route('itens.createUnitiesEtapa', $id);
