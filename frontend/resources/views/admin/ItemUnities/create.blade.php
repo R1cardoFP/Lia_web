@@ -9,6 +9,12 @@
             <!--<h3 class="mb-4"> Códigos LIA para as {{ $quantity }} Unidades de "{{ $item_nome }}"</h3> -->
             <form action="{{ route('itens.storeUnities') }}" method="POST">
                 @csrf
+                @if($errors->has('inventory'))
+                    <div class="alert alert-danger">{{ $errors->first('inventory') }}</div>
+                @endif
+                @if($errors->has('lia_codes'))
+                    <div class="alert alert-danger">{{ $errors->first('lia_codes') }}</div>
+                @endif
 
                 @for ($i = 1; $i <= $quantity; $i++)
                 <div class="mb-5 pb-3">

@@ -39,6 +39,57 @@ test('exige perfil de administração para relatórios de unidades', async (t) =
   assert.equal(queried, false);
 });
 
+test('inclui unidades de itens e kits no relatório de ambos os estados', async (t) => {
+  const originalQuery = pool.query;
+  const calls = [];
+  pool.query = async (sql, params) => {
+    calls.push({ sql, params });
+    if (sql.includes('FROM item_unity iu')) {
+      return [[{
+        id: 8,
+        item_id: 3,
+        item_unity_state_id: params[0],
+        lia_code: 'LIA-8',
+        ipvc_ref: null,
+        nome: 'Câmara',
+        model: 'X1',
+        price_day: '4.99',
+      }]];
+    }
+    if (sql.includes('FROM kit_unity ku')) {
+      return [[{
+        id: 9,
+        kit_id: 4,
+        kit_unity_state_id: params[0],
+        lia_code: 'KIT-9',
+        ipvc_ref: 'IPVC-9',
+        name: 'Kit vídeo',
+        description: 'Câmara e tripé',
+        price_day: '20.00',
+      }]];
+    }
+    return [[]];
+  };
+  t.after(() => {
+    pool.query = originalQuery;
+  });
+
+  for (const stateId of [1, 2]) {
+    const response = createResponse();
+    await units({ user: { user_type_id: 1 }, query: { state_id: stateId } }, response);
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.body.data.map((unit) => unit.unit_type), ['item', 'kit']);
+    assert.equal(response.body.data[0].item.price_day, '4.99');
+    assert.deepEqual(response.body.data[1].kit, {
+      name: 'Kit vídeo',
+      description: 'Câmara e tripé',
+      price_day: '20.00',
+    });
+    assert.ok(calls.slice(-2).every((call) => call.params[0] === stateId));
+  }
+});
+
 test('rejeita datas inválidas no relatório de reservas', async (t) => {
   const originalQuery = pool.query;
   let queried = false;
@@ -68,6 +119,8 @@ test('preenche as relações das reservas no relatório a partir da BD', async (
     if (sql.includes('FROM reserves r')) {
       return [[{
         id: 11,
+        cost: 0,
+        estimated_cost: '49.98',
         user_name: 'Utilizador',
         cost_center_name: 'Centro',
         dia_semana: 'Todos os dias',
@@ -75,11 +128,21 @@ test('preenche as relações das reservas no relatório a partir da BD', async (
     }
     if (sql.includes('FROM item_reserve ir')) {
       return [[
-        { id: 41, reserve_id: 11, quantity: 1, item_name: 'Câmara', item_unity_id: 81, lia_code: 'LIA-81' },
-        { id: 41, reserve_id: 11, quantity: 1, item_name: 'Câmara', item_unity_id: 82, lia_code: 'LIA-82' },
+        { id: 41, reserve_id: 11, quantity: 1, item_name: 'Câmara', item_price_day: '4.99', item_unity_id: 81, lia_code: 'LIA-81' },
+        { id: 41, reserve_id: 11, quantity: 1, item_name: 'Câmara', item_price_day: '4.99', item_unity_id: 82, lia_code: 'LIA-82' },
       ]];
     }
-    if (sql.includes('FROM kit_reserve kr')) return [[]];
+    if (sql.includes('FROM kit_reserve kr')) {
+      return [[{
+        id: 42,
+        reserve_id: 11,
+        quantity: 1,
+        kit_name: 'Kit vídeo',
+        kit_price_day: '20.00',
+        kit_unity_id: null,
+        lia_code: null,
+      }]];
+    }
     return [[]];
   };
   t.after(() => {
@@ -94,8 +157,11 @@ test('preenche as relações das reservas no relatório a partir da BD', async (
 
   assert.equal(response.statusCode, 200);
   const [reservation] = response.body.data;
+  assert.equal(reservation.estimated_cost, '49.98');
   assert.equal(reservation.user.name, 'Utilizador');
   assert.equal(reservation.costcenter.name, 'Centro');
+  assert.equal(reservation.itemReserves[0].item.price_day, '4.99');
+  assert.equal(reservation.kitReserves[0].kit.price_day, '20.00');
   assert.deepEqual(
     reservation.itemReserves[0].itemUnityReserves.map((unit) => unit.itemUnity.lia_code),
     ['LIA-81', 'LIA-82'],

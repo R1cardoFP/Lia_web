@@ -120,13 +120,15 @@ async function getReservationDetails(db, id) {
     costCenter: row.cost_center_id == null ? null : { id: row.cost_center_id, name: row.cost_center_name },
   };
   const [itemLines] = await db.query(
-    `SELECT ir.*, i.nome AS item_nome, i.model AS item_model, i.price_day AS item_price_day
+    `SELECT ir.*, i.nome AS item_nome, i.model AS item_model,
+            COALESCE(ir.price_day, i.price_day) AS item_price_day
        FROM item_reserve ir LEFT JOIN item i ON i.id = ir.item_id
       WHERE ir.reserve_id = ? ORDER BY ir.id`,
     [id],
   );
   const [kitLines] = await db.query(
-    `SELECT kr.*, k.name AS kit_name, k.description AS kit_description, k.price_day AS kit_price_day
+    `SELECT kr.*, k.name AS kit_name, k.description AS kit_description,
+            COALESCE(kr.price_day, k.price_day) AS kit_price_day
        FROM kit_reserve kr LEFT JOIN kits k ON k.id = kr.kit_id
       WHERE kr.reserve_id = ? ORDER BY kr.id`,
     [id],
@@ -237,6 +239,19 @@ function validateUniqueIds(itemIds, kitIds) {
   if (new Set(kitIds).size !== kitIds.length) throw apiError(422, 'Erro de Atribuição: selecionou a mesma mala (Kit) mais do que uma vez nesta reserva.');
 }
 
+function validateUniqueReferences(units) {
+  for (const field of ['lia_code', 'ipvc_ref']) {
+    const references = units
+      .map((unit) => unit[field])
+      .filter((value) => typeof value === 'string' && value.trim())
+      .map((value) => value.trim().toLowerCase());
+    if (new Set(references).size !== references.length) {
+      const label = field === 'lia_code' ? 'LIA' : 'IPVC';
+      throw apiError(422, `Erro de Atribuição: as referências ${label} das unidades entregues têm de ser diferentes.`);
+    }
+  }
+}
+
 function createAdminReservationController(db = pool, clock = () => new Date()) {
   async function deliver(id, body) {
     const itemAssignments = assignmentLines(body.atribuicao);
@@ -248,6 +263,7 @@ function createAdminReservationController(db = pool, clock = () => new Date()) {
     await transaction(db, async (connection) => {
       const reserve = await lockedReservation(connection, id);
       if (Number(reserve.reserve_state_id) !== 2) throw apiError(409, 'A reserva não está autorizada para entrega.');
+      const selectedUnits = [];
       for (const assignment of itemAssignments) {
         const [lines] = await connection.query(
           'SELECT id, item_id, quantity FROM item_reserve WHERE id = ? AND reserve_id = ? FOR UPDATE',
@@ -260,10 +276,11 @@ function createAdminReservationController(db = pool, clock = () => new Date()) {
         }
         for (const unitId of assignment.ids) {
           const [units] = await connection.query(
-            'SELECT id FROM item_unity WHERE id = ? AND item_id = ? AND item_unity_state_id = 1 FOR UPDATE',
+            'SELECT id, lia_code, ipvc_ref FROM item_unity WHERE id = ? AND item_id = ? AND item_unity_state_id = 1 FOR UPDATE',
             [unitId, lines[0].item_id],
           );
           if (!units.length) throw apiError(422, 'Uma das unidades de item não está disponível ou não corresponde ao pedido.');
+          selectedUnits.push(units[0]);
         }
       }
       for (const assignment of kitAssignments) {
@@ -278,10 +295,11 @@ function createAdminReservationController(db = pool, clock = () => new Date()) {
         }
         for (const unitId of assignment.ids) {
           const [units] = await connection.query(
-            'SELECT id FROM kit_unity WHERE id = ? AND kit_id = ? AND kit_unity_state_id = 1 FOR UPDATE',
+            'SELECT id, lia_code, ipvc_ref FROM kit_unity WHERE id = ? AND kit_id = ? AND kit_unity_state_id = 1 FOR UPDATE',
             [unitId, lines[0].kit_id],
           );
           if (!units.length) throw apiError(422, 'Uma das unidades de kit não está disponível ou não corresponde ao pedido.');
+          selectedUnits.push(units[0]);
           const [incomplete] = await connection.query(
             'SELECT id FROM item_unity WHERE kit_unity_id = ? AND item_unity_state_id <> 1 LIMIT 1',
             [unitId],
@@ -289,6 +307,7 @@ function createAdminReservationController(db = pool, clock = () => new Date()) {
           if (incomplete.length) throw apiError(422, 'O kit selecionado contém peças indisponíveis.');
         }
       }
+      validateUniqueReferences(selectedUnits);
       if (itemIds.length && kitIds.length) {
         const [conflicts] = await connection.query(
           'SELECT id FROM item_unity WHERE id IN (?) AND kit_unity_id IN (?) LIMIT 1',

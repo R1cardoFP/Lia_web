@@ -25,25 +25,44 @@ async function units(request, response) {
   }
 
   try {
-    const [rows] = await pool.query(
-      `SELECT iu.*, i.nome AS item_nome, i.model AS item_model,
-              i.price_day AS item_price_day
+    const [itemRows] = await pool.query(
+      `SELECT iu.id, iu.item_id, iu.kit_unity_id, iu.item_unity_state_id,
+              iu.lia_code, iu.ipvc_ref, i.nome, i.model, i.price_day
          FROM item_unity iu
          INNER JOIN item i ON i.id = iu.item_id
         WHERE iu.item_unity_state_id = ?
         ORDER BY LOWER(i.nome), iu.id`,
       [stateId],
     );
+    const [kitRows] = await pool.query(
+      `SELECT ku.id, ku.kit_id, ku.kit_unity_state_id, ku.lia_code, ku.ipvc_ref,
+              k.name, k.description, k.price_day
+         FROM kit_unity ku
+         INNER JOIN kits k ON k.id = ku.kit_id
+        WHERE ku.kit_unity_state_id = ?
+        ORDER BY LOWER(k.name), ku.id`,
+      [stateId],
+    );
+    const rows = [
+      ...itemRows.map((row) => ({
+        ...row,
+        unit_type: 'item',
+        item: { nome: row.nome, model: row.model, price_day: row.price_day },
+      })),
+      ...kitRows.map((row) => ({
+        ...row,
+        unit_type: 'kit',
+        kit: { name: row.name, description: row.description, price_day: row.price_day },
+      })),
+    ].sort((first, second) => {
+      const firstName = first.item?.nome || first.kit?.name || '';
+      const secondName = second.item?.nome || second.kit?.name || '';
+      return firstName.localeCompare(secondName, 'pt', { sensitivity: 'base' }) ||
+        first.unit_type.localeCompare(second.unit_type);
+    });
     return response.status(200).json({
       status: 'success',
-      data: rows.map((row) => ({
-        ...row,
-        item: {
-          nome: row.item_nome,
-          model: row.item_model,
-          price_day: row.item_price_day,
-        },
-      })),
+      data: rows,
     });
   } catch (error) {
     console.error(error);
@@ -80,7 +99,8 @@ async function reservations(request, response) {
     const reservationIds = rows.map((row) => row.id);
     const placeholders = reservationIds.map(() => '?').join(', ');
     const [itemRows] = await pool.query(
-      `SELECT ir.id, ir.reserve_id, ir.quantity, i.nome AS item_name,
+      `SELECT ir.id, ir.reserve_id, ir.quantity,
+              COALESCE(ir.price_day, i.price_day) AS item_price_day, i.nome AS item_name,
               iur.item_unity_id, iu.lia_code
          FROM item_reserve ir
          LEFT JOIN item i ON i.id = ir.item_id
@@ -90,7 +110,8 @@ async function reservations(request, response) {
       reservationIds,
     );
     const [kitRows] = await pool.query(
-      `SELECT kr.id, kr.reserve_id, kr.quantity, k.name AS kit_name,
+      `SELECT kr.id, kr.reserve_id, kr.quantity,
+              COALESCE(kr.price_day, k.price_day) AS kit_price_day, k.name AS kit_name,
               kur.kit_unity_id, ku.lia_code
          FROM kit_reserve kr
          LEFT JOIN kits k ON k.id = kr.kit_id
@@ -107,7 +128,7 @@ async function reservations(request, response) {
         id: row.id,
         reserve_id: row.reserve_id,
         quantity: row.quantity,
-        item: { nome: row.item_name },
+        item: { nome: row.item_name, price_day: row.item_price_day },
         itemUnityReserves: [],
       };
       if (row.item_unity_id != null) {
@@ -124,7 +145,7 @@ async function reservations(request, response) {
         id: row.id,
         reserve_id: row.reserve_id,
         quantity: row.quantity,
-        kit: { name: row.kit_name },
+        kit: { name: row.kit_name, price_day: row.kit_price_day },
         kitUnityReserves: [],
       };
       if (row.kit_unity_id != null) {

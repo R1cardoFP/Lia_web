@@ -48,8 +48,25 @@ test('devolve dados do painel com as relações das reservas preenchidas', async
     if (sql.includes('AS total') && sql.includes('GROUP BY r.cost_center_id')) {
       return [[{ name: 'Centro A', total: 2 }]];
     }
-    if (sql.includes('materials') && sql.includes('dinheiro_gerado')) {
-      return [[{ name: 'Câmara', dinheiro_gerado: '50.00' }]];
+    if (sql.includes('COALESCE(ir.price_day, i.price_day)')) {
+      return [[
+        {
+          name: 'Câmara',
+          price_day: '4.99',
+          quantity: 2,
+          start_date: '2026-11-27',
+          end_date: '2026-11-28',
+          ciclica_id: 1,
+        },
+        {
+          name: 'Kit vídeo (Kit)',
+          price_day: '20.00',
+          quantity: 1,
+          start_date: '2026-11-27',
+          end_date: '2026-11-28',
+          ciclica_id: 1,
+        },
+      ]];
     }
     if (sql.includes('materials') && sql.includes('SELECT name, total FROM')) {
       return [[{ name: 'Câmara', total: 2 }]];
@@ -68,6 +85,9 @@ test('devolve dados do painel com as relações das reservas preenchidas', async
   assert.equal(response.body.data.reserves[0].user.name, 'Utilizador');
   assert.equal(response.body.data.reserves[0].reserveState.id, 7);
   assert.equal(response.body.data.popular_items[0].total, 2);
-  assert.equal(response.body.data.top_revenue[0].dinheiro_gerado, 50);
+  assert.deepEqual(response.body.data.top_revenue, [
+    { nome: 'Kit vídeo (Kit)', dinheiro_gerado: 40 },
+    { nome: 'Câmara', dinheiro_gerado: 19.96 },
+  ]);
   assert.equal(queries.length, 7);
 });

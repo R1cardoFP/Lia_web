@@ -19,7 +19,8 @@
                 </div>
                 <div class="form-group">
                     <label for="">Imagem para Categoria</label>
-                    <input type="file" class="form-control-file" name="image" id="image">
+                    <input type="file" class="form-control-file" name="image" id="image" accept=".jpg,.jpeg,.png,.webp">
+                    <span style="color:red">{{ $errors->first('image') }}</span>
                 </div>
                 <button type="submit" class="btn btn-success">Atualizar Categoria</button>
             </form>

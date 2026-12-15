@@ -129,7 +129,7 @@ async function getStockAndReservations(connection, entity, entityId, startDate, 
 }
 
 async function checkRequestedStock(connection, lines, entity, dates, startDate, endDate, typeLabel) {
-  let totalCost = 0;
+  let totalCostCents = 0;
   for (const line of lines) {
     const [products] = await connection.query(
       `SELECT id, \`${entity.nameColumn}\` AS name, price_day
@@ -175,9 +175,11 @@ async function checkRequestedStock(connection, lines, entity, dates, startDate, 
         },
       };
     }
-    totalCost += Number(product.price_day) * dates.length * line.quantity;
+    const priceCents = Math.round(Number(product.price_day) * 100);
+    line.price_day = (priceCents / 100).toFixed(2);
+    totalCostCents += priceCents * dates.length * line.quantity;
   }
-  return { totalCost };
+  return { totalCostCents };
 }
 
 async function createReservation(request, response) {
@@ -272,7 +274,7 @@ async function createReservation(request, response) {
       });
     }
 
-    const estimatedCost = itemCheck.totalCost + kitCheck.totalCost;
+    const estimatedCost = (itemCheck.totalCostCents + kitCheck.totalCostCents) / 100;
     const [reserveResult] = await connection.query(
       `INSERT INTO reserves
         (description, cost_center_id, ciclica_id, user_id, start_date, end_date,
@@ -293,14 +295,14 @@ async function createReservation(request, response) {
 
     for (const kit of validated.kits) {
       await connection.query(
-        'INSERT INTO kit_reserve (reserve_id, kit_id, quantity) VALUES (?, ?, ?)',
-        [reservationId, kit.id, kit.quantity],
+        'INSERT INTO kit_reserve (reserve_id, kit_id, quantity, price_day) VALUES (?, ?, ?, ?)',
+        [reservationId, kit.id, kit.quantity, kit.price_day],
       );
     }
     for (const item of validated.items) {
       await connection.query(
-        'INSERT INTO item_reserve (reserve_id, item_id, quantity) VALUES (?, ?, ?)',
-        [reservationId, item.id, item.quantity],
+        'INSERT INTO item_reserve (reserve_id, item_id, quantity, price_day) VALUES (?, ?, ?, ?)',
+        [reservationId, item.id, item.quantity, item.price_day],
       );
     }
     await connection.commit();
@@ -412,18 +414,24 @@ async function getReservationHistory(request, response) {
     for (const itemReserve of itemReserves) {
       const reservationKey = String(itemReserve.reserve_id);
       const entries = itemReservesByReservation.get(reservationKey) ?? [];
+      const item = itemsById.get(String(itemReserve.item_id));
       entries.push({
         ...itemReserve,
-        item: itemsById.get(String(itemReserve.item_id)) ?? null,
+        item: item
+          ? { ...item, price_day: itemReserve.price_day ?? item.price_day }
+          : null,
       });
       itemReservesByReservation.set(reservationKey, entries);
     }
     for (const kitReserve of kitReserves) {
       const reservationKey = String(kitReserve.reserve_id);
       const entries = kitReservesByReservation.get(reservationKey) ?? [];
+      const kit = kitsById.get(String(kitReserve.kit_id));
       entries.push({
         ...kitReserve,
-        kit: kitsById.get(String(kitReserve.kit_id)) ?? null,
+        kit: kit
+          ? { ...kit, price_day: kitReserve.price_day ?? kit.price_day }
+          : null,
       });
       kitReservesByReservation.set(reservationKey, entries);
     }
@@ -466,14 +474,14 @@ async function getReservationDetails(request, response) {
     }
 
     const [items] = await pool.query(
-      `SELECT i.id, i.nome, i.model, i.image, i.price_day, ir.quantity
+      `SELECT i.id, i.nome, i.model, i.image, COALESCE(ir.price_day, i.price_day) AS price_day, ir.quantity
          FROM item_reserve ir
          LEFT JOIN item i ON i.id = ir.item_id
         WHERE ir.reserve_id = ?`,
       [reservation.id],
     );
     const [kits] = await pool.query(
-      `SELECT k.id, k.name, k.description, k.image, k.price_day, kr.quantity
+      `SELECT k.id, k.name, k.description, k.image, COALESCE(kr.price_day, k.price_day) AS price_day, kr.quantity
          FROM kit_reserve kr
          LEFT JOIN kits k ON k.id = kr.kit_id
         WHERE kr.reserve_id = ?`,

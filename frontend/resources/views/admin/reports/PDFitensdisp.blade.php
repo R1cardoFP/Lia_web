@@ -22,6 +22,7 @@
     <table>
         <thead>
             <tr>
+                <th>Tipo</th>
                 <th>Nome</th>
                 <th>Modelo</th>
                 <th>Ref. IPVC</th>
@@ -32,11 +33,12 @@
         <tbody>
             @foreach($unidades as $unidade)
             <tr>
-                <td>{{ $unidade->item->nome ?? '—' }}</td>
-                <td>{{ $unidade->item->model ?? '—' }}</td>
+                <td>{{ $unidade->unit_type === 'kit' ? 'Kit' : 'Item' }}</td>
+                <td>{{ $unidade->kit->name ?? $unidade->item->nome ?? '—' }}</td>
+                <td>{{ $unidade->kit->description ?? $unidade->item->model ?? '—' }}</td>
                 <td>{{ $unidade->ipvc_ref ?? '—' }}</td>
                 <td>{{ $unidade->lia_code }}</td>
-                <td>{{ number_format($unidade->item->price_day, 2, ',', '.') }} €</td>
+                <td>{{ number_format((float) ($unidade->kit->price_day ?? $unidade->item->price_day ?? 0), 2, ',', '.') }} €</td>
             </tr>
             @endforeach
         </tbody>

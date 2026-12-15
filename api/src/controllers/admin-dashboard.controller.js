@@ -1,5 +1,29 @@
 const pool = require('../config/database.config');
 
+function dateText(value) {
+  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+}
+
+function nextDate(value) {
+  const date = new Date(`${value}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
+function reservationDays(reservation) {
+  const startDate = dateText(reservation.start_date);
+  const endDate = dateText(reservation.end_date);
+  const cyclicId = reservation.ciclica_id == null ? 1 : Number(reservation.ciclica_id);
+  let count = 0;
+
+  for (let date = startDate; date <= endDate; date = nextDate(date)) {
+    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+    if (cyclicId === 1 || weekday === cyclicId - 2) count += 1;
+  }
+
+  return count;
+}
+
 async function dashboard(request, response) {
   if (![1, 2].includes(Number(request.user?.user_type_id))) {
     return response.status(403).json({
@@ -54,25 +78,32 @@ async function dashboard(request, response) {
         ORDER BY total DESC
         LIMIT 10`,
     );
-    const [topRevenue] = await pool.query(
-      `SELECT name, dinheiro_gerado FROM (
-         SELECT i.nome AS name,
-                SUM(GREATEST(DATEDIFF(r.end_date, r.start_date), 1) * COALESCE(i.price_day, 0)) AS dinheiro_gerado
-           FROM item_reserve ir
-           INNER JOIN item i ON i.id = ir.item_id
-           INNER JOIN reserves r ON r.id = ir.reserve_id
-          GROUP BY ir.item_id, i.nome
-         UNION ALL
-         SELECT CONCAT(k.name, ' (Kit)') AS name,
-                SUM(GREATEST(DATEDIFF(r.end_date, r.start_date), 1) * COALESCE(k.price_day, 0)) AS dinheiro_gerado
-           FROM kit_reserve kr
-           INNER JOIN kits k ON k.id = kr.kit_id
-           INNER JOIN reserves r ON r.id = kr.reserve_id
-          GROUP BY kr.kit_id, k.name
-       ) materials
-        ORDER BY dinheiro_gerado DESC
-        LIMIT 5`,
+    const [revenueLines] = await pool.query(
+      `SELECT i.nome AS name, COALESCE(ir.price_day, i.price_day) AS price_day,
+              ir.quantity, r.start_date, r.end_date, r.ciclica_id
+         FROM item_reserve ir
+         INNER JOIN item i ON i.id = ir.item_id
+         INNER JOIN reserves r ON r.id = ir.reserve_id
+        UNION ALL
+       SELECT CONCAT(k.name, ' (Kit)') AS name, COALESCE(kr.price_day, k.price_day) AS price_day,
+              kr.quantity, r.start_date, r.end_date, r.ciclica_id
+         FROM kit_reserve kr
+         INNER JOIN kits k ON k.id = kr.kit_id
+         INNER JOIN reserves r ON r.id = kr.reserve_id`,
     );
+    const revenueByMaterial = new Map();
+    revenueLines.forEach((line) => {
+      const dailyPriceCents = Math.round(Number(line.price_day || 0) * 100);
+      const amountCents = dailyPriceCents * reservationDays(line) * Number(line.quantity || 1);
+      revenueByMaterial.set(
+        line.name,
+        (revenueByMaterial.get(line.name) || 0) + amountCents,
+      );
+    });
+    const topRevenue = [...revenueByMaterial]
+      .map(([name, amountCents]) => ({ name, dinheiro_gerado: amountCents / 100 }))
+      .sort((left, right) => right.dinheiro_gerado - left.dinheiro_gerado)
+      .slice(0, 5);
 
     return response.status(200).json({
       status: 'success',

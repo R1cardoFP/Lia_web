@@ -331,11 +331,11 @@ async function createItem(request, response) {
     const codes = units.map((unit) => unit.lia_code.trim());
     if (hasDuplicates(codes) || hasDuplicateUnitIdentifiers(units)) {
       await connection.rollback();
-      return respondError(response, 422, 'Os identificadores das unidades não podem repetir-se.');
+      return respondError(response, 422, 'Os códigos LIA, as referências IPVC e os números de série têm de ser diferentes.');
     }
     if ((await findItemUnitConflicts(connection, units)).length) {
       await connection.rollback();
-      return respondError(response, 409, 'Código LIA, referência IPVC ou número de série já utilizado.');
+      return respondError(response, 409, 'Os códigos LIA, as referências IPVC e os números de série têm de ser diferentes e não podem já estar utilizados.');
     }
     const [result] = await connection.query(
       `INSERT INTO item (${ITEM_FIELDS.join(', ')}, created_at, updated_at)
@@ -356,7 +356,7 @@ async function createItem(request, response) {
   } catch (error) {
     await connection.rollback();
     if (error.code === 'ER_DUP_ENTRY') {
-      return respondError(response, 409, 'Código LIA, referência IPVC ou número de série já utilizado.');
+      return respondError(response, 409, 'Os códigos LIA, as referências IPVC e os números de série têm de ser diferentes e não podem já estar utilizados.');
     }
     return queryError(error, response, 'Erro ao criar item e unidades.');
   } finally {
