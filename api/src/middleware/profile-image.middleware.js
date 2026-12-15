@@ -37,6 +37,7 @@ function uploadProfileImage(request, response, next) {
     return response.status(status).json({
       status: 'error',
       message: error.message,
+      errors: { image: [error.message] },
     });
   });
 }
