@@ -38,15 +38,6 @@
 </div>
 
 <div class="py-4">
-    @if (!empty($needsProfileUpdate))
-        <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap">
-            <span>
-                <strong>Perfil incompleto:</strong> Para concluir a reserva precisa de preencher o seu número de telemóvel. Os equipamentos do carrinho ficam guardados.
-            </span>
-            <a href="{{ route('perfil.edit') }}" class="btn btn-dark btn-sm mt-2 mt-sm-0">Completar Perfil</a>
-        </div>
-    @endif
-
     <div class="row">
         {{-- COLUNA ESQUERDA: LISTA DE EQUIPAMENTOS NO CARRINHO --}}
         <div class="col-lg-7 mb-4">
@@ -193,6 +184,13 @@
                 <form id="confirmForm" action="{{ route('reserve.confirm') }}" method="post">
                     @csrf
                     <div class="card-body">
+                        @unless ($hasCompleteProfile)
+                            <div class="alert alert-warning">
+                                Para confirmar uma reserva, complete o seu perfil: indique o tipo de utilizador, curso, número de aluno/docente e um telemóvel válido com 9 dígitos.
+                                <a href="{{ route('perfil.edit') }}">Atualize o seu perfil</a> e volte a esta página.
+                            </div>
+                        @endunless
+
                         <div class="form-row">
                             <div class="form-group col-sm-6">
                                 <label for="start_date">Data de Início</label>
@@ -260,7 +258,7 @@
 
                     <div class="card-footer bg-white d-flex flex-column" style="gap: 8px;">
                         <button type="submit" class="btn btn-dark btn-block font-weight-bold"
-                                {{ ($isEmptyCart || !empty($needsProfileUpdate)) ? 'disabled' : '' }}>
+                                {{ $isEmptyCart || !$hasCompleteProfile ? 'disabled' : '' }}>
                             Confirmar Reserva
                         </button>
 

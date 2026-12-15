@@ -274,10 +274,6 @@ class ReserveController extends Controller
     {
         $request = $request ?: request();
 
-        if (Auth::user() && Auth::user()->user_type_id == 6) {
-            return redirect()->route('perfil.edit')->with('toast_error', 'Complete os dados do seu perfil (telemóvel) antes de confirmar a reserva!');
-        }
-
         $this->ensureCartInitialized();
         $reserve = session()->get('reserve', []);
 
@@ -293,6 +289,13 @@ class ReserveController extends Controller
         $reserve['cost_center_id'] = $costCenterId;
         $reserve['ciclica_id'] = $ciclicaId;
         session()->put('reserve', $reserve);
+
+        if (!$this->hasCompleteProfile()) {
+            return redirect()->route('reserve.index')->withInput()->with(
+                'toast_error',
+                'Para confirmar uma reserva, complete os dados do seu perfil.'
+            );
+        }
 
         if (!$description || !$startDate || !$endDate) {
             return redirect()->route('reserve.index')->withInput()->with('toast_error', 'Preencha as datas e o motivo da requisição.');
@@ -367,8 +370,23 @@ class ReserveController extends Controller
         return view('user.reserve.info', [
             'ciclicas' => $ciclicas,
             'costCenters' => $costCenters,
-            'needsProfileUpdate' => Auth::user() && Auth::user()->user_type_id == 6,
+            'hasCompleteProfile' => $this->hasCompleteProfile(),
         ]);
+    }
+
+    private function hasCompleteProfile()
+    {
+        $user = Auth::user();
+        $phone = trim((string) ($user->phone ?? ''));
+        $course = trim((string) ($user->curso ?? ''));
+        $identifier = trim((string) ($user->n_aluno ?? ''));
+        $userType = (string) ($user->tipo_user ?? '');
+
+        return preg_match('/^\d{9}$/', $phone) === 1
+            && $course !== ''
+            && $identifier !== ''
+            && in_array($userType, ['1', '2', '3', '4'], true)
+            && (int) $user->user_type_id !== 6;
     }
 
     private function ensureCartInitialized()

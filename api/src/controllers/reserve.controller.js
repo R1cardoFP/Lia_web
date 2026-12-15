@@ -183,6 +183,35 @@ async function checkRequestedStock(connection, lines, entity, dates, startDate, 
 }
 
 async function createReservation(request, response) {
+  const user = request.user ?? {};
+  const profileErrors = {};
+  if (typeof user.name !== 'string' || user.name.trim() === '') {
+    profileErrors.name = ['O nome é obrigatório.'];
+  }
+  if (!/^\d{9}$/.test(String(user.phone ?? '').trim())) {
+    profileErrors.phone = ['O telemóvel deve ter exatamente 9 dígitos.'];
+  }
+  if (typeof user.curso !== 'string' || user.curso.trim() === '') {
+    profileErrors.curso = ['Indique o curso no seu perfil.'];
+  }
+  if (String(user.n_aluno ?? '').trim() === '') {
+    profileErrors.n_aluno = ['Indique o número de aluno ou a identificação docente no seu perfil.'];
+  }
+  if (!['1', '2', '3', '4'].includes(String(user.tipo_user ?? ''))) {
+    profileErrors.tipo_user = ['Indique o tipo de utilizador no seu perfil.'];
+  }
+  if (Number(user.user_type_id) === 6) {
+    profileErrors.profile = ['O perfil ainda não está completo.'];
+  }
+
+  if (Object.keys(profileErrors).length > 0) {
+    return response.status(422).json({
+      status: 'error',
+      message: 'Complete o seu perfil antes de fazer uma reserva.',
+      errors: profileErrors,
+    });
+  }
+
   const body = request.body ?? {};
   const validated = validateRequest(body);
   if (Object.keys(validated.errors).length > 0) {
@@ -192,12 +221,6 @@ async function createReservation(request, response) {
     });
   }
 
-  if (Number(request.user.user_type_id) === 6) {
-    return response.status(403).json({
-      status: 'error',
-      message: 'Atualize o seu perfil antes de criar uma reserva!',
-    });
-  }
   if (validated.items.length === 0 && validated.kits.length === 0) {
     return response.status(422).json({
       status: 'error',
