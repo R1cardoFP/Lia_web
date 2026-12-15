@@ -283,3 +283,35 @@ h6 {
 .scrolled .header {
     box-shadow: 0px 0 18px rgba(255, 255, 255, 0.85); /* Efeito de sombra personalizado */
 }
+
+.header-user .nav-cart-link {
+    gap: 4px;
+    margin-right: 4px;
+}
+
+.header-user .cart-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    margin-left: 5px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    background-color: #343a40;
+    color: #adb5bd;
+    transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.header-user .cart-badge.has-items {
+    background-color: #27a776;
+    color: #ffffff;
+}
+
+.header-user .cart-badge.cart-pulse {
+    transform: scale(1.25);
+}
+

@@ -87,45 +87,58 @@
                        
                     </div>
                     <hr>
+                    @php
+                        $hasDates = !empty(session('reserve.start_date')) && !empty(session('reserve.end_date'));
+                        $emCarrinho = (int) data_get(session('reserve.kits'), $kit->id . '.quantity', 0);
+                        $baseDisponivel = $hasDates ? (int) $quantidadeDisponivel : (int) $kitCount;
+                        $restanteParaAdicionar = max(0, $baseDisponivel - $emCarrinho);
+                    @endphp
                     <div class="row" style="display: flex; justify-content: space-between; align-items: center; text-align: center; padding: 10px; margin: 10px 0;">
                         <div class="col-3" style="flex: 1;">
                             <h4>Preço <i class="fas fa-info-circle" data-toggle="popover" data-trigger="hover" title="Informação de Preço" data-content="Este é o preço por dia do kit."></i></h4>
-                            <h6>{{number_format($kit->price_day, 2, ',', '.')}} € / dia</h6>
+                            <h6>{{ is_numeric($kit->price_day) ? number_format($kit->price_day, 2, ',', '.') . ' € / dia' : 'Sob consulta' }}</h6>
                         </div>
-                            <div class="col-4" style="flex: 1;">
+                        <div class="col-4" style="flex: 1;">
                             <h4>Disponíveis</h4>
                             <h6 id="contador-disponivel">
-                                {{-- 1. ALTERAÇÃO NO TEXTO --}}
-                                @if(session()->has('reserve'))
-                                    {{ $quantidadeDisponivel }} Unid. (Nestas datas)
+                                @if($hasDates)
+                                    {{ $restanteParaAdicionar }} Unid. (Nestas datas)
                                 @else
-                                    {{ $kitCount }} Unid. Total
+                                    {{ $restanteParaAdicionar }} Unid. Disponíveis
                                 @endif
                             </h6>
                         </div>
                         <div class="col-4" style="flex: 1; text-align: right;">
-                            @if(session()->has('reserve'))
-                                {{-- Tem reserva: Mostra o formulário normal --}}
-                                    <form id="form-reservar" action="{{ route('kit.add', ['id' => $kit->id]) }}" method="post" style="display: flex; justify-content: flex-end;">
+                            @auth
+                                <form id="form-reservar"
+                                      class="js-cart-form"
+                                      data-counter="#contador-disponivel"
+                                      data-qty-input="#quantity"
+                                      data-has-dates="{{ $hasDates ? '1' : '' }}"
+                                      action="{{ route('kit.add', ['id' => $kit->id]) }}"
+                                      method="post"
+                                      style="display: flex; justify-content: flex-end; align-items: center;">
                                     @csrf
-                                    @method('POST')
-                                    <div class="form-group" style="margin-right: 10px; margin-top: 15px;">
-                                        <input type="number" name="quantity" id="quantity" class="form-control" min="1" max="{{ $quantidadeDisponivel }}" value="{{ $quantidadeDisponivel > 0 ? 1 : 0 }}" {{ $quantidadeDisponivel <= 0 ? 'disabled' : '' }} style="width: 50px;">
+                                    <div class="form-group mb-0" style="margin-right: 10px;">
+                                        <input type="number" name="quantity" id="quantity" class="form-control"
+                                               min="1" max="{{ $restanteParaAdicionar }}"
+                                               value="{{ $restanteParaAdicionar > 0 ? 1 : 0 }}"
+                                               {{ $restanteParaAdicionar <= 0 ? 'disabled' : '' }}
+                                               style="width: 65px;">
                                     </div>
-                                    <button type="submit" class="btn btn-outline-dark" id="kit" style="margin-top: 15px;" {{ $quantidadeDisponivel <= 0 ? 'disabled' : '' }}>
-                                        <i class="fas fa-cart-plus fa-lg mr-2"></i>
+                                    <button type="submit" class="btn btn-dark" id="kit" {{ $restanteParaAdicionar <= 0 ? 'disabled' : '' }}>
+                                        <i class="bi bi-cart-plus mr-1"></i>
                                         Adicionar
                                     </button>
                                 </form>
                             @else
-                                {{-- NÃO tem reserva: Mostra um botão de aviso --}}
-                                <div style="margin-top: 15px; display: flex; justify-content: flex-end;">
-                                    <button type="button" class="btn btn-outline-secondary" onclick="alert('Por favor, inicie uma reserva primeiro (no menu lateral Reservas) para poder adicionar equipamentos ao carrinho.')">
-                                        <i class="fas fa-cart-arrow-down fa-lg mr-2"></i>
-                                        Reservar
-                                    </button>
+                                <div style="display: flex; justify-content: flex-end;">
+                                    <a href="{{ route('login') }}" class="btn btn-dark" id="kit">
+                                        <i class="bi bi-cart-plus mr-1"></i>
+                                        Entrar p/ Reservar
+                                    </a>
                                 </div>
-                            @endif
+                            @endauth
                         </div>
                     </div>
                 </div>
@@ -149,8 +162,8 @@
     });
 
     tour.addStep({
-        title: 'Kit - Etapa 4/5',
-        text: 'Se deseja adicionar este kit à sua reserva, clique em "Reservar" (Para tal efeito, é necessário efetuar/começar uma reserva antes). Para finalizar, basta ir à página "Reserva".',
+        title: 'Adicionar ao Carrinho',
+        text: 'Escolha a quantidade desejada e clique em "Adicionar". Depois aceda ao Carrinho no topo da página para escolher as datas e confirmar.',
         attachTo: {
             element: '#kit',
             on: 'left'
@@ -240,41 +253,4 @@
 </script>
 
 
-<script>
-$('#form-reservar').on('submit', function (e) {
-    e.preventDefault();
-
-    var form = $(this);
-    var quantidade = parseInt($('#quantity').val());
-    
-    var textoDisponivel = $('#contador-disponivel').text();
-    var disponivel = parseInt(textoDisponivel.replace(/[^0-9]/g, ''));
-
-    $.ajax({
-        type : 'POST',
-        url  : form.attr('action'),
-        data : form.serialize(),
-        success: function (response) {
-            
-            var novoDisponivel = disponivel - quantidade;
-            if (novoDisponivel < 0) novoDisponivel = 0;
-            
-            $('#contador-disponivel').text(novoDisponivel + ' Unid. (Nestas datas)');
-            $('#quantity').attr('max', novoDisponivel);
-            
-            if (novoDisponivel <= 0) {
-                $('#quantity').val(0).prop('disabled', true);
-                $('#kit').prop('disabled', true); // Bloqueia o botão do kit
-            } else {
-                $('#quantity').val(1);
-            }
-
-            alert('Kit adicionado ao carrinho!');
-        },
-        error: function (xhr) {
-            window.location.reload();
-        }
-    });
-});
-</script>
 @endsection

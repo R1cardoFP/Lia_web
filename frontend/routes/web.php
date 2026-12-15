@@ -187,7 +187,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/create', [ReserveController::class, 'create'])->name('reserve.create');
         Route::get('/info', [ReserveController::class, 'reserveInfo'])->name('reserve.info');
         Route::post('/add-kit/{id}', [ReserveController::class, 'addKit'])->name('kit.add');
-        Route::post('/add-item/{id}', [ReserveController::class, 'additem'])->name('item.add');
+        Route::post('/add-item/{id}', [ReserveController::class, 'addItem'])->name('item.add');
+        Route::post('/update-kit/{id}', [ReserveController::class, 'updateKit'])->name('kit.update');
+        Route::post('/update-item/{id}', [ReserveController::class, 'updateItem'])->name('item.update');
         Route::post('/remove-kit/{id}', [ReserveController::class, 'removeKit'])->name('kit.remove');
         Route::post('/remove-item/{id}', [ReserveController::class, 'removeItem'])->name('item.remove');
         Route::post('/reserve-cancel', [ReserveController::class, 'cancelReserve'])->name('reserve.cancel');

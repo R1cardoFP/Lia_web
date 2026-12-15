@@ -1,232 +1,352 @@
 @extends('index')
 
 @section('content')
+@php
+    $cartKits = session()->get('reserve.kits', []);
+    $cartItems = session()->get('reserve.items', []);
+    $isEmptyCart = empty($cartKits) && empty($cartItems);
+
+    $dailySubtotal = 0;
+    foreach ($cartKits as $kitData) {
+        $dailySubtotal += ((float) ($kitData['price_day'] ?? 0)) * ((int) ($kitData['quantity'] ?? 1));
+    }
+    foreach ($cartItems as $itemData) {
+        $dailySubtotal += ((float) ($itemData['price'] ?? 0)) * ((int) ($itemData['quantity'] ?? 1));
+    }
+
+    $selectedStart = old('start_date', session('reserve.start_date'));
+    $selectedEnd = old('end_date', session('reserve.end_date'));
+    $selectedCiclica = (int) old('ciclica_id', session('reserve.ciclica_id', 1));
+    $selectedCostCenter = (int) old('cost_center_id', session('reserve.cost_center_id', 1));
+    $selectedDescription = old('description', session('reserve.description'));
+@endphp
+
 <link href="{{ url('/css/custom.css') }}" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shepherd.js/dist/css/shepherd.css">
+
 <div class="page-title">
     <nav class="breadcrumbs">
         <div class="container d-flex justify-content-between align-items-center">
             <ol class="d-flex mb-0">
                 <li><a href="{{ url('/') }}"><i class="bi bi-house"></i></a></li>
-                <li><a class="current" href="#">Informações da Reserva de Equipamentos</a></li>
+                <li><a class="current" href="#">Carrinho de Reserva</a></li>
             </ol>
+            <a href="{{ route('download.pdf') }}" class="btn btn-sm btn-outline-secondary">
+                Manual PDF <i class="bi bi-download ml-1"></i>
+            </a>
         </div>
-        <button id="start-tutorial" class="btn btn-info" style="float: right; margin-right: 10px;">Ajuda</button>
     </nav>
 </div>
-<br>
-    <div class="card card-dark card-outline">
-        <div class="card-body">
-            <div>
-                <div class="callout callout-info">
-                    <h5>Motivo da Reserva</h5>
-                    <p>{{ session()->get('reserve.description') }}</p>
-                </div>
-                <div class="callout callout-info">
-                    <h5>Data de Início</h5>
-                    <p>{{ \Carbon\Carbon::createFromFormat('Y-m-d', session()->get('reserve.start_date'))->format('d-m-Y') }}</p>
-                </div>
-                <div class="callout callout-info">
-                    <h5>Data de Fim</h5>
-                    <p>{{ \Carbon\Carbon::createFromFormat('Y-m-d', session()->get('reserve.end_date'))->format('d-m-Y') }}</p>
-                </div>
-                
-                {{-- TABELA DE KITS --}}
-                @if (session()->has('reserve.kits') && count(session()->get('reserve.kits')) > 0)
-                <div class="callout callout-info" id="kits">
-                    <h5>Kits para Reserva</h5>
-                    <table class="table style-fixed" style="table-layout: fixed; width: 100%;">
-                        <thead>
-                            <tr>
-                                <th style="width: 45%;">Nome</th>
-                                <th style="width: 25%;">Preço / dia</th>
-                                <th style="width: 15%;">Quantidade</th>
-                                <th style="width: 15%;"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (session()->get('reserve.kits') as $kitId => $kitData)
-                                <tr>
-                                    <td class="text-truncate" style="max-width: 0; overflow: hidden; text-overflow: ellipsis;">{{ $kitData['name'] }}</td>
-                                    <td>{{ number_format($kitData['price_day'], 2, ',', '.') }} € / dia</td>
-                                    <td>{{ $kitData['quantity'] }}</td>
-                                    <td>
-                                        <form action="{{ route('kit.remove', ['id' => $kitId]) }}" method="post" class="m-0">
-                                            @csrf
-                                            @method('POST')
-                                            <button type="submit" class="btn btn-outline-dark btn-sm float-end" style="width: 90px;">Retirar</button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>  
-                </div>
-                @endif
 
-                {{-- TABELA DE ITENS --}}
-                @if (session()->has('reserve.items') && count(session()->get('reserve.items')) > 0)
-                <div class="callout callout-info" id="itens">
-                    <h5>Itens para Reserva</h5>
-                    <table class="table style-fixed" style="table-layout: fixed; width: 100%;">
-                        <thead>
-                            <tr>
-                                <th style="width: 45%;">Nome</th>
-                                <th style="width: 25%;">Preço / dia</th>
-                                <th style="width: 15%;">Quantidade</th>
-                                <th style="width: 15%;"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (session()->get('reserve.items') as $itemId => $item)
-                                <tr>
-                                    <td class="text-truncate" style="max-width: 0; overflow: hidden; text-overflow: ellipsis;">{{ $item['name'] }}</td>
-                                    <td>{{ number_format($item['price'], 2, ',', '.') }} € / dia</td>
-                                    <td>{{ $item['quantity'] }}</td>
-                                    <td>
-                                        <form action="{{ route('item.remove', ['id' => $itemId]) }}" method="post" class="m-0">
-                                            @csrf
-                                            @method('POST')
-                                            <button type="submit" class="btn btn-outline-dark btn-sm float-end" style="width: 90px;">Retirar</button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+<div class="py-4">
+    @if (!empty($needsProfileUpdate))
+        <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap">
+            <span>
+                <strong>Perfil incompleto:</strong> Para concluir a reserva precisa de preencher o seu número de telemóvel. Os equipamentos do carrinho ficam guardados.
+            </span>
+            <a href="{{ route('perfil.edit') }}" class="btn btn-dark btn-sm mt-2 mt-sm-0">Completar Perfil</a>
+        </div>
+    @endif
+
+    <div class="row">
+        {{-- COLUNA ESQUERDA: LISTA DE EQUIPAMENTOS NO CARRINHO --}}
+        <div class="col-lg-7 mb-4">
+            <div class="card card-dark card-outline h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0 font-weight-bold">Equipamentos Selecionados</h5>
+                    @if (!$isEmptyCart)
+                        <form id="cancelForm" action="{{ route('reserve.cancel') }}" method="post" class="m-0">
+                            @csrf
+                            <button type="button" class="btn btn-outline-danger btn-sm" onclick="cancelReservation()">
+                                <i class="bi bi-trash"></i> Esvaziar
+                            </button>
+                        </form>
+                    @endif
                 </div>
+
+                <div class="card-body">
+                    @if ($isEmptyCart)
+                        <div class="text-center py-5">
+                            <i class="bi bi-cart3 text-muted" style="font-size: 3rem;"></i>
+                            <h5 class="mt-3 font-weight-bold text-dark">O seu carrinho está vazio</h5>
+                            <p class="text-muted mb-4">
+                                Adicione kits ou equipamentos diretamente nas páginas do catálogo e volte aqui apenas para confirmar as datas.
+                            </p>
+                            <div class="d-flex justify-content-center flex-wrap" style="gap: 10px;">
+                                <a href="{{ url('/kits') }}" class="btn btn-dark">Explorar Kits</a>
+                                <a href="{{ url('/') }}" class="btn btn-outline-dark">Ver Categorias de Itens</a>
+                            </div>
+                        </div>
+                    @else
+                        <div class="table-responsive">
+                            <table class="table align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Equipamento</th>
+                                        <th class="text-nowrap">Preço / dia</th>
+                                        <th class="text-center" style="width: 140px;">Quantidade</th>
+                                        <th class="text-right" style="width: 50px;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($cartKits as $kitId => $kitData)
+                                        <tr>
+                                            <td class="align-middle">
+                                                <span class="badge badge-dark mr-1">Kit</span>
+                                                <a href="{{ url('/kit/' . $kitId) }}" class="text-dark font-weight-bold">
+                                                    {{ $kitData['name'] }}
+                                                </a>
+                                            </td>
+                                            <td class="align-middle text-nowrap">
+                                                {{ number_format($kitData['price_day'], 2, ',', '.') }} €
+                                            </td>
+                                            <td class="align-middle text-center">
+                                                <div class="d-inline-flex align-items-center">
+                                                    <form action="{{ route('kit.update', ['id' => $kitId]) }}" method="post" class="m-0">
+                                                        @csrf
+                                                        <input type="hidden" name="quantity" value="{{ (int) $kitData['quantity'] - 1 }}">
+                                                        <button type="submit" class="btn btn-outline-secondary btn-sm px-2 py-0" title="Diminuir">-</button>
+                                                    </form>
+                                                    <span class="mx-2 font-weight-bold">{{ $kitData['quantity'] }}</span>
+                                                    <form action="{{ route('kit.update', ['id' => $kitId]) }}" method="post" class="m-0">
+                                                        @csrf
+                                                        <input type="hidden" name="quantity" value="{{ (int) $kitData['quantity'] + 1 }}">
+                                                        <button type="submit" class="btn btn-outline-secondary btn-sm px-2 py-0" title="Aumentar">+</button>
+                                                    </form>
+                                                </div>
+                                            </td>
+                                            <td class="align-middle text-right">
+                                                <form action="{{ route('kit.remove', ['id' => $kitId]) }}" method="post" class="m-0">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-link text-danger p-0" title="Remover">
+                                                        <i class="bi bi-x-lg"></i>
+                                                    </button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+
+                                    @foreach ($cartItems as $itemId => $item)
+                                        <tr>
+                                            <td class="align-middle">
+                                                <span class="badge badge-secondary mr-1">Item</span>
+                                                <a href="{{ url('/item/' . $itemId) }}" class="text-dark font-weight-bold">
+                                                    {{ $item['name'] }}
+                                                </a>
+                                            </td>
+                                            <td class="align-middle text-nowrap">
+                                                {{ number_format($item['price'], 2, ',', '.') }} €
+                                            </td>
+                                            <td class="align-middle text-center">
+                                                <div class="d-inline-flex align-items-center">
+                                                    <form action="{{ route('item.update', ['id' => $itemId]) }}" method="post" class="m-0">
+                                                        @csrf
+                                                        <input type="hidden" name="quantity" value="{{ (int) $item['quantity'] - 1 }}">
+                                                        <button type="submit" class="btn btn-outline-secondary btn-sm px-2 py-0" title="Diminuir">-</button>
+                                                    </form>
+                                                    <span class="mx-2 font-weight-bold">{{ $item['quantity'] }}</span>
+                                                    <form action="{{ route('item.update', ['id' => $itemId]) }}" method="post" class="m-0">
+                                                        @csrf
+                                                        <input type="hidden" name="quantity" value="{{ (int) $item['quantity'] + 1 }}">
+                                                        <button type="submit" class="btn btn-outline-secondary btn-sm px-2 py-0" title="Aumentar">+</button>
+                                                    </form>
+                                                </div>
+                                            </td>
+                                            <td class="align-middle text-right">
+                                                <form action="{{ route('item.remove', ['id' => $itemId]) }}" method="post" class="m-0">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-link text-danger p-0" title="Remover">
+                                                        <i class="bi bi-x-lg"></i>
+                                                    </button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </div>
+
+                @if (!$isEmptyCart)
+                    <div class="card-footer bg-white d-flex justify-content-between align-items-center flex-wrap" style="gap: 8px;">
+                        <a href="{{ url('/') }}" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-arrow-left mr-1"></i> Continuar a adicionar equipamentos
+                        </a>
+                        <span class="text-muted small">
+                            Subtotal diário: <strong>{{ number_format($dailySubtotal, 2, ',', '.') }} € / dia</strong>
+                        </span>
+                    </div>
                 @endif
             </div>
         </div>
 
-        <div class="card-footer">
-            <div class="row">
-                <div class="col-md-auto">
-                    <form id="cancelForm" action="{{ route('reserve.cancel') }}" method="post">
-                        @csrf
-                        @method('POST')
-                        <button type="button" class="btn btn-outline-dark mt-auto" onclick="cancelReservation()">Cancelar Reserva</button>
-                    </form>
+        {{-- COLUNA DIREITA: DADOS E CONFIRMAÇÃO NUM ÚNICO PASSO --}}
+        <div class="col-lg-5 mb-4">
+            <div class="card card-dark card-outline">
+                <div class="card-header">
+                    <h5 class="mb-0 font-weight-bold">Dados da Reserva</h5>
                 </div>
-                <div class="col-md-auto" id="confirm">
-                    <form id="confirmForm" action="{{ route('reserve.confirm') }}" method="post">
-                        @csrf
-                        @method('POST')
-                        <button type="button" class="btn btn-outline-dark mt-auto" onclick="confirmReservation()">Concluir Reserva</button>
-                    </form>
-                </div>
+
+                <form id="confirmForm" action="{{ route('reserve.confirm') }}" method="post">
+                    @csrf
+                    <div class="card-body">
+                        <div class="form-row">
+                            <div class="form-group col-sm-6">
+                                <label for="start_date">Data de Início</label>
+                                <input name="start_date" id="start_date" type="date" class="form-control" value="{{ $selectedStart }}" required>
+                                @error('start_date')
+                                    <small class="text-danger">{{ $message }}</small>
+                                @enderror
+                            </div>
+                            <div class="form-group col-sm-6">
+                                <label for="end_date">Data de Fim</label>
+                                <input name="end_date" id="end_date" type="date" class="form-control" value="{{ $selectedEnd }}" required>
+                                @error('end_date')
+                                    <small class="text-danger">{{ $message }}</small>
+                                @enderror
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="ciclica">Periodicidade</label>
+                            <select class="form-control" name="ciclica_id" id="ciclica">
+                                @foreach ($ciclicas as $c)
+                                    <option value="{{ $c->id }}" {{ (int) $c->id === $selectedCiclica ? 'selected' : '' }}>
+                                        {{ $c->dia_semana }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="cost_center">Centro de Custos</label>
+                            <select class="form-control" name="cost_center_id" id="cost_center">
+                                @foreach ($costCenters as $costCenter)
+                                    <option value="{{ $costCenter->id }}" {{ (int) $costCenter->id === $selectedCostCenter ? 'selected' : '' }}>
+                                        {{ $costCenter->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="form-group mb-3">
+                            <label for="reason">Motivo da Requisição</label>
+                            <input name="description" type="text" class="form-control" id="reason"
+                                   placeholder="Ex.: Projeto da UC de Produção Audiovisual"
+                                   value="{{ $selectedDescription }}" required>
+                            @error('description')
+                                <small class="text-danger">{{ $message }}</small>
+                            @enderror
+                        </div>
+
+                        <div class="p-3 rounded bg-light border">
+                            <div class="d-flex justify-content-between small text-muted mb-1">
+                                <span>Subtotal por dia</span>
+                                <span>{{ number_format($dailySubtotal, 2, ',', '.') }} €</span>
+                            </div>
+                            <div class="d-flex justify-content-between small text-muted mb-2">
+                                <span>Dias contabilizados</span>
+                                <span id="summary-days">—</span>
+                            </div>
+                            <div class="d-flex justify-content-between font-weight-bold text-dark border-top pt-2">
+                                <span>Total estimado</span>
+                                <span id="summary-total">{{ number_format($dailySubtotal, 2, ',', '.') }} €</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card-footer bg-white d-flex flex-column" style="gap: 8px;">
+                        <button type="submit" class="btn btn-dark btn-block font-weight-bold"
+                                {{ ($isEmptyCart || !empty($needsProfileUpdate)) ? 'disabled' : '' }}>
+                            Confirmar Reserva
+                        </button>
+
+                        <button type="submit"
+                                formaction="{{ route('reserve.create') }}"
+                                formnovalidate
+                                class="btn btn-outline-secondary btn-sm btn-block">
+                            Guardar datas para filtrar disponibilidade no catálogo
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
+</div>
 
-    <script src="https://cdn.jsdelivr.net/npm/shepherd.js/dist/js/shepherd.min.js"></script>
 <script>
-    document.addEventListener('DOMContentLoaded', function () {
-    const tour = new Shepherd.Tour({
-        defaultStepOptions: {
-            scrollTo: true,
-            cancelIcon: {
-                enabled: true
-            },
-            classes: 'shepherd-theme-arrows',
-            modalOverlayOpeningPadding: 5,
-            modalOverlayOpeningRadius: 5
+    (function () {
+        var today = new Date().toISOString().split('T')[0];
+        var startEl = document.getElementById('start_date');
+        var endEl = document.getElementById('end_date');
+        var ciclicaEl = document.getElementById('ciclica');
+        var daysEl = document.getElementById('summary-days');
+        var totalEl = document.getElementById('summary-total');
+        var dailySubtotal = {{ json_encode((float) $dailySubtotal) }};
+
+        if (startEl) startEl.min = today;
+        if (endEl) endEl.min = today;
+
+        function formatEuro(val) {
+            return val.toFixed(2).replace('.', ',') + ' €';
         }
-    });
 
-    tour.addStep({
-        title: 'Kits - Etapa 2/5',
-        text: 'Aqui irá listar todos os kits selecionados para a sua reserva. (Para adicionar: ir à página dos kits e clicar no botão "Ajuda" para mais informações)',
-        attachTo: {
-            element: '#kits',
-            on: 'top'
-        },
-        buttons: [
-            {
-                text: 'Próximo',
-                action: tour.next
+        function updateEstimate() {
+            if (!startEl || !endEl || !startEl.value || !endEl.value || startEl.value > endEl.value) {
+                daysEl.textContent = 'Selecione as datas';
+                totalEl.textContent = formatEuro(dailySubtotal);
+                return;
             }
-        ]
-    });
-
-    tour.addStep({
-        title: 'Itens - Etapa 2/5',
-        text: 'O mesmo acontece com os itens. (Para adicionar: ir à página dos itens e clicar no botão "Ajuda" para mais informações)',
-        attachTo: {
-            element: '#itens',
-            on: 'top'
-        },
-        buttons: [
-            {
-                text: 'Anterior',
-                action: tour.back
-            },
-            {
-                text: 'Próximo',
-                action: tour.next
+            if (endEl.min < startEl.value) {
+                endEl.min = startEl.value;
             }
-        ]
-    });
+            var ciclicaId = parseInt(ciclicaEl.value || '1', 10);
+            var count = 0;
+            var cur = new Date(startEl.value + 'T00:00:00Z');
+            var end = new Date(endEl.value + 'T00:00:00Z');
 
-    tour.addStep({
-        title: 'Confirmar Reserva - Etapa 5/5',
-        text: 'Após ter selecionado tudo o que deseja, clique no botão para finalizar e passará para a fase de aprovação.',
-        attachTo: {
-            element: '#confirm',
-            on: 'top'
-        },
-        buttons: [
-            {
-                text: 'Anterior',
-                action: tour.back
-            },
-            {
-                text: 'Terminar',
-                action: tour.complete
+            while (cur <= end) {
+                if (ciclicaId === 1 || cur.getUTCDay() === (ciclicaId - 2)) {
+                    count++;
+                }
+                cur.setUTCDate(cur.getUTCDate() + 1);
             }
-        ]
-    });
 
-    document.getElementById('start-tutorial').addEventListener('click', function () {
-        tour.start();
-    });
-});
-</script>
-    <script>
+            daysEl.textContent = count + (count === 1 ? ' dia' : ' dias');
+            totalEl.textContent = formatEuro(dailySubtotal * count);
+        }
+
+        if (startEl) {
+            startEl.addEventListener('change', function () {
+                if (endEl && (!endEl.value || endEl.value < startEl.value)) {
+                    endEl.value = startEl.value;
+                }
+                updateEstimate();
+            });
+        }
+        if (endEl) endEl.addEventListener('change', updateEstimate);
+        if (ciclicaEl) ciclicaEl.addEventListener('change', updateEstimate);
+        updateEstimate();
+    })();
+
     function cancelReservation() {
-        Swal.fire({
-            title: 'Cancelar Reserva',
-            text: 'Tem a certeza que deseja cancelar a reserva?',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Sim, Cancelar',
-            cancelButtonText: 'Não'
-        }).then((result) => {
-            if (result.value == true) {
-                document.getElementById("cancelForm").submit(); 
-            }
-        });
+        if (typeof Swal !== 'undefined' && Swal.fire) {
+            Swal.fire({
+                title: 'Esvaziar Carrinho',
+                text: 'Tem a certeza que deseja remover todos os equipamentos do carrinho?',
+                showCancelButton: true,
+                confirmButtonColor: '#212529',
+                cancelButtonColor: '#dc3545',
+                confirmButtonText: 'Sim, esvaziar',
+                cancelButtonText: 'Cancelar'
+            }).then(function (result) {
+                if (result.value) {
+                    document.getElementById('cancelForm').submit();
+                }
+            });
+        } else if (confirm('Tem a certeza que deseja esvaziar o carrinho?')) {
+            document.getElementById('cancelForm').submit();
+        }
     }
-
-    function confirmReservation() {
-        Swal.fire({
-            title: 'Concluir Reserva',
-            text: 'Tem a certeza que deseja concluir a reserva?',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Sim, Concluir',
-            cancelButtonText: 'Não'
-        }).then((result) => {
-            if (result.value == true) {
-                document.getElementById("confirmForm").submit(); 
-            }
-        });
-    }
-
-    $(document).ready(function() {
-        $('[data-toggle="popover"]').popover();
-    });
-    </script>
+</script>
 @endsection
