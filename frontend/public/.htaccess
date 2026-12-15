@@ -4,7 +4,6 @@
     </IfModule>
 
     RewriteEngine On
-    RewriteBase /lia/frontend/public/
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
