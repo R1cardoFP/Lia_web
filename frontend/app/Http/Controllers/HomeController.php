@@ -196,11 +196,18 @@ class HomeController extends Controller
         }
 
         return collect($rows)->map(function ($row) {
-            if (!is_array($row) || !isset($row['item']) || !is_array($row['item'])) {
+            if (!is_array($row) ||
+                (!isset($row['item']) && !isset($row['kit'])) ||
+                (isset($row['item']) && !is_array($row['item'])) ||
+                (isset($row['kit']) && !is_array($row['kit']))) {
                 throw new RuntimeException('A API Node devolveu uma unidade inválida para o relatório.');
             }
 
-            $row['item'] = (object) $row['item'];
+            foreach (['item', 'kit'] as $relation) {
+                if (isset($row[$relation])) {
+                    $row[$relation] = (object) $row[$relation];
+                }
+            }
             return (object) $row;
         });
     }
