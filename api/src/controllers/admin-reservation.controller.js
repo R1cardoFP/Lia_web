@@ -1,4 +1,5 @@
 const pool = require('../config/database.config');
+const reservationNotificationService = require('../services/reservation-notification.service');
 
 const TERMINAL_STATES = [5, 6, 8, 9, 10];
 const LIST_FILTERS = {
@@ -64,9 +65,13 @@ async function getReservationList(db, filter) {
   }
 
   if (filter === 'delayed') {
-    await db.query(
-      'UPDATE reserves SET reserve_state_id = 4 WHERE reserve_state_id = 7 AND end_date < CURDATE()',
-    );
+    const overdueIds = await reservationNotificationService.markOverdueReservations(db);
+    if (overdueIds.length > 0) {
+      reservationNotificationService.notifyInBackground(
+        'Reservas passaram a atraso, mas o aviso por email falhou',
+        () => reservationNotificationService.notifyOverdueReservations(overdueIds, db),
+      );
+    }
   }
 
   const states = LIST_FILTERS[filter];
@@ -252,7 +257,18 @@ function validateUniqueReferences(units) {
   }
 }
 
-function createAdminReservationController(db = pool, clock = () => new Date()) {
+function createAdminReservationController(
+  db = pool,
+  clock = () => new Date(),
+  notifications = reservationNotificationService,
+) {
+  function notifyDecision(id, approved) {
+    notifications.notifyInBackground(
+      `Reserva ${id} ${approved ? 'autorizada' : 'recusada'}, mas a notificação por email falhou`,
+      () => notifications.notifyRequesterOfDecision({ reservationId: id, approved }, db),
+    );
+  }
+
   async function deliver(id, body) {
     const itemAssignments = assignmentLines(body.atribuicao);
     const kitAssignments = assignmentLines(body.atribuicao_kit);
@@ -393,7 +409,7 @@ function createAdminReservationController(db = pool, clock = () => new Date()) {
   }
 
   async function authorize(id) {
-    await transaction(db, async (connection) => {
+    const changed = await transaction(db, async (connection) => {
       const reserve = await lockedReservation(connection, id);
       if (Number(reserve.reserve_state_id) === 1) {
         const oldCost = Number(reserve.cost || 0);
@@ -410,14 +426,18 @@ function createAdminReservationController(db = pool, clock = () => new Date()) {
         }
       }
       await connection.query('UPDATE reserves SET reserve_state_id = 2 WHERE id = ?', [id]);
+      return Number(reserve.reserve_state_id) !== 2;
     });
+    if (changed) notifyDecision(id, true);
   }
 
   async function decline(id) {
-    await transaction(db, async (connection) => {
-      await lockedReservation(connection, id);
+    const changed = await transaction(db, async (connection) => {
+      const reserve = await lockedReservation(connection, id);
       await connection.query('UPDATE reserves SET reserve_state_id = 3 WHERE id = ?', [id]);
+      return Number(reserve.reserve_state_id) !== 3;
     });
+    if (changed) notifyDecision(id, false);
   }
 
   async function receive(id, body) {

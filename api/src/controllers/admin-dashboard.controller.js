@@ -1,4 +1,5 @@
 const pool = require('../config/database.config');
+const reservationNotificationService = require('../services/reservation-notification.service');
 
 function dateText(value) {
   return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
@@ -33,11 +34,13 @@ async function dashboard(request, response) {
   }
 
   try {
-    await pool.query(
-      `UPDATE reserves
-          SET reserve_state_id = 4, updated_at = CURRENT_TIMESTAMP
-        WHERE reserve_state_id = 7 AND DATE(end_date) < CURDATE()`,
-    );
+    const overdueIds = await reservationNotificationService.markOverdueReservations(pool);
+    if (overdueIds.length > 0) {
+      reservationNotificationService.notifyInBackground(
+        'Reservas passaram a atraso, mas o aviso por email falhou',
+        () => reservationNotificationService.notifyOverdueReservations(overdueIds),
+      );
+    }
 
     const [[totals]] = await pool.query(
       `SELECT COALESCE(SUM(total_cost), 0) AS total_cost,
