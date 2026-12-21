@@ -15,7 +15,8 @@ const reserveRoutes = require('./routes/reserve.routes');
 const liaSpaceRoutes = require('./routes/lia-space.routes');
 
 const app = express();
-const host = process.env.HOST ?? '127.0.0.1';
+const defaultHost = process.env.NODE_ENV === 'development' ? '0.0.0.0' : '127.0.0.1';
+const host = process.env.HOST ?? defaultHost;
 const port = Number(process.env.PORT ?? 3001);
 
 app.use(cors());
