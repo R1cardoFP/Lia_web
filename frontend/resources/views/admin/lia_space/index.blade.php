@@ -528,6 +528,7 @@
                     })
                     .catch(error => {
                         console.error("Erro ao buscar informações:", error);
+                        mostrarModalErro(`Não foi possível carregar os detalhes do posto. ${error.message}`);
                     });
             }
 
