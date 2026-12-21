@@ -384,14 +384,18 @@ async function getReservationHistory(request, response) {
       .filter((r) => Number(r.reserve_state_id) === 7 && r.end_date && String(r.end_date).slice(0, 10) < hoje)
       .map((r) => r.id);
     if (atrasadasIds.length > 0) {
-      await pool.query(
-        `UPDATE reserves SET reserve_state_id = 4, updated_at = CURRENT_TIMESTAMP
-          WHERE id IN (${atrasadasIds.map(() => '?').join(', ')})`,
-        atrasadasIds,
+      const atualizadas = await reservationNotificationService.markOverdueReservations(
+        pool, { ids: atrasadasIds },
       );
       reservations.forEach((r) => {
-        if (atrasadasIds.includes(r.id)) r.reserve_state_id = 4;
+        if (atualizadas.includes(r.id)) r.reserve_state_id = 4;
       });
+      if (atualizadas.length > 0) {
+        reservationNotificationService.notifyInBackground(
+          'Reservas passaram a atraso, mas o aviso por email falhou',
+          () => reservationNotificationService.notifyOverdueReservations(atualizadas),
+        );
+      }
     }
 
     const reservationIds = reservations.map((reservation) => reservation.id);

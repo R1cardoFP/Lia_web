@@ -37,6 +37,7 @@ auth.json
 
 # Artefactos da API Node
 /api/dist
+/api/storage
 /api/build
 /api/coverage
 /api/.nyc_output

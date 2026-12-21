@@ -13,6 +13,7 @@ const costCenterRoutes = require('./routes/cost-center.routes');
 const profileRoutes = require('./routes/profile.routes');
 const reserveRoutes = require('./routes/reserve.routes');
 const liaSpaceRoutes = require('./routes/lia-space.routes');
+const { startReservationSchedule } = require('./services/reservation-schedule.service');
 
 const app = express();
 const defaultHost = process.env.NODE_ENV === 'development' ? '0.0.0.0' : '127.0.0.1';
@@ -37,6 +38,7 @@ app.use('/api', liaSpaceRoutes);
 
 app.listen(port, host, () => {
   console.log(`Server listening at http://${host}:${port}`);
+  startReservationSchedule();
 }).on('error', (error) => {
   console.error(error);
   process.exit(1);
