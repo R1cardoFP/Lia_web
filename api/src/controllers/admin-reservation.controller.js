@@ -59,6 +59,25 @@ async function lockedReservation(connection, id) {
   return rows[0];
 }
 
+async function releaseReservationResources(connection, id, reserve) {
+  await connection.query(
+    'DELETE iur FROM item_unity_reserve iur JOIN item_reserve ir ON ir.id = iur.item_reserve_id WHERE ir.reserve_id = ?',
+    [id],
+  );
+  await connection.query(
+    'DELETE kur FROM kit_unity_reserve kur JOIN kit_reserve kr ON kr.id = kur.kit_reserve_id WHERE kr.reserve_id = ?',
+    [id],
+  );
+  const cost = Number(reserve.cost || 0);
+  if (reserve.cost_center_id && cost > 0) {
+    await connection.query(
+      `UPDATE cost_centers SET total_cost = GREATEST(0, total_cost - ?),
+              total_debt = IF(?, total_debt, GREATEST(0, total_debt - ?)) WHERE id = ?`,
+      [cost, Number(reserve.is_paid) === 1 ? 1 : 0, cost, reserve.cost_center_id],
+    );
+  }
+}
+
 async function getReservationList(db, filter) {
   if (!Object.prototype.hasOwnProperty.call(LIST_FILTERS, filter)) {
     throw apiError(422, 'Filtro de reservas inválido.');
@@ -432,12 +451,18 @@ function createAdminReservationController(
   }
 
   async function decline(id) {
-    const changed = await transaction(db, async (connection) => {
+    await transaction(db, async (connection) => {
       const reserve = await lockedReservation(connection, id);
-      await connection.query('UPDATE reserves SET reserve_state_id = 3 WHERE id = ?', [id]);
-      return Number(reserve.reserve_state_id) !== 3;
+      if (Number(reserve.reserve_state_id) !== 1) {
+        throw apiError(409, 'Apenas reservas pendentes podem ser recusadas.');
+      }
+      await releaseReservationResources(connection, id, reserve);
+      await connection.query(
+        'UPDATE reserves SET reserve_state_id = 3, cost = 0 WHERE id = ?',
+        [id],
+      );
     });
-    if (changed) notifyDecision(id, false);
+    notifyDecision(id, false);
   }
 
   async function receive(id, body) {
@@ -536,22 +561,7 @@ function createAdminReservationController(
       if (TERMINAL_STATES.includes(Number(reserve.reserve_state_id))) {
         throw apiError(409, 'Esta reserva já está concluída, devolvida ou cancelada — não pode ser cancelada.');
       }
-      await connection.query(
-        'DELETE iur FROM item_unity_reserve iur JOIN item_reserve ir ON ir.id = iur.item_reserve_id WHERE ir.reserve_id = ?',
-        [id],
-      );
-      await connection.query(
-        'DELETE kur FROM kit_unity_reserve kur JOIN kit_reserve kr ON kr.id = kur.kit_reserve_id WHERE kr.reserve_id = ?',
-        [id],
-      );
-      const cost = Number(reserve.cost || 0);
-      if (reserve.cost_center_id && cost > 0) {
-        await connection.query(
-          `UPDATE cost_centers SET total_cost = GREATEST(0, total_cost - ?),
-                  total_debt = IF(?, total_debt, GREATEST(0, total_debt - ?)) WHERE id = ?`,
-          [cost, Number(reserve.is_paid) === 1 ? 1 : 0, cost, reserve.cost_center_id],
-        );
-      }
+      await releaseReservationResources(connection, id, reserve);
       await connection.query('UPDATE reserves SET reserve_state_id = 10, cost = 0 WHERE id = ?', [id]);
     });
   }

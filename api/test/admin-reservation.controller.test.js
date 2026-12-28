@@ -117,6 +117,57 @@ test('autoriza reserva pendente e aplica o custo estimado na transação', async
   assert.ok(db.calls.some(({ sql }) => sql === 'RELEASE'));
 });
 
+test('recusa apenas reservas pendentes e remove os custos e unidades atribuídas', async () => {
+  const db = createDatabase({
+    id: 8,
+    reserve_state_id: 1,
+    cost: '12.00',
+    is_paid: 0,
+    cost_center_id: 4,
+  });
+  const decisions = [];
+  const notifications = {
+    notifyInBackground(_description, task) { task(); },
+    async notifyRequesterOfDecision(payload) { decisions.push(payload); },
+  };
+  const controller = createAdminReservationController(db, undefined, notifications);
+  const response = createResponse();
+
+  await controller.decline({ params: { id: '8' } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.ok(db.calls.some(({ sql }) => sql.startsWith('DELETE iur FROM item_unity_reserve')));
+  assert.ok(db.calls.some(({ sql }) => sql.startsWith('DELETE kur FROM kit_unity_reserve')));
+  assert.ok(db.calls.some(({ sql, params }) =>
+    sql.startsWith('UPDATE cost_centers') && params.join(',') === '12,0,12,4'));
+  assert.ok(db.calls.some(({ sql, params }) =>
+    sql.startsWith('UPDATE reserves SET reserve_state_id = 3, cost = 0') && params[0] === 8));
+  assert.ok(db.calls.some(({ sql }) => sql === 'COMMIT'));
+  assert.deepEqual(decisions, [{ reservationId: 8, approved: false }]);
+});
+
+test('não permite recusar reservas que já não estão pendentes', async () => {
+  for (const state of [2, 3, 7]) {
+    const db = createDatabase({ id: 8, reserve_state_id: state, cost: '12.00', cost_center_id: 4 });
+    const decisions = [];
+    const controller = createAdminReservationController(db, undefined, {
+      notifyInBackground(_description, task) { task(); },
+      async notifyRequesterOfDecision(payload) { decisions.push(payload); },
+    });
+    const response = createResponse();
+
+    await controller.decline({ params: { id: '8' } }, response);
+
+    assert.equal(response.statusCode, 409);
+    assert.match(response.body.message, /Apenas reservas pendentes/);
+    assert.ok(db.calls.some(({ sql }) => sql === 'ROLLBACK'));
+    assert.ok(!db.calls.some(({ sql }) => sql.startsWith('DELETE iur FROM item_unity_reserve')));
+    assert.ok(!db.calls.some(({ sql }) => sql.startsWith('UPDATE cost_centers')));
+    assert.ok(!db.calls.some(({ sql }) => sql.startsWith('UPDATE reserves SET reserve_state_id = 3')));
+    assert.deepEqual(decisions, []);
+  }
+});
+
 test('liberta unidades atribuídas e reverte dívida ao cancelar reserva', async () => {
   const db = createDatabase({
     id: 8,
