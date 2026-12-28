@@ -194,14 +194,18 @@ async function createReservation(request, response) {
     profileErrors.phone = ['O telemóvel deve ter exatamente 9 dígitos.'];
   }
   const userType = String(user.tipo_user ?? '').trim();
-  if (!['1', '2', '3', '4'].includes(userType)) {
+  const hasCourse = typeof user.curso === 'string' && user.curso.trim() !== '';
+  const hasStudentNumber = String(user.n_aluno ?? '').trim() !== '';
+  const validExplicitType = ['1', '2', '3', '4'].includes(userType);
+  // Na app móvel tipo_user pode não existir, sendo aceite quando curso e número estão preenchidos
+  if (!validExplicitType && !(userType === '' && hasCourse && hasStudentNumber)) {
     profileErrors.tipo_user = ['Indique o tipo de utilizador no seu perfil.'];
   }
-  if (userType === '1') {
-    if (typeof user.curso !== 'string' || user.curso.trim() === '') {
+  if (userType === '1' || (userType === '' && (!hasCourse || !hasStudentNumber))) {
+    if (!hasCourse) {
       profileErrors.curso = ['Indique o curso no seu perfil.'];
     }
-    if (String(user.n_aluno ?? '').trim() === '') {
+    if (!hasStudentNumber) {
       profileErrors.n_aluno = ['Indique o número de aluno no seu perfil.'];
     }
   }

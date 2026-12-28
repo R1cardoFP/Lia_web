@@ -156,6 +156,29 @@ test('permite criar reserva a docentes e funcionários sem curso nem número de 
   assert.ok(calls.some((call) => call.sql === 'COMMIT'));
 });
 
+test('permite criar reserva na app móvel quando tipo_user está omitido mas curso e número existem', async (t) => {
+  const calls = installConnection(t);
+  stubNotification(t);
+  const response = createResponse();
+
+  await createReservation({
+    body: requestBody,
+    user: {
+      id: 19,
+      name: 'Aluno Mobile',
+      user_type_id: 4,
+      tipo_user: null,
+      phone: '912345678',
+      curso: 'ECGM',
+      n_aluno: '30123',
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.body.status, 'success');
+  assert.ok(calls.some((call) => call.sql === 'COMMIT'));
+});
+
 test('guarda os preços diários de item e kit e calcula o total em cêntimos', async (t) => {
   const calls = installConnection(t, {
     products: {
