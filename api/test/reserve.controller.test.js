@@ -186,6 +186,10 @@ test('guarda os preços diários de item e kit e calcula o total em cêntimos', 
   }, response);
 
   assert.equal(response.statusCode, 201);
+  const itemStockQuery = calls.find((call) => call.sql.includes('FROM `item_unity` unity'));
+  const kitStockQuery = calls.find((call) => call.sql.includes('FROM `kit_unity` unity'));
+  assert.ok(itemStockQuery.sql.includes('unity.kit_unity_id IS NULL'));
+  assert.ok(!kitStockQuery.sql.includes('kit_unity_id'));
   const reserveInsert = calls.find((call) => call.sql.includes('INSERT INTO reserves'));
   const itemInsert = calls.find((call) => call.sql.includes('INSERT INTO item_reserve'));
   const kitInsert = calls.find((call) => call.sql.includes('INSERT INTO kit_reserve'));

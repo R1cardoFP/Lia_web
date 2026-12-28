@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const pool = require('../src/config/database.config');
-const { catalogo, detalheItem } = require('../src/controllers/catalog.controller');
+const { catalogo, detalheItem, datasEsgotadas } = require('../src/controllers/catalog.controller');
 
 function createResponse() {
   return {
@@ -220,4 +220,35 @@ test('detalheItem rejeita ciclos inválidos', async () => {
     status: 'error',
     message: 'Ciclo de reserva inválido.',
   });
+});
+
+test('catálogo, detalhe e datas esgotadas excluem unidades de item presas em kits', async (t) => {
+  const originalQuery = pool.query;
+  const itemQueries = [];
+  pool.query = async (sql) => {
+    if (sql.includes('item_unity iu')) itemQueries.push(sql);
+    if (sql.includes('SELECT k.*, COUNT(ku.id) AS kit_unities_count')) return [[]];
+    if (sql.includes('SELECT i.*, COUNT(iu.id) AS item_unities_count')) {
+      return [[{ id: 7, nome: 'Microfone', item_unities_count: 1 }]];
+    }
+    if (sql.includes('SELECT i.*, c.description AS categoria_descricao')) {
+      return [[{ id: 7, categoria_id: 2, nome: 'Microfone', item_unities_count: 1 }]];
+    }
+    if (sql.includes('SELECT i.id, COUNT(iu.id) AS item_unities_count')) {
+      return [[{ id: 7, item_unities_count: 1 }]];
+    }
+    if (sql.includes('FROM item_reserve pivot')) return [[]];
+    if (sql.includes('FROM item_categories')) return [[]];
+    throw new Error(`Unexpected query: ${sql}`);
+  };
+  t.after(() => {
+    pool.query = originalQuery;
+  });
+
+  await catalogo({ query: { categoria_id: 'Todos' } }, createResponse());
+  await detalheItem({ params: { id: '7' }, query: { tipo: 'item' } }, createResponse());
+  await datasEsgotadas({ params: { id: '7' }, query: { tipo: 'item' } }, createResponse());
+
+  assert.equal(itemQueries.length, 3);
+  assert.ok(itemQueries.every((sql) => sql.includes('iu.kit_unity_id IS NULL')));
 });

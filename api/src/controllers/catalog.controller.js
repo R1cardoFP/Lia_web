@@ -87,7 +87,8 @@ async function obterItens(pesquisa, categoriaId) {
   }
   const [linhas] = await pool.query(
     `SELECT i.*, COUNT(iu.id) AS item_unities_count FROM item i
-       INNER JOIN item_unity iu ON iu.item_id = i.id AND iu.item_unity_state_id = ?
+       INNER JOIN item_unity iu
+         ON iu.item_id = i.id AND iu.item_unity_state_id = ? AND iu.kit_unity_id IS NULL
       ${filtros.length ? `WHERE ${filtros.join(' AND ')}` : ''} GROUP BY i.id`, parametros);
   return linhas;
 }
@@ -209,7 +210,8 @@ async function detalheItem(request, response) {
         `SELECT i.*, c.description AS categoria_descricao, COUNT(iu.id) AS item_unities_count
            FROM item i
            LEFT JOIN item_categories c ON c.id = i.categoria_id
-           LEFT JOIN item_unity iu ON iu.item_id = i.id AND iu.item_unity_state_id = ?
+           LEFT JOIN item_unity iu
+             ON iu.item_id = i.id AND iu.item_unity_state_id = ? AND iu.kit_unity_id IS NULL
           WHERE i.id = ?
           GROUP BY i.id, c.description`,
         [1, id],
@@ -347,7 +349,7 @@ async function datasEsgotadas(request, response) {
         `SELECT i.id, COUNT(iu.id) AS item_unities_count
            FROM item i
            LEFT JOIN item_unity iu
-             ON iu.item_id = i.id AND iu.item_unity_state_id = ?
+             ON iu.item_id = i.id AND iu.item_unity_state_id = ? AND iu.kit_unity_id IS NULL
           WHERE i.id = ?
           GROUP BY i.id`,
         [1, id],

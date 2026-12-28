@@ -109,10 +109,12 @@ function activeOnDate(reservation, date, weekday) {
 }
 
 async function getStockAndReservations(connection, entity, entityId, startDate, endDate) {
+  // Conta apenas unidades soltas quando a reserva é de um item individual
+  const standaloneFilter = entity.onlyStandaloneUnits ? ' AND unity.kit_unity_id IS NULL' : '';
   const [availableUnits] = await connection.query(
     `SELECT unity.id
        FROM \`${entity.unitTable}\` unity
-      WHERE unity.\`${entity.foreignKey}\` = ? AND unity.\`${entity.stateColumn}\` = 1
+      WHERE unity.\`${entity.foreignKey}\` = ? AND unity.\`${entity.stateColumn}\` = 1${standaloneFilter}
       FOR UPDATE`,
     [entityId],
   );
@@ -250,6 +252,7 @@ async function createReservation(request, response) {
     stateColumn: 'item_unity_state_id',
     pivotTable: 'item_reserve',
     foreignKey: 'item_id',
+    onlyStandaloneUnits: true,
   };
   const kitEntity = {
     table: 'kits',
