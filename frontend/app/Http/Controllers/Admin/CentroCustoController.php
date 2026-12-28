@@ -160,7 +160,19 @@ class CentroCustoController extends Controller
         } catch (RuntimeException $exception) {
             return redirect('admin/centros')->with('toast_error', $exception->getMessage());
         }
-        return redirect('admin/centros')->with('toast_success', 'Centro Eliminado');
+        return redirect('admin/centros')->with('toast_success', 'Centro desativado');
+    }
+
+    public function activate($id)
+    {
+        try {
+            app(NodeApiClient::class)->putAsUser('admin/cost-centers/' . urlencode((string) $id) . '/activate');
+        } catch (NodeApiException $exception) {
+            return redirect('admin/centros')->with('toast_error', $exception->getMessage());
+        } catch (RuntimeException $exception) {
+            return redirect('admin/centros')->with('toast_error', $exception->getMessage());
+        }
+        return redirect('admin/centros')->with('toast_success', 'Centro reativado');
     }
 
     public function reservas($id)

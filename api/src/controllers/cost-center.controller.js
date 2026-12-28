@@ -3,7 +3,7 @@ const pool = require('../config/database.config');
 async function listarCentrosCusto(_request, response) {
   try {
     const [centros] = await pool.query(
-      'SELECT id, name FROM cost_centers',
+      'SELECT id, name FROM cost_centers WHERE active = 1',
     );
 
     return response.status(200).json({

@@ -145,7 +145,8 @@ Route::middleware('auth')->group(function () {
             Route::post('/store', [CentroCustoController::class, 'store'])->name('centro.store');
             Route::get('/{id}/edit', [CentroCustoController::class, 'edit'])->name('centro.edit');
             Route::put('/{id}', [CentroCustoController::class, 'update'])->name('centro.update');
-            Route::get('/{id}', [CentroCustoController::class, 'destroy'])->name('centro.destroy');
+            Route::put('/{id}/activate', [CentroCustoController::class, 'activate'])->name('centro.activate');
+            Route::delete('/{id}', [CentroCustoController::class, 'destroy'])->name('centro.destroy');
         });
 
         Route::prefix('/lia-space')->group(function () {

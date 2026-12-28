@@ -276,6 +276,7 @@ async function createReservation(request, response) {
       `SELECT cc.id
          FROM cost_centers cc
         WHERE cc.id = ?
+          AND cc.active = 1
           AND (
             cc.id = 1
             OR EXISTS (

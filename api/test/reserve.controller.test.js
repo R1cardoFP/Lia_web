@@ -179,6 +179,31 @@ test('rejects a cost center the requester is not authorized to use', async (t) =
   assert.ok(!calls.some((call) => call.sql.includes('INSERT INTO reserves')));
 });
 
+test('só aceita centros de custo ativos, mantendo a verificação de autorização', async (t) => {
+  const calls = installConnection(t, { costCenterAuthorized: false });
+  const response = createResponse();
+
+  await createReservation({
+    body: { ...requestBody, cost_center_id: 3 },
+    user: {
+      id: 12,
+      name: 'Utilizador de teste',
+      user_type_id: 4,
+      tipo_user: 1,
+      phone: '912345678',
+      curso: 'ECGM',
+      n_aluno: 'A12345',
+    },
+  }, response);
+
+  const check = calls.find((call) => call.sql.includes('FROM cost_centers cc'));
+  assert.ok(check);
+  assert.match(check.sql, /cc\.active = 1/);
+  assert.match(check.sql, /cost_center_user/);
+  assert.equal(response.statusCode, 422);
+  assert.ok(!calls.some((call) => call.sql.includes('INSERT INTO reserves')));
+});
+
 test('rejects reservations for accounts with incomplete profiles', async (t) => {
   const calls = installConnection(t);
   const response = createResponse();

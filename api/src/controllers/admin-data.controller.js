@@ -128,7 +128,9 @@ async function eliminarCategoria(request, response) {
 
 async function listarCentrosCusto(_request, response) {
   try {
-    const [centros] = await pool.query('SELECT id, name, total_cost, total_debt FROM cost_centers ORDER BY id ASC');
+    const [centros] = await pool.query(
+      'SELECT id, name, total_cost, total_debt, active FROM cost_centers ORDER BY id ASC',
+    );
     const [costCenterUsers] = await pool.query('SELECT id, cost_center_id, user_id FROM cost_center_user');
     const [users] = await pool.query(
       'SELECT id, name, email, n_aluno, curso, tipo_user, user_type_id, user_status_id, phone, image FROM users',
@@ -288,48 +290,35 @@ async function pagarCentroCusto(request, response) {
   }
 }
 
-async function eliminarCentroCusto(request, response) {
+async function definirEstadoCentroCusto(request, response, active) {
   const id = Number(request.params.id);
-  if (id === 1) return respondError(response, 409, 'Não é possível eliminar este centro!');
-  if (!Number.isInteger(id) || id < 1) return respondError(response, 422, 'Centro de custo inválido.');
+  if (!Number.isSafeInteger(id) || id < 1) return respondError(response, 422, 'Centro de custo inválido.');
+  if (id === 1 && !active) return respondError(response, 409, 'Não é possível desativar este centro!');
 
-  let connection;
   try {
-    connection = await pool.getConnection();
-    await connection.beginTransaction();
-    const [centros] = await connection.query(
-      'SELECT id, total_cost, total_debt FROM cost_centers WHERE id = ? FOR UPDATE',
-      [id],
+    const [centros] = await pool.query('SELECT id FROM cost_centers WHERE id = ? LIMIT 1', [id]);
+    if (!centros[0]) return respondError(response, 404, 'Centro de custo não encontrado.');
+    await pool.query(
+      'UPDATE cost_centers SET active = ?, updated_at = NOW() WHERE id = ?',
+      [active ? 1 : 0, id],
     );
-    if (!centros[0]) {
-      await connection.rollback();
-      return respondError(response, 404, 'Centro de custo não encontrado.');
-    }
-    const [defaultCenters] = await connection.query(
-      'SELECT id FROM cost_centers WHERE id = 1 FOR UPDATE',
-    );
-    if (!defaultCenters[0]) {
-      await connection.rollback();
-      return respondError(response, 500, 'O centro de custo padrão não existe.');
-    }
-    await connection.query('UPDATE reserves SET cost_center_id = 1 WHERE cost_center_id = ?', [id]);
-    await connection.query(
-      `UPDATE cost_centers
-          SET total_cost = total_cost + ?, total_debt = total_debt + ?, updated_at = NOW()
-        WHERE id = 1`,
-      [centros[0].total_cost, centros[0].total_debt],
-    );
-    await connection.query('DELETE FROM cost_center_user WHERE cost_center_id = ?', [id]);
-    await connection.query('DELETE FROM cost_centers WHERE id = ?', [id]);
-    await connection.commit();
     return response.json({ status: 'success' });
   } catch (error) {
-    if (connection) await connection.rollback();
     console.error(error);
-    return respondError(response, 500, 'Erro ao eliminar centro de custo.');
-  } finally {
-    if (connection) connection.release();
+    return respondError(
+      response,
+      500,
+      active ? 'Erro ao reativar centro de custo.' : 'Erro ao desativar centro de custo.',
+    );
   }
+}
+
+async function eliminarCentroCusto(request, response) {
+  return definirEstadoCentroCusto(request, response, false);
+}
+
+async function reativarCentroCusto(request, response) {
+  return definirEstadoCentroCusto(request, response, true);
 }
 
 async function obterReservasCentroCusto(request, response) {
@@ -627,6 +616,7 @@ module.exports = {
   atualizarCentroCusto,
   pagarCentroCusto,
   eliminarCentroCusto,
+  reativarCentroCusto,
   obterReservasCentroCusto,
   listarUtilizadores,
   obterUtilizador,

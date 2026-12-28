@@ -257,3 +257,96 @@ test('devolve 404 para centro inexistente e 422 para utilizador inexistente, sem
   assert.equal(state.committed, false);
   assert.ok(!calls.some((c) => /^(UPDATE|DELETE|INSERT)/.test(c.sql)));
 });
+
+test('desativar centro só marca active = 0 e não mexe em reservas, totais nem autorizações', async (t) => {
+  const calls = [];
+  installQuery(t, async (sql, params) => {
+    calls.push({ sql, params });
+    if (sql.startsWith('SELECT id FROM cost_centers')) return [[{ id: 5 }]];
+    return [{ affectedRows: 1 }];
+  });
+  const response = createResponse();
+
+  await controller.eliminarCentroCusto({ params: { id: '5' } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.status, 'success');
+  const writes = calls.filter((c) => /^(UPDATE|DELETE|INSERT)/.test(c.sql));
+  assert.equal(writes.length, 1);
+  assert.match(writes[0].sql, /^UPDATE cost_centers SET active = \?/);
+  assert.deepEqual(writes[0].params, [0, 5]);
+  assert.ok(!calls.some((c) => c.sql.includes('reserves') || c.sql.includes('cost_center_user')));
+  assert.ok(!calls.some((c) => c.sql.includes('total_cost') || c.sql.includes('total_debt')));
+});
+
+test('desativar centro inexistente devolve 404 sem alterar nada', async (t) => {
+  const calls = [];
+  installQuery(t, async (sql) => {
+    calls.push(sql);
+    return [[]];
+  });
+  const response = createResponse();
+
+  await controller.eliminarCentroCusto({ params: { id: '99' } }, response);
+
+  assert.equal(response.statusCode, 404);
+  assert.ok(!calls.some((sql) => sql.startsWith('UPDATE')));
+});
+
+test('não permite desativar o centro padrão nem aceita ids inválidos', async (t) => {
+  installQuery(t, async () => {
+    throw new Error('Não deve consultar a base de dados.');
+  });
+
+  const padrao = createResponse();
+  await controller.eliminarCentroCusto({ params: { id: '1' } }, padrao);
+  assert.equal(padrao.statusCode, 409);
+
+  for (const id of ['0', 'abc', '-3', '1.5']) {
+    const response = createResponse();
+    await controller.eliminarCentroCusto({ params: { id } }, response);
+    assert.equal(response.statusCode, 422, id);
+  }
+});
+
+test('reativar centro marca active = 1 e devolve 404 se não existir', async (t) => {
+  let exists = true;
+  const calls = [];
+  installQuery(t, async (sql, params) => {
+    calls.push({ sql, params });
+    if (sql.startsWith('SELECT id FROM cost_centers')) return [exists ? [{ id: 5 }] : []];
+    return [{ affectedRows: 1 }];
+  });
+
+  const ok = createResponse();
+  await controller.reativarCentroCusto({ params: { id: '5' } }, ok);
+  assert.equal(ok.statusCode, 200);
+  const update = calls.find((c) => c.sql.startsWith('UPDATE cost_centers SET active'));
+  assert.deepEqual(update.params, [1, 5]);
+
+  exists = false;
+  calls.length = 0;
+  const missing = createResponse();
+  await controller.reativarCentroCusto({ params: { id: '6' } }, missing);
+  assert.equal(missing.statusCode, 404);
+  assert.ok(!calls.some((c) => c.sql.startsWith('UPDATE')));
+});
+
+test('listagem de centros do admin inclui o estado active', async (t) => {
+  const statements = [];
+  installQuery(t, async (sql) => {
+    statements.push(sql);
+    if (sql.includes('FROM cost_centers')) {
+      return [[{ id: 2, name: 'Antigo', total_cost: 10, total_debt: 5, active: 0 }]];
+    }
+    return [[]];
+  });
+  const response = createResponse();
+
+  await controller.listarCentrosCusto({}, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.ok(statements[0].includes('active'));
+  assert.ok(!statements[0].includes('WHERE'));
+  assert.equal(response.body.data.centros[0].active, 0);
+});
