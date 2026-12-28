@@ -20,13 +20,18 @@ function createResponse() {
 
 test('lista centros de custo disponíveis', async (t) => {
   const originalQuery = pool.query;
-  pool.query = async () => [[{ id: 1, name: 'Sem Centro de Custo' }, { id: 2, name: 'ESTG - ECGM' }]];
+  let executedSql = '';
+  pool.query = async (sql) => {
+    executedSql = sql;
+    return [[{ id: 1, name: 'Sem Centro de Custo' }, { id: 2, name: 'ESTG - ECGM' }]];
+  };
   t.after(() => { pool.query = originalQuery; });
 
   const response = createResponse();
   await listarCentrosCusto({}, response);
 
   assert.equal(response.statusCode, 200);
+  assert.match(executedSql, /WHERE active = 1/);
   assert.deepEqual(response.body, {
     status: 'success',
     data: [{ id: 1, name: 'Sem Centro de Custo' }, { id: 2, name: 'ESTG - ECGM' }],

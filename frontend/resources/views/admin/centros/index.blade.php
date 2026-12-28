@@ -19,8 +19,12 @@
                         Em Débito
                     </th>
                     <th>
-                        Responsável
+                        Utilizadores autorizados
                     </th>
+                    <th>
+                        Estado
+                    </th>
+                    <th class="no-sort"></th>
                     <th class="no-sort"></th>
                     <th class="no-sort"></th>
                     <th class="no-sort"></th>
@@ -39,13 +43,26 @@
                             {{ number_format($centro->total_debt, 2, ',', '.') }} €
                         </td>
                         <td>
+                        @php($firstAuthorizedUser = true)
                         @foreach ($cost_center_user as $center_user)
                             @foreach ($users as $user)
                                 @if ($center_user->user_id == $user->id && $centro->id == $center_user->cost_center_id)
-                                    {{ $user->name }}
+                                    @if (!$firstAuthorizedUser), @endif{{ $user->name }}
+                                    @php($firstAuthorizedUser = false)
                                 @endif
                             @endforeach
                         @endforeach
+                        </td>
+                        @php($centroAtivo = (int) ($centro->active ?? 1) === 1)
+                        <td>
+                            @if ($centroAtivo)
+                                <span class="badge badge-success">Ativo</span>
+                            @else
+                                <span class="badge badge-secondary">Inativo</span>
+                            @endif
+                        </td>
+                        <td>
+                            <a href="{{ route('centro.edit', $centro->id) }}" class="btn btn-primary" style="width: 140px;">Editar</a>
                         </td>
                         <td>
                             <a href="{{ route('centro.reservas', $centro->id) }}" class="btn btn-primary" style="width: 140px;">Ver reservas</a>
@@ -54,9 +71,22 @@
                             <td>
                                 <a></a>
                             </td>
+                        @elseif ($centroAtivo)
+                            <td>
+                                <form action="{{ route('centro.destroy', $centro->id) }}" method="POST"
+                                    onsubmit="return confirm('Desativar este centro? Deixa de poder ser escolhido em novas reservas, mas as reservas e os valores mantêm-se.');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-danger" style="width: 140px;">Desativar</button>
+                                </form>
+                            </td>
                         @else
                             <td>
-                                <a href="{{ route('centro.destroy', $centro->id) }}" class="btn btn-danger" style="width: 140px;">Apagar Centro</a>
+                                <form action="{{ route('centro.activate', $centro->id) }}" method="POST">
+                                    @csrf
+                                    @method('PUT')
+                                    <button type="submit" class="btn btn-warning" style="width: 140px;">Reativar</button>
+                                </form>
                             </td>
                         @endif
                         <td>

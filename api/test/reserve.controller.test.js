@@ -34,6 +34,10 @@ function installConnection(t, options = {}) {
   const connection = {
     async query(sql, params) {
       calls.push({ sql, params });
+      if (sql.includes('FROM cost_centers cc')) {
+        const authorized = options.costCenterAuthorized ?? Number(params[0]) === 1;
+        return [authorized ? [{ id: Number(params[0]) }] : []];
+      }
       if (sql.includes('AS name')) {
         const type = sql.includes('FROM `kits`') ? 'kit' : 'item';
         return [[products[type] ?? { id: 8, name: 'Câmara', price_day: '10.00' }]];
@@ -125,6 +129,79 @@ test('creates a reservation and persists its estimated cost', async (t) => {
     description: 'Reserva de teste',
     requesterName: 'Utilizador de teste',
   });
+});
+
+test('allows an assigned requester to use a non-default cost center', async (t) => {
+  const calls = installConnection(t, { costCenterAuthorized: true });
+  stubNotification(t);
+  const response = createResponse();
+
+  await createReservation({
+    body: { ...requestBody, cost_center_id: 2 },
+    user: {
+      id: 12,
+      name: 'Utilizador de teste',
+      user_type_id: 4,
+      tipo_user: 1,
+      phone: '912345678',
+      curso: 'ECGM',
+      n_aluno: 'A12345',
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 201);
+  assert.ok(calls.some((call) =>
+    call.sql.includes('FROM cost_centers cc') &&
+    call.params[0] === 2 &&
+    call.params[1] === 12));
+});
+
+test('rejects a cost center the requester is not authorized to use', async (t) => {
+  const calls = installConnection(t, { costCenterAuthorized: false });
+  const response = createResponse();
+
+  await createReservation({
+    body: { ...requestBody, cost_center_id: 2 },
+    user: {
+      id: 12,
+      name: 'Utilizador de teste',
+      user_type_id: 4,
+      tipo_user: 1,
+      phone: '912345678',
+      curso: 'ECGM',
+      n_aluno: 'A12345',
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 422);
+  assert.match(response.body.message, /não autorizado/);
+  assert.ok(calls.some((call) => call.sql === 'ROLLBACK'));
+  assert.ok(!calls.some((call) => call.sql.includes('INSERT INTO reserves')));
+});
+
+test('só aceita centros de custo ativos, mantendo a verificação de autorização', async (t) => {
+  const calls = installConnection(t, { costCenterAuthorized: false });
+  const response = createResponse();
+
+  await createReservation({
+    body: { ...requestBody, cost_center_id: 3 },
+    user: {
+      id: 12,
+      name: 'Utilizador de teste',
+      user_type_id: 4,
+      tipo_user: 1,
+      phone: '912345678',
+      curso: 'ECGM',
+      n_aluno: 'A12345',
+    },
+  }, response);
+
+  const check = calls.find((call) => call.sql.includes('FROM cost_centers cc'));
+  assert.ok(check);
+  assert.match(check.sql, /cc\.active = 1/);
+  assert.match(check.sql, /cost_center_user/);
+  assert.equal(response.statusCode, 422);
+  assert.ok(!calls.some((call) => call.sql.includes('INSERT INTO reserves')));
 });
 
 test('rejects reservations for accounts with incomplete profiles', async (t) => {
