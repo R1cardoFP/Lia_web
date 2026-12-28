@@ -322,12 +322,24 @@ async function reativarCentroCusto(request, response) {
 }
 
 async function obterReservasCentroCusto(request, response) {
+  const id = Number(request.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return respondError(response, 422, 'Centro de custo inválido.');
+
   try {
+    const [centros] = await pool.query(
+      'SELECT id, name, active FROM cost_centers WHERE id = ? LIMIT 1',
+      [id],
+    );
+    if (!centros[0]) return respondError(response, 404, 'Centro de custo não encontrado.');
+
     const [reservas] = await pool.query(
       `SELECT r.*, u.name AS user_name, rs.description AS reserve_state_description
          FROM reserves r
          LEFT JOIN users u ON u.id = r.user_id
-         LEFT JOIN reserve_states rs ON rs.id = r.reserve_state_id`,
+         LEFT JOIN reserve_states rs ON rs.id = r.reserve_state_id
+        WHERE r.cost_center_id = ?
+        ORDER BY r.start_date DESC, r.id DESC`,
+      [id],
     );
     const [itens] = await pool.query(
       `SELECT i.nome AS nome, COUNT(*) AS total
@@ -356,6 +368,7 @@ async function obterReservasCentroCusto(request, response) {
     return response.json({
       status: 'success',
       data: {
+        centro: centros[0],
         reserves: reservas.map(({ user_name: userName, reserve_state_description: stateDescription, ...reserve }) => ({
           ...reserve,
           user: { name: userName },

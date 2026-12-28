@@ -350,3 +350,63 @@ test('listagem de centros do admin inclui o estado active', async (t) => {
   assert.ok(!statements[0].includes('WHERE'));
   assert.equal(response.body.data.centros[0].active, 0);
 });
+
+test('reservas do centro filtram pelo centro na consulta e incluem os dados do centro', async (t) => {
+  const calls = [];
+  installQuery(t, async (sql, params) => {
+    calls.push({ sql, params });
+    if (sql.startsWith('SELECT id, name, active FROM cost_centers')) return [[{ id: 4, name: 'ESTG', active: 1 }]];
+    if (sql.includes('FROM reserves r') && sql.includes('user_name')) {
+      return [[{ id: 30, cost_center_id: 4, user_name: 'Ana', reserve_state_description: 'Aprovada' }]];
+    }
+    return [[]];
+  });
+  const response = createResponse();
+
+  await controller.obterReservasCentroCusto({ params: { id: '4' } }, response);
+
+  assert.equal(response.statusCode, 200);
+  const reservesQuery = calls.find((c) => c.sql.includes('user_name'));
+  assert.match(reservesQuery.sql, /WHERE r\.cost_center_id = \?/);
+  assert.match(reservesQuery.sql, /ORDER BY r\.start_date DESC/);
+  assert.deepEqual(reservesQuery.params, [4]);
+  assert.deepEqual(response.body.data.centro, { id: 4, name: 'ESTG', active: 1 });
+  assert.equal(response.body.data.reserves.length, 1);
+  assert.deepEqual(response.body.data.reserves[0].user, { name: 'Ana' });
+  assert.deepEqual(response.body.data.reserves[0].reserveState, { description: 'Aprovada' });
+});
+
+test('reservas de centro inativo e sem reservas devolvem lista vazia sem erro', async (t) => {
+  installQuery(t, async (sql) => {
+    if (sql.startsWith('SELECT id, name, active FROM cost_centers')) return [[{ id: 6, name: 'Antigo', active: 0 }]];
+    return [[]];
+  });
+  const response = createResponse();
+
+  await controller.obterReservasCentroCusto({ params: { id: '6' } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.data.centro.active, 0);
+  assert.deepEqual(response.body.data.reserves, []);
+  assert.deepEqual(response.body.data.topEquipamentos, []);
+});
+
+test('reservas do centro devolvem 404 se não existir e 422 para id inválido, sem consultar reservas', async (t) => {
+  const statements = [];
+  installQuery(t, async (sql) => {
+    statements.push(sql);
+    return [[]];
+  });
+
+  const missing = createResponse();
+  await controller.obterReservasCentroCusto({ params: { id: '99' } }, missing);
+  assert.equal(missing.statusCode, 404);
+  assert.equal(statements.length, 1);
+
+  for (const id of ['0', 'abc', '-2', '2.5', '2abc']) {
+    const response = createResponse();
+    await controller.obterReservasCentroCusto({ params: { id } }, response);
+    assert.equal(response.statusCode, 422, id);
+  }
+  assert.equal(statements.length, 1);
+});

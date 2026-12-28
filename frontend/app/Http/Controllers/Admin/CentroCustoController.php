@@ -178,12 +178,19 @@ class CentroCustoController extends Controller
     public function reservas($id)
     {
         if (Auth::user()->user_type_id == 1) {
-            $response = app(NodeApiClient::class)->getAsUser(
-                'admin/cost-centers/' . urlencode((string) $id) . '/reservations'
-            );
+            try {
+                $response = app(NodeApiClient::class)->getAsUser(
+                    'admin/cost-centers/' . urlencode((string) $id) . '/reservations'
+                );
+            } catch (NodeApiException $exception) {
+                return redirect()->route('centro.index')->with('toast_error', $exception->getMessage());
+            } catch (RuntimeException $exception) {
+                return redirect()->route('centro.index')->with('toast_error', $exception->getMessage());
+            }
             $data = $response['data'] ?? [];
 
             return view('admin.centros.reservas', [
+                'centro' => (object) ($data['centro'] ?? ['id' => $id, 'name' => '', 'active' => 1]),
                 'reserves' => collect($data['reserves'] ?? [])->map(function ($reserve) {
                     $reserve = (object) $reserve;
                     $reserve->user = (object) ($reserve->user ?? []);

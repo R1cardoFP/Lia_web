@@ -37,7 +37,18 @@
     <div class="container-fluid">
         <div class="card card-dark card-outline">
             <div class="card-header">
-                <h3 class="card-title">Histórico de Reservas</h3>
+                <h3 class="card-title">
+                    Histórico de Reservas
+                    @if (!empty($centro->name))
+                        — {{ $centro->name }}
+                    @endif
+                    @if ((int) ($centro->active ?? 1) !== 1)
+                        <span class="badge badge-secondary">Inativo</span>
+                    @endif
+                </h3>
+                <div class="card-tools">
+                    <a href="{{ route('centro.index') }}" class="btn btn-sm btn-secondary">Voltar</a>
+                </div>
             </div>
             <div class="card-body p-0">
                 <table id="reserves" class="table table-hover table-striped m-0">
@@ -52,8 +63,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($reserves as $reserve)    
-                            @if( $id == $reserve->cost_center_id )
+                        @foreach ($reserves as $reserve)
                                 <tr>
                                     <td>
                                         {{ $reserve->user->name }}
@@ -87,7 +97,6 @@
                                         </a>
                                     </td>
                                 </tr>
-                            @endif
                         @endforeach
                     </tbody>
                 </table>
@@ -101,6 +110,7 @@
         jQuery(function($){
             var table = 
             $('#reserves').DataTable({
+                "order": [],
                 "columnDefs": [{ targets: 'no-sort', orderable: false }],
                 "language": {
                     "url": "//cdn.datatables.net/plug-ins/1.10.25/i18n/Portuguese.json" // Para traduzir a tabela para PT
