@@ -29,25 +29,34 @@ const appUrl = path => `${appBaseUrl}/${path.replace(/^\/+/, '')}`;
 //     }
 // }
 
-async function carregarPostos() {
+async function carregarPostos(dataSelecionada = '') {
     try {
-        const response = await fetch(appUrl('/lia-space/postos'));
+        const query = dataSelecionada ? `?date=${encodeURIComponent(dataSelecionada)}` : '';
+        const response = await fetch(`${appUrl('/lia-space/postos')}${query}`);
         const postos = await response.json();
 
         const postoSelect = document.getElementById('posto-select');
-        const spaceCodes = new Set();  // Conjunto para garantir que cada código de posto seja único
+        const listaEl = document.getElementById('postos-disponibilidade');
+        const valorAtual = postoSelect.value;
+        postoSelect.innerHTML = '<option value="">Todos os Postos</option>';
+        if (listaEl) listaEl.innerHTML = '';
 
         postos.forEach(posto => {
-            if (posto.space_code != null && !spaceCodes.has(posto.space_code)) {
+            if (posto.space_code != null) {
                 const option = document.createElement('option');
                 option.value = posto.space_code;
-                option.textContent = "Posto " + posto.space_code;
+                option.textContent = `Posto ${posto.space_code} (${posto.ocupado ? 'Ocupado' : 'Livre'})`;
                 postoSelect.appendChild(option);
-                
-                // Adiciona o código do posto ao conjunto para evitar duplicações
-                spaceCodes.add(posto.space_code);
+
+                if (listaEl) {
+                    const badge = document.createElement('span');
+                    badge.className = `badge mr-2 mb-2 p-2 ${posto.ocupado ? 'bg-danger text-white' : 'bg-success text-white'}`;
+                    badge.textContent = `Posto ${posto.space_code}: ${posto.ocupado ? 'Ocupado' : 'Livre'}`;
+                    listaEl.appendChild(badge);
+                }
             }
         });
+        postoSelect.value = valorAtual;
     } catch (error) {
         console.error('Erro ao carregar postos:', error);
     }
@@ -152,7 +161,13 @@ function inicializarCalendario() {
 
 
 document.addEventListener('DOMContentLoaded', function () {
-    carregarPostos();
+    const dataInput = document.getElementById('data-disponibilidade');
+    const hoje = new Date().toISOString().slice(0, 10);
+    if (dataInput) {
+        dataInput.value = hoje;
+        dataInput.addEventListener('change', () => carregarPostos(dataInput.value));
+    }
+    carregarPostos(hoje);
     inicializarCalendario();
 });
 
@@ -172,13 +187,16 @@ document.addEventListener('DOMContentLoaded', function () {
 <br>
 <div class="container-fluid">
     <div class="row">
-        <div class="post-select">
+        <div class="post-select d-flex flex-wrap align-items-center" style="gap: 12px;">
             <label for="posto-select" style="font-size: 14px; font-weight: bold; color: #333;">Selecione um Posto:</label>
             <select id="posto-select">
                 <option value="">Todos os Postos</option> <!-- Opção para mostrar tudo -->
             </select>
+            <label for="data-disponibilidade" style="font-size: 14px; font-weight: bold; color: #333;">Data:</label>
+            <input type="date" id="data-disponibilidade" class="form-control" style="width: auto;">
         </div>
     </div>
+    <div id="postos-disponibilidade" class="mt-3 d-flex flex-wrap"></div>
     <br>
     <div id="calendar"></div>
 

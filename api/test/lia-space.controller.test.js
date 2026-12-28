@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const pool = require('../src/config/database.config');
 const {
+  listarPostos,
   verificarDisponibilidade,
   listarReservasEspaco,
   criarPosto,
@@ -271,4 +272,36 @@ test('criarReservaEspaco guarda cost_center_id na reserva do posto', async (t) =
 
   assert.equal(response.statusCode, 201);
   assert.equal(insertParams[6], 3);
+});
+
+test('listarPostos devolve todos os postos indicando livres e ocupados na data', async (t) => {
+  const originalQuery = pool.query;
+  pool.query = async (sql) => {
+    if (sql.includes('FROM lia_spaces')) {
+      return [[
+        { id: 1, space_code: 1, description: 'Posto 1', cost: 10 },
+        { id: 2, space_code: 2, description: 'Posto 2', cost: 15 },
+      ]];
+    }
+    if (sql.includes('FROM lia_space_space_reserve')) return [[{ lia_space_id: 2 }]];
+    return [[]];
+  };
+  t.after(() => { pool.query = originalQuery; });
+
+  const response = createResponse();
+  await listarPostos({ query: { date: '2026-06-15' } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.body.data.map((p) => ({
+    space_code: p.space_code, disponivel: p.disponivel, ocupado: p.ocupado,
+  })), [
+    { space_code: 1, disponivel: true, ocupado: false },
+    { space_code: 2, disponivel: false, ocupado: true },
+  ]);
+});
+
+test('listarPostos rejeita data inválida com 422', async () => {
+  const response = createResponse();
+  await listarPostos({ query: { date: '2026-02-31' } }, response);
+  assert.equal(response.statusCode, 422);
 });

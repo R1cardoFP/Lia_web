@@ -131,11 +131,39 @@ async function obterPosto(request, response) {
   }
 }
 
-async function listarPostos(_request, response) {
+async function listarPostos(request, response) {
   try {
-    const [postos] = await pool.query(
-      'SELECT id, description, start_date, end_date, space_code FROM space_reserves',
+    const query = request.query ?? {};
+    const hoje = new Date().toISOString().slice(0, 10);
+    const inicioParam = query.date ?? query.start_date ?? hoje;
+    const fimParam = query.date ?? query.end_date ?? inicioParam;
+    const periodo = validarIntervaloDatas(inicioParam, fimParam);
+    if (!periodo.ok) {
+      return response.status(422).json({ status: 'error', message: periodo.message });
+    }
+
+    // Lista todos os postos ativos e identifica quais estão ocupados na data/período
+    const [spaces] = await pool.query(
+      'SELECT id, space_code, description, cost FROM lia_spaces WHERE space_code IS NOT NULL ORDER BY space_code ASC',
     );
+    const [ocupados] = await pool.query(
+      `SELECT DISTINCT lssr.lia_space_id
+         FROM lia_space_space_reserve lssr
+         INNER JOIN space_reserves sr ON sr.id = lssr.space_reserve_id
+        WHERE DATE(sr.start_date) <= ? AND DATE(sr.end_date) >= ?`,
+      [periodo.endDate, periodo.startDate],
+    );
+    const ocupadosIds = new Set(ocupados.map((row) => Number(row.lia_space_id)));
+
+    const postos = spaces.map((space) => {
+      const ocupado = ocupadosIds.has(Number(space.id));
+      return {
+        ...space,
+        ocupado,
+        disponivel: !ocupado,
+      };
+    });
+
     return response.status(200).json({ status: 'success', data: postos });
   } catch (error) {
     console.error(error);
