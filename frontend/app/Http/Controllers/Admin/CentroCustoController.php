@@ -34,6 +34,41 @@ class CentroCustoController extends Controller
         return redirect('/');
     }
 
+    public function edit($id)
+    {
+        if ((int) Auth::user()->user_type_id !== 1) {
+            return redirect('/');
+        }
+
+        try {
+            $response = app(NodeApiClient::class)->getAsUser('admin/cost-centers');
+        } catch (NodeApiException $exception) {
+            return redirect()->route('centro.index')->with('toast_error', $exception->getMessage());
+        } catch (RuntimeException $exception) {
+            return redirect()->route('centro.index')->with('toast_error', $exception->getMessage());
+        }
+
+        $data = $response['data'] ?? [];
+        $centro = collect($data['centros'] ?? [])->first(
+            fn ($row) => (int) ($row['id'] ?? 0) === (int) $id
+        );
+        if (!$centro) {
+            return redirect()->route('centro.index')->with('toast_error', 'Centro de custo não encontrado.');
+        }
+
+        $authorizedUserIds = collect($data['cost_center_user'] ?? [])
+            ->filter(fn ($row) => (int) ($row['cost_center_id'] ?? 0) === (int) $id)
+            ->pluck('user_id')
+            ->map(fn ($userId) => (int) $userId)
+            ->all();
+
+        return view('admin.centros.edit', [
+            'centro' => (object) $centro,
+            'users' => $this->objects($data['users'] ?? []),
+            'authorizedUserIds' => $authorizedUserIds,
+        ]);
+    }
+
     public function orientadorCreate()
     {
         if (Auth::user()->user_type_id == 1 || Auth::user()->user_type_id == 3) {
@@ -65,6 +100,41 @@ class CentroCustoController extends Controller
             return redirect('admin/centros')->with('toast_success', 'Centro criado com sucesso!');
         }
         return redirect('/')->with('toast_success', 'Centro criado com sucesso!');
+    }
+
+    public function update(Request $request, $id)
+    {
+        if ((int) Auth::user()->user_type_id !== 1) {
+            return redirect('/');
+        }
+
+        $rules = ['name' => 'required|string|max:255'];
+        if ((int) $id !== 1) {
+            $rules['user_ids'] = 'sometimes|array';
+            $rules['user_ids.*'] = 'integer|min:1';
+        }
+        $request->validate($rules);
+
+        $data = ['name' => $request->input('name')];
+        if ((int) $id !== 1) {
+            $data['user_ids'] = array_values(array_unique(array_map(
+                'intval',
+                $request->input('user_ids', [])
+            )));
+        }
+
+        try {
+            app(NodeApiClient::class)->putAsUser(
+                'admin/cost-centers/' . urlencode((string) $id),
+                $data
+            );
+        } catch (NodeApiException $exception) {
+            return redirect()->back()->withInput()->with('toast_error', $exception->getMessage());
+        } catch (RuntimeException $exception) {
+            return redirect()->back()->withInput()->with('toast_error', $exception->getMessage());
+        }
+
+        return redirect()->route('centro.index')->with('toast_success', 'Centro atualizado com sucesso!');
     }
 
     public function pagar($id)

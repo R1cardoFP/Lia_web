@@ -157,8 +157,10 @@ async function listarUtilizadoresCentro(_request, response) {
 
 async function criarCentroCusto(request, response) {
   const { name, user_id: userId } = request.body;
-  if (typeof name !== 'string' || !name.trim()) {
-    return respondError(response, 422, 'O Centro deve ter um nome', { name: ['O Centro deve ter um nome'] });
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 255) {
+    return respondError(response, 422, 'O nome do centro deve ter entre 1 e 255 caracteres.', {
+      name: ['O nome do centro deve ter entre 1 e 255 caracteres.'],
+    });
   }
   if (userId == null || !/^\d+$/.test(String(userId))) {
     return respondError(response, 422, 'Selecione um responsável válido.', { user_id: ['Selecione um responsável válido.'] });
@@ -187,6 +189,85 @@ async function criarCentroCusto(request, response) {
     if (connection) await connection.rollback();
     console.error(error);
     return respondError(response, 500, 'Erro ao criar centro de custo.');
+  } finally {
+    if (connection) connection.release();
+  }
+}
+
+async function atualizarCentroCusto(request, response) {
+  const id = Number(request.params.id);
+  const { name, user_ids: rawUserIds } = request.body || {};
+  if (!Number.isSafeInteger(id) || id < 1) {
+    return respondError(response, 422, 'Centro de custo inválido.');
+  }
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 255) {
+    return respondError(response, 422, 'O nome do centro deve ter entre 1 e 255 caracteres.', {
+      name: ['O nome do centro deve ter entre 1 e 255 caracteres.'],
+    });
+  }
+  if (id === 1 && Object.prototype.hasOwnProperty.call(request.body || {}, 'user_ids')) {
+    return respondError(response, 409, 'As autorizações do centro de custo padrão não podem ser alteradas.');
+  }
+
+  const userIds = rawUserIds ?? [];
+  if (!Array.isArray(userIds) || userIds.some((userId) =>
+    !/^[1-9]\d*$/.test(String(userId)) || !Number.isSafeInteger(Number(userId)))) {
+    return respondError(response, 422, 'Lista de utilizadores autorizados inválida.', {
+      user_ids: ['Selecione utilizadores válidos.'],
+    });
+  }
+  const normalizedUserIds = userIds.map(Number);
+  if (new Set(normalizedUserIds).size !== normalizedUserIds.length) {
+    return respondError(response, 422, 'A lista contém utilizadores repetidos.', {
+      user_ids: ['Não repita utilizadores.'],
+    });
+  }
+
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const [centros] = await connection.query(
+      'SELECT id FROM cost_centers WHERE id = ? FOR UPDATE',
+      [id],
+    );
+    if (!centros[0]) {
+      await connection.rollback();
+      return respondError(response, 404, 'Centro de custo não encontrado.');
+    }
+
+    if (normalizedUserIds.length) {
+      const [users] = await connection.query(
+        'SELECT id FROM users WHERE id IN (?)',
+        [normalizedUserIds],
+      );
+      if (users.length !== normalizedUserIds.length) {
+        await connection.rollback();
+        return respondError(response, 422, 'Um ou mais utilizadores selecionados não existem.', {
+          user_ids: ['Selecione utilizadores válidos.'],
+        });
+      }
+    }
+
+    await connection.query(
+      'UPDATE cost_centers SET name = ?, updated_at = NOW() WHERE id = ?',
+      [name.trim(), id],
+    );
+    if (id !== 1) {
+      await connection.query('DELETE FROM cost_center_user WHERE cost_center_id = ?', [id]);
+      for (const userId of normalizedUserIds) {
+        await connection.query(
+          'INSERT INTO cost_center_user (cost_center_id, user_id) VALUES (?, ?)',
+          [id, userId],
+        );
+      }
+    }
+    await connection.commit();
+    return response.json({ status: 'success' });
+  } catch (error) {
+    if (connection) await connection.rollback();
+    console.error(error);
+    return respondError(response, 500, 'Erro ao atualizar centro de custo.');
   } finally {
     if (connection) connection.release();
   }
@@ -543,6 +624,7 @@ module.exports = {
   listarCentrosCusto,
   listarUtilizadoresCentro,
   criarCentroCusto,
+  atualizarCentroCusto,
   pagarCentroCusto,
   eliminarCentroCusto,
   obterReservasCentroCusto,

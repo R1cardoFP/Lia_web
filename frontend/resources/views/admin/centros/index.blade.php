@@ -19,8 +19,9 @@
                         Em Débito
                     </th>
                     <th>
-                        Responsável
+                        Utilizadores autorizados
                     </th>
+                    <th class="no-sort"></th>
                     <th class="no-sort"></th>
                     <th class="no-sort"></th>
                     <th class="no-sort"></th>
@@ -39,13 +40,18 @@
                             {{ number_format($centro->total_debt, 2, ',', '.') }} €
                         </td>
                         <td>
+                        @php($firstAuthorizedUser = true)
                         @foreach ($cost_center_user as $center_user)
                             @foreach ($users as $user)
                                 @if ($center_user->user_id == $user->id && $centro->id == $center_user->cost_center_id)
-                                    {{ $user->name }}
+                                    @if (!$firstAuthorizedUser), @endif{{ $user->name }}
+                                    @php($firstAuthorizedUser = false)
                                 @endif
                             @endforeach
                         @endforeach
+                        </td>
+                        <td>
+                            <a href="{{ route('centro.edit', $centro->id) }}" class="btn btn-primary" style="width: 140px;">Editar</a>
                         </td>
                         <td>
                             <a href="{{ route('centro.reservas', $centro->id) }}" class="btn btn-primary" style="width: 140px;">Ver reservas</a>

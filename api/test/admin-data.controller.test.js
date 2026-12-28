@@ -132,3 +132,128 @@ test('middleware de administração bloqueia utilizadores sem perfil de gestor',
   assert.equal(response.statusCode, 403);
   assert.equal(nextCalled, false);
 });
+
+function installConnection(t, query) {
+  const calls = [];
+  const state = { committed: false, rolledBack: false, released: false };
+  const connection = {
+    beginTransaction: async () => {},
+    commit: async () => { state.committed = true; },
+    rollback: async () => { state.rolledBack = true; },
+    release: () => { state.released = true; },
+    query: async (sql, params) => {
+      calls.push({ sql, params });
+      return query(sql, params);
+    },
+  };
+  const originalGetConnection = pool.getConnection;
+  pool.getConnection = async () => connection;
+  t.after(() => {
+    pool.getConnection = originalGetConnection;
+  });
+  return { calls, state };
+}
+
+test('atualiza o nome e substitui os utilizadores autorizados do centro', async (t) => {
+  const { calls, state } = installConnection(t, async (sql) => {
+    if (sql.startsWith('SELECT id FROM cost_centers')) return [[{ id: 5 }]];
+    if (sql.startsWith('SELECT id FROM users')) return [[{ id: 3 }, { id: 7 }]];
+    return [{ affectedRows: 1 }];
+  });
+  const response = createResponse();
+
+  await controller.atualizarCentroCusto({
+    params: { id: '5' },
+    body: { name: '  ESTG - Novo  ', user_ids: ['3', 7] },
+  }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.status, 'success');
+  assert.equal(state.committed, true);
+  assert.equal(state.released, true);
+  const update = calls.find((c) => c.sql.startsWith('UPDATE cost_centers'));
+  assert.deepEqual(update.params, ['ESTG - Novo', 5]);
+  const del = calls.find((c) => c.sql.startsWith('DELETE FROM cost_center_user'));
+  assert.deepEqual(del.params, [5]);
+  const inserts = calls.filter((c) => c.sql.startsWith('INSERT INTO cost_center_user'));
+  assert.deepEqual(inserts.map((c) => c.params), [[5, 3], [5, 7]]);
+});
+
+test('lista vazia remove todos os utilizadores autorizados do centro', async (t) => {
+  const { calls, state } = installConnection(t, async (sql) => {
+    if (sql.startsWith('SELECT id FROM cost_centers')) return [[{ id: 5 }]];
+    return [{ affectedRows: 1 }];
+  });
+  const response = createResponse();
+
+  await controller.atualizarCentroCusto({ params: { id: '5' }, body: { name: 'Centro', user_ids: [] } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(state.committed, true);
+  assert.ok(calls.some((c) => c.sql.startsWith('DELETE FROM cost_center_user')));
+  assert.ok(!calls.some((c) => c.sql.startsWith('SELECT id FROM users')));
+  assert.ok(!calls.some((c) => c.sql.startsWith('INSERT INTO cost_center_user')));
+});
+
+test('centro padrão só permite alterar o nome', async (t) => {
+  const { calls } = installConnection(t, async (sql) => {
+    if (sql.startsWith('SELECT id FROM cost_centers')) return [[{ id: 1 }]];
+    return [{ affectedRows: 1 }];
+  });
+
+  const blocked = createResponse();
+  await controller.atualizarCentroCusto({ params: { id: '1' }, body: { name: 'Padrão', user_ids: [3] } }, blocked);
+  assert.equal(blocked.statusCode, 409);
+  assert.equal(calls.length, 0);
+
+  const renamed = createResponse();
+  await controller.atualizarCentroCusto({ params: { id: '1' }, body: { name: 'Sem Centro' } }, renamed);
+  assert.equal(renamed.statusCode, 200);
+  assert.ok(calls.some((c) => c.sql.startsWith('UPDATE cost_centers')));
+  assert.ok(!calls.some((c) => c.sql.includes('cost_center_user')));
+});
+
+test('rejeita nome inválido, utilizadores inválidos ou repetidos sem tocar na base de dados', async (t) => {
+  const { calls } = installConnection(t, async () => {
+    throw new Error('Pedido inválido não deve consultar a base de dados.');
+  });
+
+  const cases = [
+    { body: { name: '   ', user_ids: [] }, field: 'name' },
+    { body: { name: 'x'.repeat(256), user_ids: [] }, field: 'name' },
+    { body: { name: 'Centro', user_ids: 'abc' }, field: 'user_ids' },
+    { body: { name: 'Centro', user_ids: [0] }, field: 'user_ids' },
+    { body: { name: 'Centro', user_ids: ['1.5'] }, field: 'user_ids' },
+    { body: { name: 'Centro', user_ids: [3, '3'] }, field: 'user_ids' },
+  ];
+  for (const { body, field } of cases) {
+    const response = createResponse();
+    await controller.atualizarCentroCusto({ params: { id: '5' }, body }, response);
+    assert.equal(response.statusCode, 422, JSON.stringify(body));
+    assert.ok(response.body.errors[field].length > 0);
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('devolve 404 para centro inexistente e 422 para utilizador inexistente, sem gravar', async (t) => {
+  let centerExists = false;
+  const { calls, state } = installConnection(t, async (sql) => {
+    if (sql.startsWith('SELECT id FROM cost_centers')) return [centerExists ? [{ id: 5 }] : []];
+    if (sql.startsWith('SELECT id FROM users')) return [[{ id: 3 }]];
+    return [{ affectedRows: 1 }];
+  });
+
+  const missing = createResponse();
+  await controller.atualizarCentroCusto({ params: { id: '99' }, body: { name: 'X', user_ids: [3] } }, missing);
+  assert.equal(missing.statusCode, 404);
+  assert.equal(state.rolledBack, true);
+
+  centerExists = true;
+  state.rolledBack = false;
+  const badUser = createResponse();
+  await controller.atualizarCentroCusto({ params: { id: '5' }, body: { name: 'X', user_ids: [3, 999] } }, badUser);
+  assert.equal(badUser.statusCode, 422);
+  assert.equal(state.rolledBack, true);
+  assert.equal(state.committed, false);
+  assert.ok(!calls.some((c) => /^(UPDATE|DELETE|INSERT)/.test(c.sql)));
+});

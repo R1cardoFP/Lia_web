@@ -18,6 +18,7 @@ router.delete('/admin/categories/:id', ...adminOnly, controller.eliminarCategori
 router.get('/admin/cost-centers', ...adminOnly, controller.listarCentrosCusto);
 router.get('/admin/cost-centers/users', ...centerCreate, controller.listarUtilizadoresCentro);
 router.post('/admin/cost-centers', ...centerCreate, controller.criarCentroCusto);
+router.put('/admin/cost-centers/:id', ...adminOnly, controller.atualizarCentroCusto);
 router.get('/admin/cost-centers/:id/reservations', ...adminOnly, controller.obterReservasCentroCusto);
 router.put('/admin/cost-centers/:id/pay', ...adminOnly, controller.pagarCentroCusto);
 router.delete('/admin/cost-centers/:id', ...adminOnly, controller.eliminarCentroCusto);

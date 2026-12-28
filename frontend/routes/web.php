@@ -143,6 +143,8 @@ Route::middleware('auth')->group(function () {
             Route::get('/pagar/{id}', [CentroCustoController::class, 'pagar'])->name('centro.pagar');
             Route::get('/create', [CentroCustoController::class, 'create'])->name('centro.create');
             Route::post('/store', [CentroCustoController::class, 'store'])->name('centro.store');
+            Route::get('/{id}/edit', [CentroCustoController::class, 'edit'])->name('centro.edit');
+            Route::put('/{id}', [CentroCustoController::class, 'update'])->name('centro.update');
             Route::get('/{id}', [CentroCustoController::class, 'destroy'])->name('centro.destroy');
         });
 
