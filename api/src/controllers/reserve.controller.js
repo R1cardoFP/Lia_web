@@ -272,6 +272,30 @@ async function createReservation(request, response) {
     connection = await pool.getConnection();
     await connection.beginTransaction();
     transactionStarted = true;
+    const [costCenters] = await connection.query(
+      `SELECT cc.id
+         FROM cost_centers cc
+        WHERE cc.id = ?
+          AND (
+            cc.id = 1
+            OR EXISTS (
+              SELECT 1
+                FROM cost_center_user ccu
+               WHERE ccu.cost_center_id = cc.id
+                 AND ccu.user_id = ?
+            )
+          )
+        LIMIT 1`,
+      [validated.costCenterId, request.user.id],
+    );
+    if (!costCenters.length) {
+      return await reject(422, {
+        status: 'error',
+        message: 'Centro de custos inválido ou não autorizado.',
+        errors: { cost_center_id: ['Selecione um centro de custos que esteja autorizado a utilizar.'] },
+      });
+    }
+
     const itemCheck = await checkRequestedStock(
       connection, validated.items, itemEntity, dates,
       validated.startDate, validated.endDate, 'Item', peerContext,
