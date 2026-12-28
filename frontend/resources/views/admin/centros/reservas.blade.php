@@ -35,6 +35,22 @@
     </div>
     @endif
     <div class="container-fluid">
+        <div class="card card-outline card-secondary">
+            <div class="card-body">
+                <form action="{{ route('centro.exportar', $id) }}" method="POST" class="form-inline">
+                    @csrf
+                    <label for="data_inicio" class="mr-2">De</label>
+                    <input type="date" id="data_inicio" name="data_inicio" class="form-control mr-3"
+                        value="{{ old('data_inicio') }}" required>
+                    <label for="data_fim" class="mr-2">Até</label>
+                    <input type="date" id="data_fim" name="data_fim" class="form-control mr-3"
+                        value="{{ old('data_fim') }}" required>
+                    <button type="submit" class="btn btn-primary">Exportar resumo (PDF)</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="container-fluid">
         <div class="card card-dark card-outline">
             <div class="card-header">
                 <h3 class="card-title">

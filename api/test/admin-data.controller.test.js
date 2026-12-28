@@ -410,3 +410,102 @@ test('reservas do centro devolvem 404 se não existir e 422 para id inválido, s
   }
   assert.equal(statements.length, 1);
 });
+
+test('resumo do centro filtra por centro e período e calcula totais sem pendentes, recusadas e canceladas', async (t) => {
+  const calls = [];
+  installQuery(t, async (sql, params) => {
+    calls.push({ sql, params });
+    if (sql.startsWith('SELECT id, name, active FROM cost_centers')) return [[{ id: 4, name: 'ESTG', active: 0 }]];
+    return [[
+      { id: 1, cost: '10.10', is_paid: 1, reserve_state_id: 5, user_name: 'Ana', reserve_state_description: 'Concluída' },
+      { id: 2, cost: '20.20', is_paid: 0, reserve_state_id: 2, user_name: 'Rui', reserve_state_description: 'Autorizada' },
+      { id: 3, cost: '0.10', is_paid: 0, reserve_state_id: 7, user_name: 'Rui', reserve_state_description: 'Entregue' },
+      { id: 4, cost: '15.00', is_paid: 0, reserve_state_id: 1, user_name: 'Eva', reserve_state_description: 'Pendente' },
+      { id: 5, cost: '0', is_paid: 0, reserve_state_id: 3, user_name: 'Eva', reserve_state_description: 'Não Autorizada' },
+      { id: 6, cost: '0', is_paid: 0, reserve_state_id: 10, user_name: 'Eva', reserve_state_description: 'Cancelada' },
+    ]];
+  });
+  const response = createResponse();
+
+  await controller.obterResumoCentroCusto({
+    params: { id: '4' },
+    query: { start_date: '2026-12-01', end_date: '2026-12-31' },
+  }, response);
+
+  assert.equal(response.statusCode, 200);
+  const query = calls.find((c) => c.sql.includes('FROM reserves r'));
+  assert.match(query.sql, /WHERE r\.cost_center_id = \?/);
+  assert.match(query.sql, /DATE\(r\.start_date\) BETWEEN \? AND \?/);
+  assert.deepEqual(query.params, [4, '2026-12-01', '2026-12-31']);
+  assert.deepEqual(response.body.data.centro, { id: 4, name: 'ESTG', active: 0 });
+  assert.deepEqual(response.body.data.totais, {
+    reservas: 6,
+    contabilizadas: 3,
+    custo_total: 30.4,
+    pago: 10.1,
+    por_pagar: 20.3,
+    pendentes: 1,
+    nao_autorizadas: 1,
+    canceladas: 1,
+  });
+  assert.deepEqual(
+    response.body.data.reserves.map((r) => r.conta_para_totais),
+    [true, true, true, false, false, false],
+  );
+  assert.deepEqual(response.body.data.reserves[0].user, { name: 'Ana' });
+});
+
+test('resumo de período sem reservas devolve totais a zero', async (t) => {
+  installQuery(t, async (sql) => {
+    if (sql.startsWith('SELECT id, name, active FROM cost_centers')) return [[{ id: 4, name: 'ESTG', active: 1 }]];
+    return [[]];
+  });
+  const response = createResponse();
+
+  await controller.obterResumoCentroCusto({
+    params: { id: '4' },
+    query: { start_date: '2026-01-01', end_date: '2026-01-31' },
+  }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.body.data.reserves, []);
+  assert.equal(response.body.data.totais.reservas, 0);
+  assert.equal(response.body.data.totais.custo_total, 0);
+  assert.equal(response.body.data.totais.por_pagar, 0);
+});
+
+test('resumo recusa datas inválidas ou trocadas e centro inexistente', async (t) => {
+  const statements = [];
+  installQuery(t, async (sql) => {
+    statements.push(sql);
+    return [[]];
+  });
+
+  const invalidQueries = [
+    {},
+    { start_date: '2026-12-01' },
+    { start_date: '2026-12-31', end_date: '2026-12-01' },
+    { start_date: '2026-02-30', end_date: '2026-03-01' },
+    { start_date: '01/12/2026', end_date: '31/12/2026' },
+  ];
+  for (const query of invalidQueries) {
+    const response = createResponse();
+    await controller.obterResumoCentroCusto({ params: { id: '4' }, query }, response);
+    assert.equal(response.statusCode, 422, JSON.stringify(query));
+  }
+  const badId = createResponse();
+  await controller.obterResumoCentroCusto({
+    params: { id: 'abc' },
+    query: { start_date: '2026-12-01', end_date: '2026-12-31' },
+  }, badId);
+  assert.equal(badId.statusCode, 422);
+  assert.equal(statements.length, 0);
+
+  const missing = createResponse();
+  await controller.obterResumoCentroCusto({
+    params: { id: '99' },
+    query: { start_date: '2026-12-01', end_date: '2026-12-31' },
+  }, missing);
+  assert.equal(missing.statusCode, 404);
+  assert.equal(statements.length, 1);
+});

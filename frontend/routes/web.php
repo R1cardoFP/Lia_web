@@ -140,6 +140,7 @@ Route::middleware('auth')->group(function () {
         Route::prefix('/centros')->group(function () {
             Route::get('/', [CentroCustoController::class, 'index'])->name('centro.index');
             Route::get('/reservas/{id}', [CentroCustoController::class, 'reservas'])->name('centro.reservas');
+            Route::post('/{id}/exportar', [CentroCustoController::class, 'exportar'])->name('centro.exportar');
             Route::get('/pagar/{id}', [CentroCustoController::class, 'pagar'])->name('centro.pagar');
             Route::get('/create', [CentroCustoController::class, 'create'])->name('centro.create');
             Route::post('/store', [CentroCustoController::class, 'store'])->name('centro.store');

@@ -383,6 +383,94 @@ async function obterReservasCentroCusto(request, response) {
   }
 }
 
+// Pendente (custo por calcular), Não Autorizada e Cancelada não contam para os totais do centro.
+const ESTADOS_FORA_DOS_TOTAIS = { pendentes: 1, nao_autorizadas: 3, canceladas: 10 };
+
+function dataValida(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+async function obterResumoCentroCusto(request, response) {
+  const id = Number(request.params.id);
+  const { start_date: startDate, end_date: endDate } = request.query || {};
+  if (!Number.isSafeInteger(id) || id < 1) return respondError(response, 422, 'Centro de custo inválido.');
+  if (!dataValida(startDate) || !dataValida(endDate) || startDate > endDate) {
+    return respondError(response, 422, 'O intervalo de datas é inválido.', {
+      start_date: ['Indique um período válido.'],
+    });
+  }
+
+  try {
+    const [centros] = await pool.query(
+      'SELECT id, name, active FROM cost_centers WHERE id = ? LIMIT 1',
+      [id],
+    );
+    if (!centros[0]) return respondError(response, 404, 'Centro de custo não encontrado.');
+
+    const [reservas] = await pool.query(
+      `SELECT r.id, r.description, r.start_date, r.end_date, r.cost, r.is_paid, r.reserve_state_id,
+              u.name AS user_name, rs.description AS reserve_state_description
+         FROM reserves r
+         LEFT JOIN users u ON u.id = r.user_id
+         LEFT JOIN reserve_states rs ON rs.id = r.reserve_state_id
+        WHERE r.cost_center_id = ?
+          AND DATE(r.start_date) BETWEEN ? AND ?
+        ORDER BY r.start_date ASC, r.id ASC`,
+      [id, startDate, endDate],
+    );
+
+    const estadosExcluidos = Object.values(ESTADOS_FORA_DOS_TOTAIS);
+    const totais = {
+      reservas: reservas.length,
+      contabilizadas: 0,
+      custo_total: 0,
+      pago: 0,
+      por_pagar: 0,
+      pendentes: 0,
+      nao_autorizadas: 0,
+      canceladas: 0,
+    };
+    let custoCentimos = 0;
+    let pagoCentimos = 0;
+    for (const reserva of reservas) {
+      const estado = Number(reserva.reserve_state_id);
+      const chaveExcluida = Object.keys(ESTADOS_FORA_DOS_TOTAIS)
+        .find((chave) => ESTADOS_FORA_DOS_TOTAIS[chave] === estado);
+      if (chaveExcluida) {
+        totais[chaveExcluida] += 1;
+        continue;
+      }
+      const centimos = Math.round(Number(reserva.cost || 0) * 100);
+      totais.contabilizadas += 1;
+      custoCentimos += centimos;
+      if (Number(reserva.is_paid) === 1) pagoCentimos += centimos;
+    }
+    totais.custo_total = custoCentimos / 100;
+    totais.pago = pagoCentimos / 100;
+    totais.por_pagar = (custoCentimos - pagoCentimos) / 100;
+
+    return response.json({
+      status: 'success',
+      data: {
+        centro: centros[0],
+        periodo: { start_date: startDate, end_date: endDate },
+        reserves: reservas.map(({ user_name: userName, reserve_state_description: stateDescription, ...reserve }) => ({
+          ...reserve,
+          conta_para_totais: !estadosExcluidos.includes(Number(reserve.reserve_state_id)),
+          user: { name: userName },
+          reserveState: { description: stateDescription },
+        })),
+        totais,
+      },
+    });
+  } catch (error) {
+    console.error(error);
+    return respondError(response, 500, 'Erro ao gerar o resumo do centro de custo.');
+  }
+}
+
 async function listarUtilizadores(_request, response) {
   try {
     const [users] = await pool.query('SELECT * FROM users ORDER BY id ASC');
@@ -631,6 +719,7 @@ module.exports = {
   eliminarCentroCusto,
   reativarCentroCusto,
   obterReservasCentroCusto,
+  obterResumoCentroCusto,
   listarUtilizadores,
   obterUtilizador,
   atualizarTipoUtilizador,
