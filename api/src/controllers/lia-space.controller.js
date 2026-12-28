@@ -70,7 +70,7 @@ async function obterPosto(request, response) {
       }
     }
 
-    const [costCenters] = await pool.query('SELECT id, name FROM cost_centers');
+    const [costCenters] = await pool.query('SELECT id, name FROM cost_centers WHERE active = 1');
     const [bolseiroUsers] = await pool.query(
       'SELECT id, name, email FROM users WHERE user_type_id = 5',
     );
@@ -289,7 +289,7 @@ async function criarReservaEspaco(request, response) {
     }
 
     const [costCenters] = await connection.query(
-      'SELECT * FROM cost_centers WHERE id = ? LIMIT 1',
+      'SELECT * FROM cost_centers WHERE id = ? AND active = 1 LIMIT 1',
       [costCenterId],
     );
     const costCenter = costCenters[0];

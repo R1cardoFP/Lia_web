@@ -128,7 +128,9 @@ async function eliminarCategoria(request, response) {
 
 async function listarCentrosCusto(_request, response) {
   try {
-    const [centros] = await pool.query('SELECT id, name, total_cost, total_debt FROM cost_centers ORDER BY id ASC');
+    const [centros] = await pool.query(
+      'SELECT id, name, total_cost, total_debt, active FROM cost_centers ORDER BY id ASC',
+    );
     const [costCenterUsers] = await pool.query('SELECT id, cost_center_id, user_id FROM cost_center_user');
     const [users] = await pool.query(
       'SELECT id, name, email, n_aluno, curso, tipo_user, user_type_id, user_status_id, phone, image FROM users',
@@ -157,8 +159,10 @@ async function listarUtilizadoresCentro(_request, response) {
 
 async function criarCentroCusto(request, response) {
   const { name, user_id: userId } = request.body;
-  if (typeof name !== 'string' || !name.trim()) {
-    return respondError(response, 422, 'O Centro deve ter um nome', { name: ['O Centro deve ter um nome'] });
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 255) {
+    return respondError(response, 422, 'O nome do centro deve ter entre 1 e 255 caracteres.', {
+      name: ['O nome do centro deve ter entre 1 e 255 caracteres.'],
+    });
   }
   if (userId == null || !/^\d+$/.test(String(userId))) {
     return respondError(response, 422, 'Selecione um responsável válido.', { user_id: ['Selecione um responsável válido.'] });
@@ -192,6 +196,85 @@ async function criarCentroCusto(request, response) {
   }
 }
 
+async function atualizarCentroCusto(request, response) {
+  const id = Number(request.params.id);
+  const { name, user_ids: rawUserIds } = request.body || {};
+  if (!Number.isSafeInteger(id) || id < 1) {
+    return respondError(response, 422, 'Centro de custo inválido.');
+  }
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 255) {
+    return respondError(response, 422, 'O nome do centro deve ter entre 1 e 255 caracteres.', {
+      name: ['O nome do centro deve ter entre 1 e 255 caracteres.'],
+    });
+  }
+  if (id === 1 && Object.prototype.hasOwnProperty.call(request.body || {}, 'user_ids')) {
+    return respondError(response, 409, 'As autorizações do centro de custo padrão não podem ser alteradas.');
+  }
+
+  const userIds = rawUserIds ?? [];
+  if (!Array.isArray(userIds) || userIds.some((userId) =>
+    !/^[1-9]\d*$/.test(String(userId)) || !Number.isSafeInteger(Number(userId)))) {
+    return respondError(response, 422, 'Lista de utilizadores autorizados inválida.', {
+      user_ids: ['Selecione utilizadores válidos.'],
+    });
+  }
+  const normalizedUserIds = userIds.map(Number);
+  if (new Set(normalizedUserIds).size !== normalizedUserIds.length) {
+    return respondError(response, 422, 'A lista contém utilizadores repetidos.', {
+      user_ids: ['Não repita utilizadores.'],
+    });
+  }
+
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const [centros] = await connection.query(
+      'SELECT id FROM cost_centers WHERE id = ? FOR UPDATE',
+      [id],
+    );
+    if (!centros[0]) {
+      await connection.rollback();
+      return respondError(response, 404, 'Centro de custo não encontrado.');
+    }
+
+    if (normalizedUserIds.length) {
+      const [users] = await connection.query(
+        'SELECT id FROM users WHERE id IN (?)',
+        [normalizedUserIds],
+      );
+      if (users.length !== normalizedUserIds.length) {
+        await connection.rollback();
+        return respondError(response, 422, 'Um ou mais utilizadores selecionados não existem.', {
+          user_ids: ['Selecione utilizadores válidos.'],
+        });
+      }
+    }
+
+    await connection.query(
+      'UPDATE cost_centers SET name = ?, updated_at = NOW() WHERE id = ?',
+      [name.trim(), id],
+    );
+    if (id !== 1) {
+      await connection.query('DELETE FROM cost_center_user WHERE cost_center_id = ?', [id]);
+      for (const userId of normalizedUserIds) {
+        await connection.query(
+          'INSERT INTO cost_center_user (cost_center_id, user_id) VALUES (?, ?)',
+          [id, userId],
+        );
+      }
+    }
+    await connection.commit();
+    return response.json({ status: 'success' });
+  } catch (error) {
+    if (connection) await connection.rollback();
+    console.error(error);
+    return respondError(response, 500, 'Erro ao atualizar centro de custo.');
+  } finally {
+    if (connection) connection.release();
+  }
+}
+
 async function pagarCentroCusto(request, response) {
   try {
     const [centros] = await pool.query('SELECT id FROM cost_centers WHERE id = ? LIMIT 1', [request.params.id]);
@@ -207,57 +290,56 @@ async function pagarCentroCusto(request, response) {
   }
 }
 
-async function eliminarCentroCusto(request, response) {
+async function definirEstadoCentroCusto(request, response, active) {
   const id = Number(request.params.id);
-  if (id === 1) return respondError(response, 409, 'Não é possível eliminar este centro!');
-  if (!Number.isInteger(id) || id < 1) return respondError(response, 422, 'Centro de custo inválido.');
+  if (!Number.isSafeInteger(id) || id < 1) return respondError(response, 422, 'Centro de custo inválido.');
+  if (id === 1 && !active) return respondError(response, 409, 'Não é possível desativar este centro!');
 
-  let connection;
   try {
-    connection = await pool.getConnection();
-    await connection.beginTransaction();
-    const [centros] = await connection.query(
-      'SELECT id, total_cost, total_debt FROM cost_centers WHERE id = ? FOR UPDATE',
-      [id],
+    const [centros] = await pool.query('SELECT id FROM cost_centers WHERE id = ? LIMIT 1', [id]);
+    if (!centros[0]) return respondError(response, 404, 'Centro de custo não encontrado.');
+    await pool.query(
+      'UPDATE cost_centers SET active = ?, updated_at = NOW() WHERE id = ?',
+      [active ? 1 : 0, id],
     );
-    if (!centros[0]) {
-      await connection.rollback();
-      return respondError(response, 404, 'Centro de custo não encontrado.');
-    }
-    const [defaultCenters] = await connection.query(
-      'SELECT id FROM cost_centers WHERE id = 1 FOR UPDATE',
-    );
-    if (!defaultCenters[0]) {
-      await connection.rollback();
-      return respondError(response, 500, 'O centro de custo padrão não existe.');
-    }
-    await connection.query('UPDATE reserves SET cost_center_id = 1 WHERE cost_center_id = ?', [id]);
-    await connection.query(
-      `UPDATE cost_centers
-          SET total_cost = total_cost + ?, total_debt = total_debt + ?, updated_at = NOW()
-        WHERE id = 1`,
-      [centros[0].total_cost, centros[0].total_debt],
-    );
-    await connection.query('DELETE FROM cost_center_user WHERE cost_center_id = ?', [id]);
-    await connection.query('DELETE FROM cost_centers WHERE id = ?', [id]);
-    await connection.commit();
     return response.json({ status: 'success' });
   } catch (error) {
-    if (connection) await connection.rollback();
     console.error(error);
-    return respondError(response, 500, 'Erro ao eliminar centro de custo.');
-  } finally {
-    if (connection) connection.release();
+    return respondError(
+      response,
+      500,
+      active ? 'Erro ao reativar centro de custo.' : 'Erro ao desativar centro de custo.',
+    );
   }
 }
 
+async function eliminarCentroCusto(request, response) {
+  return definirEstadoCentroCusto(request, response, false);
+}
+
+async function reativarCentroCusto(request, response) {
+  return definirEstadoCentroCusto(request, response, true);
+}
+
 async function obterReservasCentroCusto(request, response) {
+  const id = Number(request.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return respondError(response, 422, 'Centro de custo inválido.');
+
   try {
+    const [centros] = await pool.query(
+      'SELECT id, name, active FROM cost_centers WHERE id = ? LIMIT 1',
+      [id],
+    );
+    if (!centros[0]) return respondError(response, 404, 'Centro de custo não encontrado.');
+
     const [reservas] = await pool.query(
       `SELECT r.*, u.name AS user_name, rs.description AS reserve_state_description
          FROM reserves r
          LEFT JOIN users u ON u.id = r.user_id
-         LEFT JOIN reserve_states rs ON rs.id = r.reserve_state_id`,
+         LEFT JOIN reserve_states rs ON rs.id = r.reserve_state_id
+        WHERE r.cost_center_id = ?
+        ORDER BY r.start_date DESC, r.id DESC`,
+      [id],
     );
     const [itens] = await pool.query(
       `SELECT i.nome AS nome, COUNT(*) AS total
@@ -286,6 +368,7 @@ async function obterReservasCentroCusto(request, response) {
     return response.json({
       status: 'success',
       data: {
+        centro: centros[0],
         reserves: reservas.map(({ user_name: userName, reserve_state_description: stateDescription, ...reserve }) => ({
           ...reserve,
           user: { name: userName },
@@ -297,6 +380,94 @@ async function obterReservasCentroCusto(request, response) {
   } catch (error) {
     console.error(error);
     return respondError(response, 500, 'Erro ao carregar reservas do centro de custo.');
+  }
+}
+
+// Pendente (custo por calcular), Não Autorizada e Cancelada não contam para os totais do centro.
+const ESTADOS_FORA_DOS_TOTAIS = { pendentes: 1, nao_autorizadas: 3, canceladas: 10 };
+
+function dataValida(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+async function obterResumoCentroCusto(request, response) {
+  const id = Number(request.params.id);
+  const { start_date: startDate, end_date: endDate } = request.query || {};
+  if (!Number.isSafeInteger(id) || id < 1) return respondError(response, 422, 'Centro de custo inválido.');
+  if (!dataValida(startDate) || !dataValida(endDate) || startDate > endDate) {
+    return respondError(response, 422, 'O intervalo de datas é inválido.', {
+      start_date: ['Indique um período válido.'],
+    });
+  }
+
+  try {
+    const [centros] = await pool.query(
+      'SELECT id, name, active FROM cost_centers WHERE id = ? LIMIT 1',
+      [id],
+    );
+    if (!centros[0]) return respondError(response, 404, 'Centro de custo não encontrado.');
+
+    const [reservas] = await pool.query(
+      `SELECT r.id, r.description, r.start_date, r.end_date, r.cost, r.is_paid, r.reserve_state_id,
+              u.name AS user_name, rs.description AS reserve_state_description
+         FROM reserves r
+         LEFT JOIN users u ON u.id = r.user_id
+         LEFT JOIN reserve_states rs ON rs.id = r.reserve_state_id
+        WHERE r.cost_center_id = ?
+          AND DATE(r.start_date) BETWEEN ? AND ?
+        ORDER BY r.start_date ASC, r.id ASC`,
+      [id, startDate, endDate],
+    );
+
+    const estadosExcluidos = Object.values(ESTADOS_FORA_DOS_TOTAIS);
+    const totais = {
+      reservas: reservas.length,
+      contabilizadas: 0,
+      custo_total: 0,
+      pago: 0,
+      por_pagar: 0,
+      pendentes: 0,
+      nao_autorizadas: 0,
+      canceladas: 0,
+    };
+    let custoCentimos = 0;
+    let pagoCentimos = 0;
+    for (const reserva of reservas) {
+      const estado = Number(reserva.reserve_state_id);
+      const chaveExcluida = Object.keys(ESTADOS_FORA_DOS_TOTAIS)
+        .find((chave) => ESTADOS_FORA_DOS_TOTAIS[chave] === estado);
+      if (chaveExcluida) {
+        totais[chaveExcluida] += 1;
+        continue;
+      }
+      const centimos = Math.round(Number(reserva.cost || 0) * 100);
+      totais.contabilizadas += 1;
+      custoCentimos += centimos;
+      if (Number(reserva.is_paid) === 1) pagoCentimos += centimos;
+    }
+    totais.custo_total = custoCentimos / 100;
+    totais.pago = pagoCentimos / 100;
+    totais.por_pagar = (custoCentimos - pagoCentimos) / 100;
+
+    return response.json({
+      status: 'success',
+      data: {
+        centro: centros[0],
+        periodo: { start_date: startDate, end_date: endDate },
+        reserves: reservas.map(({ user_name: userName, reserve_state_description: stateDescription, ...reserve }) => ({
+          ...reserve,
+          conta_para_totais: !estadosExcluidos.includes(Number(reserve.reserve_state_id)),
+          user: { name: userName },
+          reserveState: { description: stateDescription },
+        })),
+        totais,
+      },
+    });
+  } catch (error) {
+    console.error(error);
+    return respondError(response, 500, 'Erro ao gerar o resumo do centro de custo.');
   }
 }
 
@@ -543,9 +714,12 @@ module.exports = {
   listarCentrosCusto,
   listarUtilizadoresCentro,
   criarCentroCusto,
+  atualizarCentroCusto,
   pagarCentroCusto,
   eliminarCentroCusto,
+  reativarCentroCusto,
   obterReservasCentroCusto,
+  obterResumoCentroCusto,
   listarUtilizadores,
   obterUtilizador,
   atualizarTipoUtilizador,

@@ -140,10 +140,14 @@ Route::middleware('auth')->group(function () {
         Route::prefix('/centros')->group(function () {
             Route::get('/', [CentroCustoController::class, 'index'])->name('centro.index');
             Route::get('/reservas/{id}', [CentroCustoController::class, 'reservas'])->name('centro.reservas');
+            Route::post('/{id}/exportar', [CentroCustoController::class, 'exportar'])->name('centro.exportar');
             Route::get('/pagar/{id}', [CentroCustoController::class, 'pagar'])->name('centro.pagar');
             Route::get('/create', [CentroCustoController::class, 'create'])->name('centro.create');
             Route::post('/store', [CentroCustoController::class, 'store'])->name('centro.store');
-            Route::get('/{id}', [CentroCustoController::class, 'destroy'])->name('centro.destroy');
+            Route::get('/{id}/edit', [CentroCustoController::class, 'edit'])->name('centro.edit');
+            Route::put('/{id}', [CentroCustoController::class, 'update'])->name('centro.update');
+            Route::put('/{id}/activate', [CentroCustoController::class, 'activate'])->name('centro.activate');
+            Route::delete('/{id}', [CentroCustoController::class, 'destroy'])->name('centro.destroy');
         });
 
         Route::prefix('/lia-space')->group(function () {

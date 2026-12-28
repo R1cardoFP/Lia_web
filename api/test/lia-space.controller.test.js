@@ -5,6 +5,7 @@ const {
   verificarDisponibilidade,
   listarReservasEspaco,
   criarPosto,
+  criarReservaEspaco,
 } = require('../src/controllers/lia-space.controller');
 
 function createResponse() {
@@ -107,4 +108,37 @@ test('criarPosto bloqueia item já associado a outro posto', async (t) => {
 
   assert.equal(response.statusCode, 422);
   assert.equal(rolledBack, true);
+});
+
+test('criarReservaEspaco recusa centro de custo inativo com a mensagem existente', async (t) => {
+  const statements = [];
+  let rolledBack = false;
+  const connection = {
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => { rolledBack = true; },
+    release: () => {},
+    query: async (sql) => {
+      statements.push(sql);
+      if (sql.includes('FROM lia_spaces')) return [[{ id: 4 }]];
+      if (sql.includes('FROM users')) return [[{ id: 7 }]];
+      if (sql.includes('FROM cost_centers')) return [[]];
+      return [{ insertId: 1 }];
+    },
+  };
+  const originalGetConnection = pool.getConnection;
+  pool.getConnection = async () => connection;
+  t.after(() => { pool.getConnection = originalGetConnection; });
+  const response = createResponse();
+
+  await criarReservaEspaco({
+    params: { spaceId: '4' },
+    body: { description: 'Reserva', cost_center_id: 3, occupant_id: 7 },
+  }, response);
+
+  assert.equal(response.statusCode, 422);
+  assert.equal(response.body.message, 'Centro de custo inválido.');
+  assert.equal(rolledBack, true);
+  assert.ok(statements.some((sql) => sql.includes('FROM cost_centers') && sql.includes('active = 1')));
+  assert.ok(!statements.some((sql) => sql.startsWith('INSERT INTO space_reserves')));
 });
