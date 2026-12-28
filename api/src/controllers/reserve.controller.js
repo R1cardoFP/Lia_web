@@ -191,14 +191,17 @@ async function createReservation(request, response) {
   if (!/^\d{9}$/.test(String(user.phone ?? '').trim())) {
     profileErrors.phone = ['O telemóvel deve ter exatamente 9 dígitos.'];
   }
-  if (typeof user.curso !== 'string' || user.curso.trim() === '') {
-    profileErrors.curso = ['Indique o curso no seu perfil.'];
-  }
-  if (String(user.n_aluno ?? '').trim() === '') {
-    profileErrors.n_aluno = ['Indique o número de aluno ou a identificação docente no seu perfil.'];
-  }
-  if (!['1', '2', '3', '4'].includes(String(user.tipo_user ?? ''))) {
+  const userType = String(user.tipo_user ?? '').trim();
+  if (!['1', '2', '3', '4'].includes(userType)) {
     profileErrors.tipo_user = ['Indique o tipo de utilizador no seu perfil.'];
+  }
+  if (userType === '1') {
+    if (typeof user.curso !== 'string' || user.curso.trim() === '') {
+      profileErrors.curso = ['Indique o curso no seu perfil.'];
+    }
+    if (String(user.n_aluno ?? '').trim() === '') {
+      profileErrors.n_aluno = ['Indique o número de aluno no seu perfil.'];
+    }
   }
   if (Number(user.user_type_id) === 6) {
     profileErrors.profile = ['O perfil ainda não está completo.'];

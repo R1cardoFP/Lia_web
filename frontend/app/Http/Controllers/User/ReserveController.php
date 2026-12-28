@@ -380,12 +380,12 @@ class ReserveController extends Controller
         $phone = trim((string) ($user->phone ?? ''));
         $course = trim((string) ($user->curso ?? ''));
         $identifier = trim((string) ($user->n_aluno ?? ''));
-        $userType = (string) ($user->tipo_user ?? '');
+        $userType = trim((string) ($user->tipo_user ?? ''));
+        $requiresStudentFields = $userType === '1';
 
         return preg_match('/^\d{9}$/', $phone) === 1
-            && $course !== ''
-            && $identifier !== ''
             && in_array($userType, ['1', '2', '3', '4'], true)
+            && (!$requiresStudentFields || ($course !== '' && $identifier !== ''))
             && (int) $user->user_type_id !== 6;
     }
 

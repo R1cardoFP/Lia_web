@@ -133,6 +133,29 @@ test('rejects reservations for accounts with incomplete profiles', async (t) => 
   assert.ok(!calls.some((call) => call.sql === 'BEGIN'));
 });
 
+test('permite criar reserva a docentes e funcionários sem curso nem número de aluno', async (t) => {
+  const calls = installConnection(t);
+  stubNotification(t);
+  const response = createResponse();
+
+  await createReservation({
+    body: requestBody,
+    user: {
+      id: 18,
+      name: 'Docente IPVC',
+      user_type_id: 4,
+      tipo_user: 2,
+      phone: '912345678',
+      curso: null,
+      n_aluno: null,
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.body.status, 'success');
+  assert.ok(calls.some((call) => call.sql === 'COMMIT'));
+});
+
 test('guarda os preços diários de item e kit e calcula o total em cêntimos', async (t) => {
   const calls = installConnection(t, {
     products: {
