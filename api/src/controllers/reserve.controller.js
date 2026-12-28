@@ -1,7 +1,9 @@
 const pool = require('../config/database.config');
 const reservationNotificationService = require('../services/reservation-notification.service');
-
-const ESTADOS_RESERVA_BLOQUEANTES = [1, 2, 4, 7];
+const {
+  calcularDisponibilidadeItem,
+  calcularDisponibilidadeKit,
+} = require('../services/shared-stock.service');
 
 function isInteger(value) {
   return (typeof value === 'number' && Number.isInteger(value)) ||
@@ -34,22 +36,22 @@ function buildReservationDates(startDate, endDate, cyclicId) {
 function normalizeLines(value, field, errors) {
   if (value == null) return [];
   if (!Array.isArray(value)) {
-    errors[field] = ['The field must be an array.'];
+    errors[field] = ['A lista de equipamentos selecionados é inválida.'];
     return [];
   }
 
   const lines = [];
   value.forEach((line, index) => {
     if (!line || typeof line !== 'object' || Array.isArray(line)) {
-      errors[`${field}.${index}.id`] = ['The selected item is invalid.'];
+      errors[`${field}.${index}.id`] = ['O equipamento selecionado é inválido.'];
       return;
     }
 
     const id = line.id;
     const quantity = line.quantity;
-    if (!isInteger(id)) errors[`${field}.${index}.id`] = ['The ID must be an integer.'];
+    if (!isInteger(id)) errors[`${field}.${index}.id`] = ['O identificador do equipamento deve ser um número inteiro.'];
     if (!isInteger(quantity) || Number(quantity) < 1) {
-      errors[`${field}.${index}.quantity`] = ['The quantity must be an integer of at least 1.'];
+      errors[`${field}.${index}.quantity`] = ['A quantidade deve ser um número inteiro igual ou superior a 1.'];
     }
     if (isInteger(id) && isInteger(quantity) && Number(quantity) >= 1) {
       lines.push({ id: Number(id), quantity: Number(quantity) });
@@ -75,15 +77,15 @@ function validateRequest(body) {
   const cyclicId = body.ciclica_id;
 
   if (typeof description !== 'string' || description.trim().length === 0) {
-    errors.description = ['The description field is required and must be a string.'];
+    errors.description = ['O motivo da requisição é obrigatório.'];
   }
-  if (!startDate) errors.start_date = ['The start date is not a valid date.'];
-  if (!endDate) errors.end_date = ['The end date is not a valid date.'];
+  if (!startDate) errors.start_date = ['A data de início não é válida.'];
+  if (!endDate) errors.end_date = ['A data de fim não é válida.'];
   if (startDate && endDate && endDate < startDate) {
-    errors.end_date = ['The end date must be a date after or equal to start date.'];
+    errors.end_date = ['A data de fim deve ser igual ou posterior à data de início.'];
   }
-  if (!isInteger(costCenterId)) errors.cost_center_id = ['The cost center ID must be an integer.'];
-  if (!isInteger(cyclicId)) errors.ciclica_id = ['The cyclic ID must be an integer.'];
+  if (!isInteger(costCenterId)) errors.cost_center_id = ['Selecione um centro de custos válido.'];
+  if (!isInteger(cyclicId)) errors.ciclica_id = ['Selecione uma periodicidade válida.'];
 
   const items = normalizeLines(body.items, 'items', errors);
   const kits = normalizeLines(body.kits, 'kits', errors);
@@ -100,35 +102,9 @@ function validateRequest(body) {
   };
 }
 
-function activeOnDate(reservation, date, weekday) {
-  const startDate = String(reservation.start_date).slice(0, 10);
-  const endDate = String(reservation.end_date).slice(0, 10);
-  if (date < startDate || date > endDate) return false;
-  return reservation.ciclica_id == null || Number(reservation.ciclica_id) === 1 ||
-    weekday === Number(reservation.ciclica_id) - 2;
-}
-
-async function getStockAndReservations(connection, entity, entityId, startDate, endDate) {
-  const [availableUnits] = await connection.query(
-    `SELECT unity.id
-       FROM \`${entity.unitTable}\` unity
-      WHERE unity.\`${entity.foreignKey}\` = ? AND unity.\`${entity.stateColumn}\` = 1
-      FOR UPDATE`,
-    [entityId],
-  );
-  const [reservations] = await connection.query(
-    `SELECT r.start_date, r.end_date, pivot.quantity, r.ciclica_id
-       FROM \`${entity.pivotTable}\` pivot
-       INNER JOIN reserves r ON pivot.reserve_id = r.id
-      WHERE pivot.\`${entity.foreignKey}\` = ?
-        AND r.reserve_state_id IN (?, ?, ?, ?)
-        AND r.start_date <= ? AND r.end_date >= ?`,
-    [entityId, ...ESTADOS_RESERVA_BLOQUEANTES, endDate, startDate],
-  );
-  return { totalStock: availableUnits.length, reservations };
-}
-
-async function checkRequestedStock(connection, lines, entity, dates, startDate, endDate, typeLabel) {
+async function checkRequestedStock(
+  connection, lines, entity, dates, startDate, endDate, typeLabel, peerContext = {},
+) {
   let totalCostCents = 0;
   for (const line of lines) {
     const [products] = await connection.query(
@@ -147,15 +123,38 @@ async function checkRequestedStock(connection, lines, entity, dates, startDate, 
       };
     }
 
-    const { totalStock, reservations } = await getStockAndReservations(
-      connection, entity, line.id, startDate, endDate,
-    );
-    let minimumAvailable = totalStock;
-    for (const { date, weekday } of dates) {
-      const occupied = reservations.reduce((total, reservation) =>
-        total + (activeOnDate(reservation, date, weekday) ? Number(reservation.quantity) : 0), 0);
-      minimumAvailable = Math.min(minimumAvailable, totalStock - occupied);
-    }
+    const availability = typeLabel === 'Item'
+      ? await calcularDisponibilidadeItem(
+        connection,
+        line.id,
+        0,
+        dates,
+        startDate,
+        endDate,
+        {
+          forUpdate: true,
+          strictUnits: true,
+          extraKitsByKitId: peerContext.requestedKitsByKitId,
+        },
+      )
+      : await calcularDisponibilidadeKit(
+        connection,
+        line.id,
+        0,
+        dates,
+        startDate,
+        endDate,
+        {
+          forUpdate: true,
+          strictUnits: true,
+          extraItemsByItemId: peerContext.requestedItemsByItemId,
+          extraKitsByKitId: new Map(
+            [...(peerContext.requestedKitsByKitId ?? new Map()).entries()]
+              .filter(([kitId]) => Number(kitId) !== Number(line.id)),
+          ),
+        },
+      );
+    const minimumAvailable = availability.minimumAvailable;
 
     if (line.quantity > minimumAvailable) {
       const displayName = typeLabel === 'Item' ? 'O item' : 'O kit';
@@ -191,14 +190,21 @@ async function createReservation(request, response) {
   if (!/^\d{9}$/.test(String(user.phone ?? '').trim())) {
     profileErrors.phone = ['O telemóvel deve ter exatamente 9 dígitos.'];
   }
-  if (typeof user.curso !== 'string' || user.curso.trim() === '') {
-    profileErrors.curso = ['Indique o curso no seu perfil.'];
-  }
-  if (String(user.n_aluno ?? '').trim() === '') {
-    profileErrors.n_aluno = ['Indique o número de aluno ou a identificação docente no seu perfil.'];
-  }
-  if (!['1', '2', '3', '4'].includes(String(user.tipo_user ?? ''))) {
+  const userType = String(user.tipo_user ?? '').trim();
+  const hasCourse = typeof user.curso === 'string' && user.curso.trim() !== '';
+  const hasStudentNumber = String(user.n_aluno ?? '').trim() !== '';
+  const validExplicitType = ['1', '2', '3', '4'].includes(userType);
+  // Na app móvel tipo_user pode não existir, sendo aceite quando curso e número estão preenchidos
+  if (!validExplicitType && !(userType === '' && hasCourse && hasStudentNumber)) {
     profileErrors.tipo_user = ['Indique o tipo de utilizador no seu perfil.'];
+  }
+  if (userType === '1' || (userType === '' && (!hasCourse || !hasStudentNumber))) {
+    if (!hasCourse) {
+      profileErrors.curso = ['Indique o curso no seu perfil.'];
+    }
+    if (!hasStudentNumber) {
+      profileErrors.n_aluno = ['Indique o número de aluno no seu perfil.'];
+    }
   }
   if (Number(user.user_type_id) === 6) {
     profileErrors.profile = ['O perfil ainda não está completo.'];
@@ -216,7 +222,7 @@ async function createReservation(request, response) {
   const validated = validateRequest(body);
   if (Object.keys(validated.errors).length > 0) {
     return response.status(422).json({
-      message: 'The given data was invalid.',
+      message: 'Os dados fornecidos são inválidos.',
       errors: validated.errors,
     });
   }
@@ -240,21 +246,11 @@ async function createReservation(request, response) {
     });
   }
 
-  const itemEntity = {
-    table: 'item',
-    nameColumn: 'nome',
-    unitTable: 'item_unity',
-    stateColumn: 'item_unity_state_id',
-    pivotTable: 'item_reserve',
-    foreignKey: 'item_id',
-  };
-  const kitEntity = {
-    table: 'kits',
-    nameColumn: 'name',
-    unitTable: 'kit_unity',
-    stateColumn: 'kit_unity_state_id',
-    pivotTable: 'kit_reserve',
-    foreignKey: 'kit_id',
+  const itemEntity = { table: 'item', nameColumn: 'nome' };
+  const kitEntity = { table: 'kits', nameColumn: 'name' };
+  const peerContext = {
+    requestedItemsByItemId: new Map(validated.items.map((item) => [Number(item.id), Number(item.quantity)])),
+    requestedKitsByKitId: new Map(validated.kits.map((kit) => [Number(kit.id), Number(kit.quantity)])),
   };
 
   let connection;
@@ -278,7 +274,7 @@ async function createReservation(request, response) {
     transactionStarted = true;
     const itemCheck = await checkRequestedStock(
       connection, validated.items, itemEntity, dates,
-      validated.startDate, validated.endDate, 'Item',
+      validated.startDate, validated.endDate, 'Item', peerContext,
     );
     if (itemCheck.error) {
       return await reject(itemCheck.error.status, {
@@ -288,7 +284,7 @@ async function createReservation(request, response) {
     }
     const kitCheck = await checkRequestedStock(
       connection, validated.kits, kitEntity, dates,
-      validated.startDate, validated.endDate, 'Kit',
+      validated.startDate, validated.endDate, 'Kit', peerContext,
     );
     if (kitCheck.error) {
       return await reject(kitCheck.error.status, {

@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const pool = require('../src/config/database.config');
-const { catalogo, detalheItem } = require('../src/controllers/catalog.controller');
+const { catalogo, detalheItem, datasEsgotadas } = require('../src/controllers/catalog.controller');
 
 function createResponse() {
   return {
@@ -99,6 +99,7 @@ test('catalogo calcula disponibilidade respeitando o ciclo semanal pedido', asyn
         item_unities_count: 2,
       }]];
     }
+    if (sql.includes('SELECT iu.id, iu.kit_unity_id, ku.kit_id')) return [[]];
     if (sql.includes('SELECT r.start_date, r.end_date, pivot.quantity')) {
       return [[{
         start_date: '2026-05-04',
@@ -145,6 +146,7 @@ test('detalheItem devolve a categoria e calcula disponibilidade no ciclo pedido'
         item_unities_count: 2,
       }]];
     }
+    if (sql.includes('SELECT iu.id, iu.kit_unity_id, ku.kit_id')) return [[]];
     if (sql.includes('SELECT r.start_date, r.end_date, pivot.quantity')) {
       return [[{
         start_date: '2026-05-04',
@@ -220,4 +222,96 @@ test('detalheItem rejeita ciclos inválidos', async () => {
     status: 'error',
     message: 'Ciclo de reserva inválido.',
   });
+});
+
+test('sincroniza disponibilidade bidirecional entre itens e kits com unidades partilhadas', async (t) => {
+  const originalQuery = pool.query;
+  let activeReservationsMode = 'kit-reserved';
+  pool.query = async (sql) => {
+    // 1 câmara solta (id 101) + 1 câmara dentro da mala 201 do kit 12 (id 102)
+    if (sql.includes('SELECT i.*, c.description AS categoria_descricao')) {
+      return [[{ id: 8, categoria_id: 1, nome: 'Câmara', item_unities_count: 2 }]];
+    }
+    if (sql.includes('SELECT k.*, COUNT(ku.id) AS kit_unities_count')) {
+      return [[{ id: 12, name: 'Kit Vídeo', kit_unities_count: 1 }]];
+    }
+    if (sql.includes('SELECT i.nome, i.model')) {
+      return [[{ nome: 'Câmara', model: 'Sony' }]];
+    }
+    if (sql.includes('SELECT iu.id, iu.kit_unity_id, ku.kit_id')) {
+      return [[
+        { id: 101, kit_unity_id: null, kit_id: null },
+        { id: 102, kit_unity_id: 201, kit_id: 12 },
+      ]];
+    }
+    if (sql.includes('SELECT ku.id')) return [[{ id: 201 }]];
+    if (sql.includes('SELECT iu.id, iu.item_id, iu.kit_unity_id, iu.item_unity_state_id')) {
+      return [[{ id: 102, item_id: 8, kit_unity_id: 201, item_unity_state_id: 1 }]];
+    }
+    if (sql.includes('SELECT iu.id, iu.item_id, iu.kit_unity_id, ku.kit_id')) {
+      return [[
+        { id: 101, item_id: 8, kit_unity_id: null, kit_id: null },
+        { id: 102, item_id: 8, kit_unity_id: 201, kit_id: 12 },
+      ]];
+    }
+    if (sql.includes('UNION ALL')) {
+      if (activeReservationsMode === 'kit-reserved') {
+        return [[{ start_date: '2026-05-10', end_date: '2026-05-10', quantity: 1, ciclica_id: 1 }]];
+      }
+      return [[]];
+    }
+    if (sql.includes('FROM item_reserve pivot')) {
+      if (activeReservationsMode === 'two-items-reserved') {
+        return [[{ item_id: 8, start_date: '2026-05-10', end_date: '2026-05-10', quantity: 2, ciclica_id: 1 }]];
+      }
+      if (activeReservationsMode === 'one-item-reserved') {
+        return [[{ item_id: 8, start_date: '2026-05-10', end_date: '2026-05-10', quantity: 1, ciclica_id: 1 }]];
+      }
+      return [[]];
+    }
+    if (sql.includes('FROM kit_reserve pivot')) {
+      if (activeReservationsMode === 'kit-reserved') {
+        return [[{ kit_id: 12, start_date: '2026-05-10', end_date: '2026-05-10', quantity: 1, ciclica_id: 1 }]];
+      }
+      return [[]];
+    }
+    if (sql.includes('SELECT i.id, COUNT(iu.id) AS item_unities_count')) {
+      return [[{ id: 8, item_unities_count: 2 }]];
+    }
+    throw new Error(`Unexpected query: ${sql}`);
+  };
+  t.after(() => {
+    pool.query = originalQuery;
+  });
+
+  // Quando o kit está reservado, apenas 1 das 2 câmaras continua disponível individualmente
+  const itemResp = createResponse();
+  await detalheItem({
+    params: { id: '8' },
+    query: { tipo: 'item', start_date: '2026-05-10', end_date: '2026-05-10' },
+  }, itemResp);
+  assert.equal(itemResp.statusCode, 200);
+  assert.equal(itemResp.body.data.quantidade, 1);
+
+  const calendarResp = createResponse();
+  await datasEsgotadas({ params: { id: '8' }, query: { tipo: 'item' } }, calendarResp);
+  assert.deepEqual(calendarResp.body.data.dias['2026-05-10'], { ocupado: 1, esgotado: false });
+
+  // Quando apenas 1 câmara é reservada individualmente, usa a solta e o kit continua disponível (1)
+  activeReservationsMode = 'one-item-reserved';
+  const kitAvailableResp = createResponse();
+  await detalheItem({
+    params: { id: '12' },
+    query: { tipo: 'kit', start_date: '2026-05-10', end_date: '2026-05-10' },
+  }, kitAvailableResp);
+  assert.equal(kitAvailableResp.body.data.quantidade, 1);
+
+  // Quando as 2 câmaras são reservadas individualmente, invade a peça da mala e o kit fica esgotado (0)
+  activeReservationsMode = 'two-items-reserved';
+  const kitBlockedResp = createResponse();
+  await detalheItem({
+    params: { id: '12' },
+    query: { tipo: 'kit', start_date: '2026-05-10', end_date: '2026-05-10' },
+  }, kitBlockedResp);
+  assert.equal(kitBlockedResp.body.data.quantidade, 0);
 });

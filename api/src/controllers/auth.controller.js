@@ -85,12 +85,12 @@ async function login(request, response) {
   if (typeof email !== 'string' || email.length === 0 || !email.includes('@') ||
       typeof palavraPasse !== 'string' || palavraPasse.length === 0) {
     return response.status(422).json({
-      message: 'The given data was invalid.',
+      message: 'Os dados fornecidos são inválidos.',
       errors: {
         ...(typeof email !== 'string' || email.length === 0 || !email.includes('@')
-          ? { email: ['The email field is required and must be a valid email address.'] } : {}),
+          ? { email: ['Indique um endereço de email válido.'] } : {}),
         ...(typeof palavraPasse !== 'string' || palavraPasse.length === 0
-          ? { password: ['The password field is required.'] } : {}),
+          ? { password: ['A palavra-passe é obrigatória.'] } : {}),
       },
     });
   }
