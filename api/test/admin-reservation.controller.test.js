@@ -44,6 +44,34 @@ function createDatabase(reservation) {
   };
 }
 
+function createDeliverableDatabase(reservation) {
+  const calls = [];
+  const connection = {
+    async query(sql, params = []) {
+      calls.push({ sql, params });
+      if (sql.startsWith('SELECT * FROM reserves')) return [[reservation]];
+      if (sql.startsWith('SELECT id, item_id, quantity FROM item_reserve')) {
+        return [[{ id: 3, item_id: 5, quantity: 1 }]];
+      }
+      if (sql.startsWith('SELECT COUNT(*) AS count FROM item_unity_reserve')) {
+        return [[{ count: 0 }]];
+      }
+      if (sql.startsWith('SELECT id, lia_code, ipvc_ref FROM item_unity')) {
+        return [[{ id: 10, lia_code: 'LIA-10', ipvc_ref: 'IPVC-10' }]];
+      }
+      return [[]];
+    },
+    async beginTransaction() { calls.push({ sql: 'BEGIN' }); },
+    async commit() { calls.push({ sql: 'COMMIT' }); },
+    async rollback() { calls.push({ sql: 'ROLLBACK' }); },
+    release() { calls.push({ sql: 'RELEASE' }); },
+  };
+  return {
+    calls,
+    async getConnection() { return connection; },
+  };
+}
+
 test('detalhes da reserva não consultam item.ipvc_ref inexistente na tabela item', async () => {
   const queries = [];
   const db = {
@@ -246,7 +274,14 @@ test('rejeita referências LIA ou IPVC repetidas entre unidades de itens e kits'
     const connection = {
       async query(sql) {
         calls.push(sql);
-        if (sql.startsWith('SELECT * FROM reserves')) return [[{ id: 8, reserve_state_id: 2 }]];
+        if (sql.startsWith('SELECT * FROM reserves')) {
+          return [[{
+            id: 8,
+            reserve_state_id: 2,
+            start_date: '2026-12-28',
+            end_date: '2026-12-28',
+          }]];
+        }
         if (sql.startsWith('SELECT id, item_id, quantity FROM item_reserve')) {
           return [[{ id: 3, item_id: 5, quantity: 1 }]];
         }
@@ -273,7 +308,7 @@ test('rejeita referências LIA ou IPVC repetidas entre unidades de itens e kits'
       release() { calls.push('RELEASE'); },
     };
     const db = { calls, async getConnection() { return connection; } };
-    const controller = createAdminReservationController(db);
+    const controller = createAdminReservationController(db, () => new Date(2026, 11, 28));
     const response = createResponse();
 
     await controller.deliver({
@@ -285,5 +320,59 @@ test('rejeita referências LIA ou IPVC repetidas entre unidades de itens e kits'
     assert.match(response.body.message, new RegExp(duplicateField === 'lia_code' ? 'LIA' : 'IPVC'));
     assert.ok(calls.includes('ROLLBACK'));
     assert.equal(calls.some((sql) => typeof sql === 'string' && sql.startsWith('INSERT INTO')), false);
+  }
+});
+
+test('impede a entrega antes ou depois do período autorizado', async () => {
+  for (const [startDate, endDate] of [
+    ['2026-12-29', '2026-12-30'],
+    ['2026-12-26', '2026-12-27'],
+  ]) {
+    const db = createDatabase({
+      id: 8,
+      reserve_state_id: 2,
+      start_date: startDate,
+      end_date: endDate,
+    });
+    const controller = createAdminReservationController(db, () => new Date(2026, 11, 28));
+    const response = createResponse();
+
+    await controller.deliver({
+      params: { id: '8' },
+      body: { atribuicao: { 3: [10] } },
+    }, response);
+
+    assert.equal(response.statusCode, 409);
+    assert.match(response.body.message, /durante o período autorizado/);
+    assert.ok(db.calls.some(({ sql }) => sql === 'ROLLBACK'));
+    assert.equal(db.calls.some(({ sql }) => sql.startsWith('INSERT INTO')), false);
+    assert.equal(db.calls.some(({ sql }) => sql.includes('delivery_date')), false);
+  }
+});
+
+test('permite entregar material nos dias inicial e final do período autorizado', async () => {
+  const today = '2026-12-28';
+  for (const [startDate, endDate] of [
+    [today, '2026-12-30'],
+    ['2026-12-26', today],
+  ]) {
+    const db = createDeliverableDatabase({
+      id: 8,
+      reserve_state_id: 2,
+      start_date: startDate,
+      end_date: endDate,
+    });
+    const controller = createAdminReservationController(db, () => new Date(2026, 11, 28));
+    const response = createResponse();
+
+    await controller.deliver({
+      params: { id: '8' },
+      body: { atribuicao: { 3: [10] } },
+    }, response);
+
+    assert.equal(response.statusCode, 200);
+    assert.ok(db.calls.some(({ sql, params }) =>
+      sql.includes('delivery_date') && params[0] === today));
+    assert.ok(db.calls.some(({ sql }) => sql === 'COMMIT'));
   }
 });

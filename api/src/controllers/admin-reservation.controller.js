@@ -298,6 +298,12 @@ function createAdminReservationController(
     await transaction(db, async (connection) => {
       const reserve = await lockedReservation(connection, id);
       if (Number(reserve.reserve_state_id) !== 2) throw apiError(409, 'A reserva não está autorizada para entrega.');
+      const today = datePart(clock());
+      const startDate = String(reserve.start_date).slice(0, 10);
+      const endDate = String(reserve.end_date).slice(0, 10);
+      if (today < startDate || today > endDate) {
+        throw apiError(409, 'A entrega só pode ser realizada durante o período autorizado da reserva.');
+      }
       const selectedUnits = [];
       for (const assignment of itemAssignments) {
         const [lines] = await connection.query(
