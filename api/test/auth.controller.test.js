@@ -129,3 +129,13 @@ test('login web remove apenas tokens LIA_Web sem invalidar sessão mobile', asyn
   assert.equal(response.statusCode, 200);
   assert.deepEqual(deleteParams, ['App\\Models\\User', 7, 'LIA_Web']);
 });
+
+test('login devolve mensagens de validação em português quando faltam credenciais', async () => {
+  const response = createResponse();
+  await login({ body: { email: '', password: '' } }, response);
+
+  assert.equal(response.statusCode, 422);
+  assert.equal(response.body.message, 'Os dados fornecidos são inválidos.');
+  assert.match(response.body.errors.email[0], /email válido/);
+  assert.match(response.body.errors.password[0], /palavra-passe/);
+});

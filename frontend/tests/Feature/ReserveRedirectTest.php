@@ -112,6 +112,42 @@ class ReserveRedirectTest extends TestCase
         $this->assertSame('http://localhost/lia/frontend/public', $response->getTargetUrl());
     }
 
+    public function test_teacher_without_course_or_student_number_can_confirm_a_reservation()
+    {
+        $user = new User();
+        $user->id = 11;
+        $user->user_type_id = 4;
+        $user->tipo_user = 2;
+        $user->phone = '912345678';
+        Auth::login($user);
+
+        $client = Mockery::mock(NodeApiClient::class);
+        $client->shouldReceive('postAsUser')
+            ->once()
+            ->with('reservas/criar', Mockery::type('array'))
+            ->andReturn(['message' => 'Reserva efetuada.']);
+        $this->app->instance(NodeApiClient::class, $client);
+
+        session()->put('reserve', [
+            'description' => 'Aula prática',
+            'start_date' => '2026-12-15',
+            'end_date' => '2026-12-16',
+            'cost_center_id' => 1,
+            'ciclica_id' => 1,
+            'items' => [
+                1 => ['id' => 1, 'quantity' => 1],
+            ],
+            'kits' => [],
+        ]);
+
+        $response = app(ReserveController::class)->confirmReserve(
+            Request::create('/reserve/confirm', 'POST')
+        );
+
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame('http://localhost/lia/frontend/public', $response->getTargetUrl());
+    }
+
     public function test_user_without_valid_phone_cannot_confirm_a_reservation()
     {
         $user = new User();

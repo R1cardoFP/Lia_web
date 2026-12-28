@@ -34,31 +34,47 @@ class CategoryController extends Controller
 
     public function store(Request $request)
     {
+        if ((int) Auth::user()->user_type_id !== 1) {
+            return redirect('/');
+        }
+
         $request->validate([
             'description' => 'required',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ], [
+            'description.required' => 'A categoria deve ter um nome',
             'image.image' => 'O ficheiro da categoria tem de ser uma imagem válida.',
             'image.mimes' => 'A imagem da categoria deve estar no formato JPEG, PNG ou WebP.',
             'image.max' => 'A imagem da categoria não pode exceder 2 MB.',
         ]);
 
+        $uploadedNewFile = false;
         if ($request->hasFile('image')) {
-            $imagePath = $request->file('image');
-            $imageName = Str::uuid()->toString() . '.' . $imagePath->getClientOriginalExtension();
-            $path = $imagePath->storeAs('images/categories', $imageName, 'public');
+            $imageFile = $request->file('image');
+            $extension = strtolower($imageFile->extension() ?: $imageFile->getClientOriginalExtension());
+            $imageName = Str::uuid()->toString() . '.' . ($extension === 'jpeg' ? 'jpg' : $extension);
+            $path = $imageFile->storeAs('images/categories', $imageName, 'public');
+            $uploadedNewFile = true;
         } else {
             $path = 'images/categories/sc.jpg';
         }
 
         try {
-            app(NodeApiClient::class)->postAsUser('admin/categories', [
+            $client = app(NodeApiClient::class);
+            $client->postAsUser('admin/categories', [
                 'description' => $request->description,
                 'image' => $path,
             ]);
+            $client->clearCategoriesCache();
         } catch (NodeApiException $exception) {
+            if ($uploadedNewFile) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($path);
+            }
             return redirect()->back()->withInput()->with('toast_error', $exception->getMessage());
         } catch (RuntimeException $exception) {
+            if ($uploadedNewFile) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($path);
+            }
             return redirect()->back()->withInput()->with('toast_error', $exception->getMessage());
         }
 
@@ -80,6 +96,10 @@ class CategoryController extends Controller
 
     public function update(Request $request, $id)
     {
+        if ((int) Auth::user()->user_type_id !== 1) {
+            return redirect('/');
+        }
+
         $request->validate(
             [
                 'description' => 'required',
@@ -93,23 +113,35 @@ class CategoryController extends Controller
             ]
         );
 
+        $uploadedNewFile = false;
+        $path = null;
         try {
+            $client = app(NodeApiClient::class);
             if ($request->hasFile('image')) {
-                $imagePath = $request->file('image');
-                $imageName = Str::uuid()->toString() . '.' . $imagePath->getClientOriginalExtension();
-                $path = $imagePath->storeAs('images/categories', $imageName, 'public');
+                $imageFile = $request->file('image');
+                $extension = strtolower($imageFile->extension() ?: $imageFile->getClientOriginalExtension());
+                $imageName = Str::uuid()->toString() . '.' . ($extension === 'jpeg' ? 'jpg' : $extension);
+                $path = $imageFile->storeAs('images/categories', $imageName, 'public');
+                $uploadedNewFile = true;
             } else {
-                $current = app(NodeApiClient::class)->getAsUser('admin/categories/' . urlencode((string) $id));
+                $current = $client->getAsUser('admin/categories/' . urlencode((string) $id));
                 $path = $current['data']['image'];
             }
 
-            app(NodeApiClient::class)->putAsUser('admin/categories/' . urlencode((string) $id), [
+            $client->putAsUser('admin/categories/' . urlencode((string) $id), [
                 'description' => $request->description,
                 'image' => $path,
             ]);
+            $client->clearCategoriesCache();
         } catch (NodeApiException $exception) {
+            if ($uploadedNewFile && $path) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($path);
+            }
             return redirect()->back()->withInput()->with('toast_error', $exception->getMessage());
         } catch (RuntimeException $exception) {
+            if ($uploadedNewFile && $path) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($path);
+            }
             return redirect()->back()->withInput()->with('toast_error', $exception->getMessage());
         }
 
@@ -118,8 +150,14 @@ class CategoryController extends Controller
 
     public function destroy($id)
     {
+        if ((int) Auth::user()->user_type_id !== 1) {
+            return redirect('/');
+        }
+
         try {
-            app(NodeApiClient::class)->deleteAsUser('admin/categories/' . urlencode((string) $id));
+            $client = app(NodeApiClient::class);
+            $client->deleteAsUser('admin/categories/' . urlencode((string) $id));
+            $client->clearCategoriesCache();
         } catch (NodeApiException $exception) {
             return redirect()->to('/admin/categories')->with('toast_error', $exception->getMessage());
         } catch (RuntimeException $exception) {

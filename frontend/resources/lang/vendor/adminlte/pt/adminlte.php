@@ -1,0 +1,27 @@
+<?php
+
+return [
+    'full_name'                   => 'Nome completo',
+    'email'                       => 'Email',
+    'password'                    => 'Palavra-passe',
+    'retype_password'             => 'Confirmar palavra-passe',
+    'remember_me'                 => 'Lembrar-me',
+    'register'                    => 'Criar conta',
+    'register_a_new_membership'   => 'Criar uma nova conta',
+    'i_forgot_my_password'        => 'Esqueci-me da palavra-passe',
+    'i_already_have_a_membership' => 'Já tenho conta',
+    'sign_in'                     => 'Entrar',
+    'log_out'                     => 'Terminar sessão',
+    'toggle_navigation'           => 'Alternar navegação',
+    'login_message'               => 'Inicie sessão para continuar',
+    'register_message'            => 'Criar uma nova conta',
+    'password_reset_message'      => 'Recuperar palavra-passe',
+    'reset_password'              => 'Redefinir palavra-passe',
+    'send_password_reset_link'    => 'Enviar ligação de recuperação',
+    'verify_message'              => 'A sua conta precisa de ser verificada',
+    'verify_email_sent'           => 'Foi enviada uma nova ligação de verificação para o seu email.',
+    'verify_check_your_email'     => 'Antes de continuar, verifique o seu email através da ligação de confirmação.',
+    'verify_if_not_recieved'      => 'caso não tenha recebido o email',
+    'verify_request_another'      => 'clique aqui para pedir um novo',
+    'confirm_password_message'    => 'Confirme a sua palavra-passe para continuar.',
+];

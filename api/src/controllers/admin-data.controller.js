@@ -54,18 +54,25 @@ async function obterCategoria(request, response) {
   }
 }
 
+function validCategoryImagePath(value) {
+  return typeof value === 'string' &&
+    /^images\/categories\/[A-Za-z0-9_-]+\.(jpe?g|png|webp)$/i.test(value.trim());
+}
+
 async function criarCategoria(request, response) {
-  const { description, image } = request.body;
-  if (typeof description !== 'string' || !description.trim() || typeof image !== 'string' || !image.trim()) {
+  const { description, image } = request.body ?? {};
+  const validDescription = typeof description === 'string' && description.trim() !== '';
+  const validImage = validCategoryImagePath(image);
+  if (!validDescription || !validImage) {
     return respondError(response, 422, 'Dados da categoria inválidos.', {
-      description: !description || !String(description).trim() ? ['A categoria deve ter um nome'] : [],
-      image: !image || !String(image).trim() ? ['A imagem da categoria é obrigatória'] : [],
+      description: !validDescription ? ['A categoria deve ter um nome'] : [],
+      image: !validImage ? ['A imagem da categoria deve estar em images/categories nos formatos JPEG, PNG ou WebP.'] : [],
     });
   }
   try {
     const [result] = await pool.query(
       'INSERT INTO item_categories (description, image, created_at, updated_at) VALUES (?, ?, NOW(), NOW())',
-      [description.trim(), image],
+      [description.trim(), image.trim()],
     );
     const [rows] = await pool.query(
       'SELECT id, description, image FROM item_categories WHERE id = ?',
@@ -79,19 +86,21 @@ async function criarCategoria(request, response) {
 }
 
 async function atualizarCategoria(request, response) {
-  const { description, image } = request.body;
-  if (typeof description !== 'string' || !description.trim() || typeof image !== 'string' || !image.trim()) {
+  const { description, image } = request.body ?? {};
+  const validDescription = typeof description === 'string' && description.trim() !== '';
+  const validImage = validCategoryImagePath(image);
+  if (!validDescription || !validImage) {
     return respondError(response, 422, 'Dados da categoria inválidos.', {
-      description: !description || !String(description).trim() ? ['A categoria deve ter um nome'] : [],
-      image: !image || !String(image).trim() ? ['A imagem da categoria é obrigatória'] : [],
+      description: !validDescription ? ['A categoria deve ter um nome'] : [],
+      image: !validImage ? ['A imagem da categoria deve estar em images/categories nos formatos JPEG, PNG ou WebP.'] : [],
     });
   }
   try {
     const [existing] = await pool.query('SELECT id FROM item_categories WHERE id = ? LIMIT 1', [request.params.id]);
     if (!existing[0]) return respondError(response, 404, 'Categoria não encontrada.');
-    const [result] = await pool.query(
+    await pool.query(
       'UPDATE item_categories SET description = ?, image = ?, updated_at = NOW() WHERE id = ?',
-      [description.trim(), image, request.params.id],
+      [description.trim(), image.trim(), request.params.id],
     );
     const [rows] = await pool.query(
       'SELECT id, description, image FROM item_categories WHERE id = ?',

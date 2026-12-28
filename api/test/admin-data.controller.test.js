@@ -48,6 +48,19 @@ test('guarda o caminho da imagem carregada ao criar uma categoria', async (t) =>
   assert.equal(response.body.data.image, 'images/categories/categoria.jpg');
 });
 
+test('rejeita caminhos ou extensões inválidas na imagem da categoria', async (t) => {
+  installQuery(t, async () => {
+    throw new Error('Imagem inválida não deve consultar a base de dados.');
+  });
+
+  for (const image of ['images/categories/animacao.gif', '../secret.png', 'profiles/avatar.jpg']) {
+    const response = createResponse();
+    await controller.criarCategoria({ body: { description: 'Áudio', image } }, response);
+    assert.equal(response.statusCode, 422);
+    assert.ok(response.body.errors.image.length > 0);
+  }
+});
+
 test('impede eliminar uma categoria que ainda tenha itens associados', async (t) => {
   const statements = [];
   installQuery(t, async (sql) => {
