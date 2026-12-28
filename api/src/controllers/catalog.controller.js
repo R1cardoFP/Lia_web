@@ -1,4 +1,10 @@
 const pool = require('../config/database.config');
+const {
+  ESTADOS_RESERVA_BLOQUEANTES,
+  construirDatasPeriodo,
+  calcularDisponibilidadeItem,
+  calcularDisponibilidadeKit,
+} = require('../services/shared-stock.service');
 
 function analisarData(valor) {
   if (!valor) return null;
@@ -43,24 +49,14 @@ function reservaAtivaNaData(reserva, data) {
 }
 
 async function calcularStockMinimo(
-  tabela, colunaFk, entidadeId, totalFisico, dataInicio, dataFim, cicloPedido = 1,
+  tabela, _colunaFk, entidadeId, totalFisico, dataInicio, dataFim, cicloPedido = 1,
 ) {
-  const [reservasOcupantes] = await pool.query(
-    `SELECT r.start_date, r.end_date, pivot.quantity, r.ciclica_id
-       FROM \`${tabela}\` pivot INNER JOIN reserves r ON pivot.reserve_id = r.id
-      WHERE pivot.\`${colunaFk}\` = ? AND r.reserve_state_id IN (1, 2, 4, 7)
-        AND r.start_date <= ? AND r.end_date >= ?`,
-    [entidadeId, dataFim, dataInicio],
-  );
-  let minimoDisponivel = totalFisico;
-  for (let data = dataInicio; data <= dataFim; data = adicionarDia(data)) {
-    const diaSemana = new Date(`${data}T00:00:00Z`).getUTCDay();
-    if (Number(cicloPedido) !== 1 && diaSemana !== Number(cicloPedido) - 2) continue;
-    const ocupadosHoje = reservasOcupantes.reduce((total, reserva) =>
-      total + (reservaAtivaNaData(reserva, data) ? Number(reserva.quantity) : 0), 0);
-    minimoDisponivel = Math.min(minimoDisponivel, totalFisico - ocupadosHoje);
-  }
-  return Math.max(0, minimoDisponivel);
+  const datas = construirDatasPeriodo(dataInicio, dataFim, cicloPedido);
+  if (datas.length === 0) return totalFisico;
+  const resultado = tabela === 'kit_reserve'
+    ? await calcularDisponibilidadeKit(pool, entidadeId, totalFisico, datas, dataInicio, dataFim)
+    : await calcularDisponibilidadeItem(pool, entidadeId, totalFisico, datas, dataInicio, dataFim);
+  return resultado.minimumAvailable;
 }
 
 async function obterKits(pesquisa) {
@@ -87,8 +83,7 @@ async function obterItens(pesquisa, categoriaId) {
   }
   const [linhas] = await pool.query(
     `SELECT i.*, COUNT(iu.id) AS item_unities_count FROM item i
-       INNER JOIN item_unity iu
-         ON iu.item_id = i.id AND iu.item_unity_state_id = ? AND iu.kit_unity_id IS NULL
+       INNER JOIN item_unity iu ON iu.item_id = i.id AND iu.item_unity_state_id = ?
       ${filtros.length ? `WHERE ${filtros.join(' AND ')}` : ''} GROUP BY i.id`, parametros);
   return linhas;
 }
@@ -149,7 +144,7 @@ async function catalogo(request, response) {
     } else {
       if (pagina === 1 && categoriaId === 'Todos' && !pesquisa) {
         kitsDestaque = await aplicarStock(await obterKits(''), 'kit_reserve', 'kit_id',
-          dataInicio, dataFim, 'kit_unities_count');
+          dataInicio, dataFim, 'kit_unities_count', cicloPedido);
       }
       const todosItens = await obterItens(pesquisa, categoriaId);
       itensLista = await aplicarStock(
@@ -210,8 +205,7 @@ async function detalheItem(request, response) {
         `SELECT i.*, c.description AS categoria_descricao, COUNT(iu.id) AS item_unities_count
            FROM item i
            LEFT JOIN item_categories c ON c.id = i.categoria_id
-           LEFT JOIN item_unity iu
-             ON iu.item_id = i.id AND iu.item_unity_state_id = ? AND iu.kit_unity_id IS NULL
+           LEFT JOIN item_unity iu ON iu.item_id = i.id AND iu.item_unity_state_id = ?
           WHERE i.id = ?
           GROUP BY i.id, c.description`,
         [1, id],
@@ -339,17 +333,16 @@ async function datasEsgotadas(request, response) {
   try {
     const id = request.params.id;
     const tipo = request.query.tipo;
-    const estadosBloqueantes = [1, 2, 4, 7];
     let totalFisico = 0;
     let reservas = [];
     let encontrado = false;
+    let modo = 'item';
 
     if (tipo !== 'kit') {
       const [itens] = await pool.query(
         `SELECT i.id, COUNT(iu.id) AS item_unities_count
            FROM item i
-           LEFT JOIN item_unity iu
-             ON iu.item_id = i.id AND iu.item_unity_state_id = ? AND iu.kit_unity_id IS NULL
+           LEFT JOIN item_unity iu ON iu.item_id = i.id AND iu.item_unity_state_id = ?
           WHERE i.id = ?
           GROUP BY i.id`,
         [1, id],
@@ -357,6 +350,7 @@ async function datasEsgotadas(request, response) {
 
       if (itens[0]) {
         encontrado = true;
+        modo = 'item';
         totalFisico = Number(itens[0].item_unities_count);
         [reservas] = await pool.query(
           `SELECT r.start_date, r.end_date, pivot.quantity, r.ciclica_id
@@ -364,8 +358,20 @@ async function datasEsgotadas(request, response) {
              INNER JOIN reserves r ON pivot.reserve_id = r.id
             WHERE pivot.item_id = ?
               AND r.reserve_state_id IN (?, ?, ?, ?)
+              AND r.end_date >= CURDATE()
+           UNION ALL
+           SELECT r.start_date, r.end_date, pivot.quantity, r.ciclica_id
+             FROM kit_reserve pivot
+             INNER JOIN reserves r ON pivot.reserve_id = r.id
+            WHERE pivot.kit_id IN (
+                    SELECT DISTINCT ku.kit_id
+                      FROM item_unity iu
+                      INNER JOIN kit_unity ku ON ku.id = iu.kit_unity_id
+                     WHERE iu.item_id = ? AND iu.item_unity_state_id = 1 AND ku.kit_unity_state_id = 1
+                  )
+              AND r.reserve_state_id IN (?, ?, ?, ?)
               AND r.end_date >= CURDATE()`,
-          [id, ...estadosBloqueantes],
+          [id, ...ESTADOS_RESERVA_BLOQUEANTES, id, ...ESTADOS_RESERVA_BLOQUEANTES],
         );
       }
     }
@@ -383,6 +389,7 @@ async function datasEsgotadas(request, response) {
 
       if (kits[0]) {
         encontrado = true;
+        modo = 'kit';
         totalFisico = Number(kits[0].kit_unities_count);
         [reservas] = await pool.query(
           `SELECT r.start_date, r.end_date, pivot.quantity, r.ciclica_id
@@ -390,8 +397,20 @@ async function datasEsgotadas(request, response) {
              INNER JOIN reserves r ON pivot.reserve_id = r.id
             WHERE pivot.kit_id = ?
               AND r.reserve_state_id IN (?, ?, ?, ?)
+              AND r.end_date >= CURDATE()
+           UNION ALL
+           SELECT r.start_date, r.end_date, pivot.quantity, r.ciclica_id
+             FROM item_reserve pivot
+             INNER JOIN reserves r ON pivot.reserve_id = r.id
+            WHERE pivot.item_id IN (
+                    SELECT DISTINCT iu.item_id
+                      FROM item_unity iu
+                      INNER JOIN kit_unity ku ON ku.id = iu.kit_unity_id
+                     WHERE ku.kit_id = ? AND iu.item_unity_state_id = 1 AND ku.kit_unity_state_id = 1
+                  )
+              AND r.reserve_state_id IN (?, ?, ?, ?)
               AND r.end_date >= CURDATE()`,
-          [id, ...estadosBloqueantes],
+          [id, ...ESTADOS_RESERVA_BLOQUEANTES, id, ...ESTADOS_RESERVA_BLOQUEANTES],
         );
       }
     }
@@ -403,14 +422,27 @@ async function datasEsgotadas(request, response) {
       });
     }
 
-    const diasOcupacao = {};
-    reservas.forEach((reserva) => adicionarOcupacao(diasOcupacao, reserva));
-    const dias = Object.fromEntries(
-      Object.entries(diasOcupacao).map(([data, ocupado]) => [
-        data,
-        { ocupado, esgotado: ocupado >= totalFisico },
-      ]),
-    );
+    const diasCandidatos = {};
+    reservas.forEach((reserva) => adicionarOcupacao(diasCandidatos, reserva));
+    const datasOrdenadas = Object.keys(diasCandidatos).sort();
+    let dias = {};
+    if (datasOrdenadas.length > 0) {
+      const inicio = datasOrdenadas[0];
+      const fim = datasOrdenadas[datasOrdenadas.length - 1];
+      const datas = datasOrdenadas.map((date) => ({
+        date,
+        weekday: new Date(`${date}T00:00:00Z`).getUTCDay(),
+      }));
+      const disponibilidade = modo === 'kit'
+        ? await calcularDisponibilidadeKit(pool, id, totalFisico, datas, inicio, fim)
+        : await calcularDisponibilidadeItem(pool, id, totalFisico, datas, inicio, fim);
+      totalFisico = disponibilidade.total;
+      dias = Object.fromEntries(
+        Object.entries(disponibilidade.byDate)
+          .filter(([, info]) => info.ocupado > 0)
+          .map(([data, info]) => [data, { ocupado: info.ocupado, esgotado: info.esgotado }]),
+      );
+    }
 
     return response.status(200).json({
       status: 'success',
