@@ -233,3 +233,42 @@ test('atualizarReservaEspaco impede sobreposição com outra reserva dentro da t
   assert.equal(response.statusCode, 409);
   assert.equal(rolledBack, true);
 });
+
+test('criarReservaEspaco guarda cost_center_id na reserva do posto', async (t) => {
+  let insertParams = null;
+  const originalGetConnection = pool.getConnection;
+  pool.getConnection = async () => ({
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {},
+    release: () => {},
+    query: async (sql, params) => {
+      if (sql.includes('FROM lia_spaces')) return [[{ id: 4, space_code: 'P4', cost: 25 }]];
+      if (sql.includes('FROM lia_space_space_reserve')) return [[]];
+      if (sql.includes('FROM users')) return [[{ id: 7 }]];
+      if (sql.includes('FROM cost_centers')) return [[{ id: 3, active: 1 }]];
+      if (sql.includes('INSERT INTO space_reserves')) {
+        insertParams = params;
+        return [{ insertId: 55 }];
+      }
+      return [{}];
+    },
+  });
+  t.after(() => { pool.getConnection = originalGetConnection; });
+
+  const response = createResponse();
+  await criarReservaEspaco({
+    params: { spaceId: '4' },
+    user: { id: 1 },
+    body: {
+      description: 'Reserva com centro',
+      start_date: '2026-06-01',
+      end_date: '2026-06-05',
+      cost_center_id: 3,
+      occupant_id: 7,
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 201);
+  assert.equal(insertParams[6], 3);
+});

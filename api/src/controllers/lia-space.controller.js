@@ -353,9 +353,9 @@ async function criarReservaEspaco(request, response) {
     const cost = Number(space.cost ?? 0);
     const [reserveResult] = await connection.query(
       `INSERT INTO space_reserves
-        (description, start_date, end_date, cost, occupant_id, user_id, space_code, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-      [description, periodo.startDate, periodo.endDate, cost, occupantUserId, ownerUserId, space.space_code],
+        (description, start_date, end_date, cost, occupant_id, user_id, cost_center_id, space_code, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+      [description, periodo.startDate, periodo.endDate, cost, occupantUserId, ownerUserId, costCenter.id, space.space_code],
     );
     const reserveId = reserveResult.insertId;
 
