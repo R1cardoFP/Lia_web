@@ -36,22 +36,22 @@ function buildReservationDates(startDate, endDate, cyclicId) {
 function normalizeLines(value, field, errors) {
   if (value == null) return [];
   if (!Array.isArray(value)) {
-    errors[field] = ['The field must be an array.'];
+    errors[field] = ['A lista de equipamentos selecionados é inválida.'];
     return [];
   }
 
   const lines = [];
   value.forEach((line, index) => {
     if (!line || typeof line !== 'object' || Array.isArray(line)) {
-      errors[`${field}.${index}.id`] = ['The selected item is invalid.'];
+      errors[`${field}.${index}.id`] = ['O equipamento selecionado é inválido.'];
       return;
     }
 
     const id = line.id;
     const quantity = line.quantity;
-    if (!isInteger(id)) errors[`${field}.${index}.id`] = ['The ID must be an integer.'];
+    if (!isInteger(id)) errors[`${field}.${index}.id`] = ['O identificador do equipamento deve ser um número inteiro.'];
     if (!isInteger(quantity) || Number(quantity) < 1) {
-      errors[`${field}.${index}.quantity`] = ['The quantity must be an integer of at least 1.'];
+      errors[`${field}.${index}.quantity`] = ['A quantidade deve ser um número inteiro igual ou superior a 1.'];
     }
     if (isInteger(id) && isInteger(quantity) && Number(quantity) >= 1) {
       lines.push({ id: Number(id), quantity: Number(quantity) });
@@ -77,15 +77,15 @@ function validateRequest(body) {
   const cyclicId = body.ciclica_id;
 
   if (typeof description !== 'string' || description.trim().length === 0) {
-    errors.description = ['The description field is required and must be a string.'];
+    errors.description = ['O motivo da requisição é obrigatório.'];
   }
-  if (!startDate) errors.start_date = ['The start date is not a valid date.'];
-  if (!endDate) errors.end_date = ['The end date is not a valid date.'];
+  if (!startDate) errors.start_date = ['A data de início não é válida.'];
+  if (!endDate) errors.end_date = ['A data de fim não é válida.'];
   if (startDate && endDate && endDate < startDate) {
-    errors.end_date = ['The end date must be a date after or equal to start date.'];
+    errors.end_date = ['A data de fim deve ser igual ou posterior à data de início.'];
   }
-  if (!isInteger(costCenterId)) errors.cost_center_id = ['The cost center ID must be an integer.'];
-  if (!isInteger(cyclicId)) errors.ciclica_id = ['The cyclic ID must be an integer.'];
+  if (!isInteger(costCenterId)) errors.cost_center_id = ['Selecione um centro de custos válido.'];
+  if (!isInteger(cyclicId)) errors.ciclica_id = ['Selecione uma periodicidade válida.'];
 
   const items = normalizeLines(body.items, 'items', errors);
   const kits = normalizeLines(body.kits, 'kits', errors);
@@ -222,7 +222,7 @@ async function createReservation(request, response) {
   const validated = validateRequest(body);
   if (Object.keys(validated.errors).length > 0) {
     return response.status(422).json({
-      message: 'The given data was invalid.',
+      message: 'Os dados fornecidos são inválidos.',
       errors: validated.errors,
     });
   }

@@ -242,7 +242,7 @@ class NodeApiClient
                 ? $decodedBody['errors']
                 : [];
             $message = isset($decodedBody['message']) ? $decodedBody['message'] : 'Erro na comunicação com a API Node.';
-            if (!empty($errors) && $message === 'The given data was invalid.') {
+            if (!empty($errors) && in_array($message, ['The given data was invalid.', 'Os dados fornecidos são inválidos.'], true)) {
                 $firstGroup = reset($errors);
                 if (is_array($firstGroup) && !empty($firstGroup[0])) {
                     $message = $firstGroup[0];
