@@ -706,10 +706,57 @@ async function desativarPosto(request, response) {
   }
 }
 
+async function meuPosto(request, response) {
+  try {
+    const userId = request.user.id;
+    const hoje = new Date().toISOString().slice(0, 10);
+
+    // Consulta todas as atribuições de posto do bolseiro autenticado
+    const [linhas] = await pool.query(
+      `SELECT sr.id, sr.description, sr.start_date, sr.end_date, sr.cost,
+              sr.space_code, sr.cost_center_id,
+              ls.description AS space_description, ls.pc, ls.teclado, ls.rato,
+              cc.name AS cost_center_name
+         FROM space_reserves sr
+         LEFT JOIN lia_space_space_reserve lssr ON lssr.space_reserve_id = sr.id
+         LEFT JOIN lia_spaces ls ON ls.id = lssr.lia_space_id
+         LEFT JOIN cost_centers cc ON cc.id = sr.cost_center_id
+        WHERE sr.occupant_id = ?
+        ORDER BY sr.start_date DESC, sr.id DESC`,
+      [userId],
+    );
+
+    const historico = linhas.map((row) => {
+      const startDate = formatDateYmd(row.start_date);
+      const endDate = formatDateYmd(row.end_date);
+      return {
+        ...row,
+        start_date: startDate,
+        end_date: endDate,
+        ativo: Boolean(startDate && endDate && startDate <= hoje && endDate >= hoje),
+      };
+    });
+
+    const postoAtual = historico.find((item) => item.ativo) ?? null;
+
+    return response.status(200).json({
+      status: 'success',
+      data: {
+        posto_atual: postoAtual,
+        historico,
+      },
+    });
+  } catch (error) {
+    console.error(error);
+    return response.status(500).json({ status: 'error', message: error.message });
+  }
+}
+
 module.exports = {
   obterPosto,
   listarPostos,
   listarReservasEspaco,
+  meuPosto,
   verificarDisponibilidade,
   criarReservaEspaco,
   atualizarReservaEspaco,

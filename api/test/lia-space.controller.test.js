@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const pool = require('../src/config/database.config');
 const {
   listarPostos,
+  meuPosto,
   verificarDisponibilidade,
   listarReservasEspaco,
   criarPosto,
@@ -304,4 +305,34 @@ test('listarPostos rejeita data inválida com 422', async () => {
   const response = createResponse();
   await listarPostos({ query: { date: '2026-02-31' } }, response);
   assert.equal(response.statusCode, 422);
+});
+
+test('meuPosto devolve o posto atual e o histórico do bolseiro autenticado', async (t) => {
+  const hoje = new Date().toISOString().slice(0, 10);
+  let capturedParams = null;
+  const originalQuery = pool.query;
+  pool.query = async (_sql, params) => {
+    capturedParams = params;
+    return [[
+      {
+        id: 20, description: 'Bolsa atual', start_date: hoje, end_date: hoje,
+        cost: 25, space_code: 3, space_description: 'Posto 3', pc: 'iMac', teclado: 'Apple', rato: 'Apple',
+        cost_center_id: 21, cost_center_name: 'ECGM',
+      },
+      {
+        id: 10, description: 'Bolsa antiga', start_date: '2023-01-01', end_date: '2023-01-30',
+        cost: 25, space_code: 2, space_description: 'Posto 2', pc: 'PC', teclado: 'T', rato: 'R',
+        cost_center_id: null, cost_center_name: null,
+      },
+    ]];
+  };
+  t.after(() => { pool.query = originalQuery; });
+
+  const response = createResponse();
+  await meuPosto({ user: { id: 15, user_type_id: 5 } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(capturedParams, [15]);
+  assert.equal(response.body.data.posto_atual.id, 20);
+  assert.equal(response.body.data.historico.length, 2);
 });

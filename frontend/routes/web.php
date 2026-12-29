@@ -203,6 +203,7 @@ Route::middleware('auth')->group(function () {
 
     Route::prefix('lia-space')->group(function () {
         Route::get('/', [LiaSpaceController::class, 'index']);
+        Route::get('/meu-posto', [LiaSpaceController::class, 'meuPosto'])->name('space.meu-posto');
         Route::post('/', [LiaSpaceController::class, 'getSpace']);
         Route::post('/availability', [LiaSpaceController::class, 'checkAvailability']);
         Route::get('/reserve', [LiaSpaceController::class, 'reserve']);
