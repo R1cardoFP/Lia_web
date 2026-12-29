@@ -509,3 +509,18 @@ test('resumo recusa datas inválidas ou trocadas e centro inexistente', async (t
   assert.equal(missing.statusCode, 404);
   assert.equal(statements.length, 1);
 });
+
+test('pagarCentroCusto liquida a dívida e marca reservas do centro como pagas em transação', async (t) => {
+  const { calls, state } = installConnection(t, async (sql) => {
+    if (sql.startsWith('SELECT id FROM cost_centers')) return [[{ id: 21 }]];
+    return [{ affectedRows: 1 }];
+  });
+  const response = createResponse();
+
+  await controller.pagarCentroCusto({ params: { id: '21' } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(state.committed, true);
+  assert.ok(calls.some((c) => c.sql.includes('UPDATE reserves') && c.sql.includes('is_paid = 1')));
+  assert.ok(calls.some((c) => c.sql.includes('UPDATE cost_centers SET total_debt = 0')));
+});

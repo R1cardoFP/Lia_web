@@ -276,17 +276,40 @@ async function atualizarCentroCusto(request, response) {
 }
 
 async function pagarCentroCusto(request, response) {
+  let connection;
   try {
-    const [centros] = await pool.query('SELECT id FROM cost_centers WHERE id = ? LIMIT 1', [request.params.id]);
-    if (!centros[0]) return respondError(response, 404, 'Centro de custo não encontrado.');
-    await pool.query(
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const [centros] = await connection.query(
+      'SELECT id FROM cost_centers WHERE id = ? LIMIT 1 FOR UPDATE',
+      [request.params.id],
+    );
+    if (!centros[0]) {
+      await connection.rollback();
+      return respondError(response, 404, 'Centro de custo não encontrado.');
+    }
+    // Liquida a dívida do centro e marca como pagas as respetivas reservas em aberto
+    await connection.query(
+      `UPDATE reserves
+          SET is_paid = 1, updated_at = NOW()
+        WHERE cost_center_id = ?
+          AND is_paid = 0
+          AND cost > 0
+          AND reserve_state_id NOT IN (3, 10)`,
+      [request.params.id],
+    );
+    await connection.query(
       'UPDATE cost_centers SET total_debt = 0, updated_at = NOW() WHERE id = ?',
       [request.params.id],
     );
+    await connection.commit();
     return response.json({ status: 'success' });
   } catch (error) {
+    if (connection) await connection.rollback();
     console.error(error);
     return respondError(response, 500, 'Erro ao liquidar dívida do centro de custo.');
+  } finally {
+    if (connection) connection.release();
   }
 }
 
