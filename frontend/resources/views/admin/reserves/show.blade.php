@@ -112,7 +112,11 @@
 
                         <li class="list-group-item">
                             <b>Estado do Pagamento: </b>
-                            @if($reserve->is_paid)
+                            @if(in_array($reserve->reserve_state_id, [3, 10]))
+                                —
+                            @elseif($reserve->cost == 0 && $reserve->reserve_state_id == 1)
+                                <span class="badge badge-secondary">Por calcular</span>
+                            @elseif($reserve->is_paid)
                                 <span class="badge badge-success">Paga</span>
                             @else
                                 <span class="badge badge-danger">Por Pagar</span>
@@ -168,8 +172,8 @@
             </table>
             @endif
 
-            {{-- Marcar como Paga (exceto estados 1 e 3) --}}
-            @if (!$reserve->is_paid && $reserve->reserve_state_id != 1 && $reserve->reserve_state_id != 3)
+            {{-- Marcar como Paga (exceto estados 1, 3 e 10) --}}
+            @if (!$reserve->is_paid && !in_array($reserve->reserve_state_id, [1, 3, 10]))
             <div class="mt-3 mb-3">
                 <form action="{{ route('reserve.pay', $reserve->id) }}" method="post">
                     @csrf
@@ -180,8 +184,8 @@
             </div>
             @endif
 
-            {{-- Cancelar Reserva (exceto se já concluída/devolvida/cancelada) --}}
-            @if (!in_array($reserve->reserveState->id, [5, 6, 8, 9, 10]))
+            {{-- Cancelar Reserva (exceto se já não autorizada/concluída/devolvida/cancelada) --}}
+            @if (!in_array($reserve->reserveState->id, [3, 5, 6, 8, 9, 10]))
             <div class="mt-3 mb-3">
                 <form action="{{ route('reserve.admincancel', $reserve->id) }}" method="post"
                       onsubmit="return confirm('Tem a certeza que quer cancelar esta reserva? As unidades atribuídas voltam a ficar disponíveis.');">
