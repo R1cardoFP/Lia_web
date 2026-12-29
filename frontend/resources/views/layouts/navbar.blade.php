@@ -54,6 +54,9 @@
                         <li><a href="{{ url('/lia-space') }}">Espaço Lia</a></li>
                         <li><a href="{{ route('orientador.centro.create') }}">Criar Centro Custo</a></li>
                         @endif
+                        @if (Auth::user()->user_type_id == 5)
+                        <li><a href="{{ route('space.meu-posto') }}">Meu Posto LIA</a></li>
+                        @endif
                         <li><a href="{{ route('disponibilidade.index') }}">Disp. Técnico</a></li>
                     </ul>
                 </li>

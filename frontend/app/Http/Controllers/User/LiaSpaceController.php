@@ -17,20 +17,55 @@ class LiaSpaceController extends Controller
         if (Auth::user()->user_type_id == 1 || Auth::user()->user_type_id == 3) {
             return view('user.lia_space.index');
         }
+        if ((int) Auth::user()->user_type_id === 5) {
+            return redirect()->route('space.meu-posto');
+        }
         return redirect('/');
+    }
+
+    public function meuPosto()
+    {
+        if (!in_array((int) Auth::user()->user_type_id, [1, 2, 3, 5], true)) {
+            return redirect('/');
+        }
+
+        try {
+            $response = app(NodeApiClient::class)->getAsUser('lia-space/meu-posto');
+        } catch (NodeApiException $exception) {
+            return redirect('/')->with('toast_error', $exception->getMessage());
+        } catch (RuntimeException $exception) {
+            return redirect('/')->with('toast_error', $exception->getMessage());
+        }
+
+        $data = $response['data'] ?? [];
+        return view('user.lia_space.meu_posto', [
+            'postoAtual' => !empty($data['posto_atual']) ? (object) $data['posto_atual'] : null,
+            'historico' => collect($data['historico'] ?? [])->map(fn ($row) => (object) $row),
+        ]);
     }
 
     public function callendar()
     {
-        if (Auth::user()->user_type_id == 3) {
+        if (Auth::user()->user_type_id == 1 || Auth::user()->user_type_id == 3) {
             return view('user.lia_space.callendar');
         }
         return redirect('/');
     }
 
-    public function getPostos()
+    public function getPostos(Request $request)
     {
-        $response = app(NodeApiClient::class)->getAsUser('lia-space/postos');
+        $params = array_filter([
+            'date' => $request->input('date'),
+            'start_date' => $request->input('start_date'),
+            'end_date' => $request->input('end_date'),
+        ], fn ($value) => $value !== null && $value !== '');
+
+        try {
+            $response = app(NodeApiClient::class)->getAsUser('lia-space/postos', $params);
+        } catch (NodeApiException $exception) {
+            return response()->json(['message' => $exception->getMessage()], $exception->getCode() ?: 422);
+        }
+
         return response()->json(isset($response['data']) ? $response['data'] : []);
     }
 
