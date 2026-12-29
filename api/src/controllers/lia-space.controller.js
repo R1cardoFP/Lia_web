@@ -78,29 +78,35 @@ async function obterPosto(request, response) {
       [bolseiros] = await pool.query(
         `SELECT sr.description, sr.start_date AS data_inicio, sr.end_date AS data_fim,
                 u.id, u.name AS bolseiro, u.email
-           FROM space_reserves sr
-           INNER JOIN lia_spaces ls ON ls.space_code = sr.space_code
+           FROM lia_space_space_reserve lssr
+           INNER JOIN space_reserves sr ON sr.id = lssr.space_reserve_id
            INNER JOIN users u ON u.id = sr.occupant_id
-          WHERE sr.space_code = ?
+          WHERE lssr.lia_space_id = ?
             AND DATE(sr.start_date) <= CURDATE()
             AND DATE(sr.end_date) >= CURDATE()`,
-        [spaceCode],
+        [space.id],
       );
 
       const [ativas] = await pool.query(
-        `SELECT * FROM space_reserves
-          WHERE space_code = ?
-            AND DATE(start_date) <= CURDATE()
-            AND DATE(end_date) >= CURDATE()
-          ORDER BY id DESC LIMIT 1`,
-        [spaceCode],
+        `SELECT sr.*
+           FROM lia_space_space_reserve lssr
+           INNER JOIN space_reserves sr ON sr.id = lssr.space_reserve_id
+          WHERE lssr.lia_space_id = ?
+            AND DATE(sr.start_date) <= CURDATE()
+            AND DATE(sr.end_date) >= CURDATE()
+          ORDER BY sr.id DESC LIMIT 1`,
+        [space.id],
       );
       if (ativas[0]) {
         activeReserve = ativas[0];
       } else {
         const [todas] = await pool.query(
-          'SELECT * FROM space_reserves WHERE space_code = ? ORDER BY id DESC LIMIT 1',
-          [spaceCode],
+          `SELECT sr.*
+             FROM lia_space_space_reserve lssr
+             INNER JOIN space_reserves sr ON sr.id = lssr.space_reserve_id
+            WHERE lssr.lia_space_id = ?
+            ORDER BY sr.id DESC LIMIT 1`,
+          [space.id],
         );
         activeReserve = todas[0] ?? null;
       }
@@ -684,25 +690,50 @@ async function atualizarPosto(request, response) {
 }
 
 async function desativarPosto(request, response) {
+  let connection;
+  let tx = false;
   try {
     const spaceCode = request.params.spaceCode;
-    await pool.query(
-      `UPDATE space_reserves
-          SET end_date = CURDATE(), updated_at = CURRENT_TIMESTAMP
-        WHERE space_code = ? AND DATE(end_date) > CURDATE()`,
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    tx = true;
+
+    const [spaces] = await connection.query(
+      'SELECT id FROM lia_spaces WHERE space_code = ? LIMIT 1 FOR UPDATE',
       [spaceCode],
     );
-    await pool.query(
+    if (!spaces[0]) {
+      await connection.rollback();
+      tx = false;
+      return response.status(404).json({ status: 'error', message: 'Posto não encontrado.' });
+    }
+
+    // Encerra apenas atribuições em curso hoje, preservando todo o histórico anterior
+    await connection.query(
+      `UPDATE space_reserves sr
+         INNER JOIN lia_space_space_reserve lssr ON lssr.space_reserve_id = sr.id
+          SET sr.end_date = CURDATE(), sr.updated_at = CURRENT_TIMESTAMP
+        WHERE lssr.lia_space_id = ?
+          AND DATE(sr.start_date) <= CURDATE()
+          AND DATE(sr.end_date) > CURDATE()`,
+      [spaces[0].id],
+    );
+    await connection.query(
       `UPDATE lia_spaces
           SET space_code = NULL, updated_at = CURRENT_TIMESTAMP
-        WHERE space_code = ?`,
-      [spaceCode],
+        WHERE id = ?`,
+      [spaces[0].id],
     );
 
+    await connection.commit();
+    tx = false;
     return response.status(200).json({ status: 'success', message: 'Posto desativado.' });
   } catch (error) {
+    if (connection && tx) await connection.rollback();
     console.error(error);
     return response.status(500).json({ status: 'error', message: error.message });
+  } finally {
+    if (connection) connection.release();
   }
 }
 

@@ -9,6 +9,7 @@ const {
   criarPosto,
   criarReservaEspaco,
   atualizarReservaEspaco,
+  desativarPosto,
 } = require('../src/controllers/lia-space.controller');
 
 function createResponse() {
@@ -335,4 +336,29 @@ test('meuPosto devolve o posto atual e o histórico do bolseiro autenticado', as
   assert.deepEqual(capturedParams, [15]);
   assert.equal(response.body.data.posto_atual.id, 20);
   assert.equal(response.body.data.historico.length, 2);
+});
+
+test('desativarPosto preserva atribuições anteriores e desativa apenas o posto ativo', async (t) => {
+  const statements = [];
+  const originalGetConnection = pool.getConnection;
+  pool.getConnection = async () => ({
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {},
+    release: () => {},
+    query: async (sql, params) => {
+      statements.push({ sql, params });
+      if (sql.includes('SELECT id FROM lia_spaces')) return [[{ id: 13 }]];
+      return [{}];
+    },
+  });
+  t.after(() => { pool.getConnection = originalGetConnection; });
+
+  const response = createResponse();
+  await desativarPosto({ params: { spaceCode: '3' } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.ok(!statements.some((s) => s.sql.includes('DELETE FROM space_reserves')));
+  assert.ok(statements.some((s) => s.sql.includes('UPDATE space_reserves') && s.sql.includes('lssr.lia_space_id = ?')));
+  assert.ok(statements.some((s) => s.sql.includes('UPDATE lia_spaces') && s.params[0] === 13));
 });
