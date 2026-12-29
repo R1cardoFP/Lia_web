@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
+const bcrypt = require('bcryptjs');
 const pool = require('../src/config/database.config');
 const {
   listarPostos,
@@ -361,4 +362,51 @@ test('desativarPosto preserva atribuições anteriores e desativa apenas o posto
   assert.ok(!statements.some((s) => s.sql.includes('DELETE FROM space_reserves')));
   assert.ok(statements.some((s) => s.sql.includes('UPDATE space_reserves') && s.sql.includes('lssr.lia_space_id = ?')));
   assert.ok(statements.some((s) => s.sql.includes('UPDATE lia_spaces') && s.params[0] === 13));
+});
+
+test('criarReservaEspaco cria conta de bolseiro sem password fixa 12345 e gera convite', async (t) => {
+  let savedPasswordHash = null;
+  let savedResetEmail = null;
+  const originalGetConnection = pool.getConnection;
+  pool.getConnection = async () => ({
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {},
+    release: () => {},
+    query: async (sql, params) => {
+      if (sql.includes('FROM lia_spaces')) return [[{ id: 4, space_code: 'P4', cost: 25 }]];
+      if (sql.includes('FROM lia_space_space_reserve')) return [[]];
+      if (sql.includes('SELECT id FROM users WHERE email')) return [[]];
+      if (sql.includes('INSERT INTO users')) {
+        savedPasswordHash = params[2];
+        return [{ insertId: 77 }];
+      }
+      if (sql.includes('INSERT INTO password_resets')) {
+        savedResetEmail = params[0];
+        return [{}];
+      }
+      if (sql.includes('FROM cost_centers')) return [[{ id: 3, active: 1 }]];
+      if (sql.includes('INSERT INTO space_reserves')) return [{ insertId: 88 }];
+      return [{}];
+    },
+  });
+  t.after(() => { pool.getConnection = originalGetConnection; });
+
+  const response = createResponse();
+  await criarReservaEspaco({
+    params: { spaceId: '4' },
+    user: { id: 1 },
+    body: {
+      description: 'Novo bolseiro',
+      start_date: '2026-06-01',
+      end_date: '2026-06-05',
+      cost_center_id: 3,
+      occupant_email: 'novo.bolseiro@ipvc.pt',
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 201);
+  assert.ok(savedPasswordHash);
+  assert.equal(await bcrypt.compare('12345', savedPasswordHash), false);
+  assert.equal(savedResetEmail, 'novo.bolseiro@ipvc.pt');
 });

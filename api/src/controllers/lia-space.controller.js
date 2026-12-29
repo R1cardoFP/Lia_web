@@ -1,5 +1,31 @@
+const { randomBytes } = require('node:crypto');
 const bcrypt = require('bcryptjs');
+const nodemailer = require('nodemailer');
 const pool = require('../config/database.config');
+
+// Envia email de convite com link de definição de palavra-passe (best-effort)
+async function enviarConviteBolseiro(email, token) {
+  const host = process.env.MAIL_HOST;
+  if (!host || host === 'smtp.example.com') return;
+  const port = Number(process.env.MAIL_PORT ?? 587);
+  const secure = process.env.MAIL_ENCRYPTION === 'ssl' || port === 465;
+  const appUrl = (process.env.APP_URL ?? 'http://localhost:8000').replace(/\/$/, '');
+  const resetUrl = `${appUrl}/password/reset/${token}?email=${encodeURIComponent(email)}`;
+  const transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure,
+    auth: process.env.MAIL_USERNAME
+      ? { user: process.env.MAIL_USERNAME, pass: process.env.MAIL_PASSWORD ?? '' }
+      : undefined,
+  });
+  await transporter.sendMail({
+    from: `"${process.env.MAIL_FROM_NAME ?? 'Lia'}" <${process.env.MAIL_FROM_ADDRESS ?? 'no-reply@example.com'}>`,
+    to: email,
+    subject: 'Convite LIA — Definir palavra-passe',
+    text: `Foi criada uma conta de bolseiro no LIA para este email.\nDefina a sua palavra-passe em: ${resetUrl}`,
+  });
+}
 
 function formatDateYmd(value) {
   if (!value) return null;
@@ -334,6 +360,7 @@ async function criarReservaEspaco(request, response) {
     }
 
     let occupantUserId = null;
+    let convitePendente = null;
     if (occupantEmail && String(occupantEmail).trim() !== '') {
       const email = String(occupantEmail).trim();
       const [existing] = await connection.query(
@@ -343,13 +370,23 @@ async function criarReservaEspaco(request, response) {
       if (existing[0]) {
         occupantUserId = existing[0].id;
       } else {
-        const passwordHash = await bcrypt.hash('12345', 10);
+        // Cria conta com palavra-passe aleatória forte e token de convite em password_resets
+        const randomPassword = randomBytes(24).toString('hex');
+        const passwordHash = await bcrypt.hash(randomPassword, 10);
         const [createdUser] = await connection.query(
           `INSERT INTO users (name, email, password, user_type_id, user_status_id, image, created_at, updated_at)
            VALUES (?, ?, ?, 5, 1, 'images/empty.png', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
           [email.split('@')[0], email, passwordHash],
         );
         occupantUserId = createdUser.insertId;
+        const inviteToken = randomBytes(32).toString('hex');
+        const tokenHash = await bcrypt.hash(inviteToken, 10);
+        await connection.query('DELETE FROM password_resets WHERE email = ?', [email]);
+        await connection.query(
+          'INSERT INTO password_resets (email, token, created_at) VALUES (?, ?, CURRENT_TIMESTAMP)',
+          [email, tokenHash],
+        );
+        convitePendente = { email, token: inviteToken };
       }
     } else if (occupantId) {
       const [found] = await connection.query(
@@ -412,6 +449,11 @@ async function criarReservaEspaco(request, response) {
 
     await connection.commit();
     tx = false;
+    if (convitePendente) {
+      enviarConviteBolseiro(convitePendente.email, convitePendente.token).catch((err) => {
+        console.error('Erro ao enviar convite de bolseiro:', err.message);
+      });
+    }
     return response.status(201).json({
       status: 'success',
       message: 'Reserva realizada!',
