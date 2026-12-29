@@ -17,7 +17,31 @@ class LiaSpaceController extends Controller
         if (Auth::user()->user_type_id == 1 || Auth::user()->user_type_id == 3) {
             return view('user.lia_space.index');
         }
+        if ((int) Auth::user()->user_type_id === 5) {
+            return redirect()->route('space.meu-posto');
+        }
         return redirect('/');
+    }
+
+    public function meuPosto()
+    {
+        if (!in_array((int) Auth::user()->user_type_id, [1, 2, 3, 5], true)) {
+            return redirect('/');
+        }
+
+        try {
+            $response = app(NodeApiClient::class)->getAsUser('lia-space/meu-posto');
+        } catch (NodeApiException $exception) {
+            return redirect('/')->with('toast_error', $exception->getMessage());
+        } catch (RuntimeException $exception) {
+            return redirect('/')->with('toast_error', $exception->getMessage());
+        }
+
+        $data = $response['data'] ?? [];
+        return view('user.lia_space.meu_posto', [
+            'postoAtual' => !empty($data['posto_atual']) ? (object) $data['posto_atual'] : null,
+            'historico' => collect($data['historico'] ?? [])->map(fn ($row) => (object) $row),
+        ]);
     }
 
     public function callendar()

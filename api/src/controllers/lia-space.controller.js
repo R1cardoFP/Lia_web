@@ -1,5 +1,31 @@
+const { randomBytes } = require('node:crypto');
 const bcrypt = require('bcryptjs');
+const nodemailer = require('nodemailer');
 const pool = require('../config/database.config');
+
+// Envia email de convite com link de definição de palavra-passe (best-effort)
+async function enviarConviteBolseiro(email, token) {
+  const host = process.env.MAIL_HOST;
+  if (!host || host === 'smtp.example.com') return;
+  const port = Number(process.env.MAIL_PORT ?? 587);
+  const secure = process.env.MAIL_ENCRYPTION === 'ssl' || port === 465;
+  const appUrl = (process.env.APP_URL ?? 'http://localhost:8000').replace(/\/$/, '');
+  const resetUrl = `${appUrl}/password/reset/${token}?email=${encodeURIComponent(email)}`;
+  const transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure,
+    auth: process.env.MAIL_USERNAME
+      ? { user: process.env.MAIL_USERNAME, pass: process.env.MAIL_PASSWORD ?? '' }
+      : undefined,
+  });
+  await transporter.sendMail({
+    from: `"${process.env.MAIL_FROM_NAME ?? 'Lia'}" <${process.env.MAIL_FROM_ADDRESS ?? 'no-reply@example.com'}>`,
+    to: email,
+    subject: 'Convite LIA — Definir palavra-passe',
+    text: `Foi criada uma conta de bolseiro no LIA para este email.\nDefina a sua palavra-passe em: ${resetUrl}`,
+  });
+}
 
 function formatDateYmd(value) {
   if (!value) return null;
@@ -78,29 +104,35 @@ async function obterPosto(request, response) {
       [bolseiros] = await pool.query(
         `SELECT sr.description, sr.start_date AS data_inicio, sr.end_date AS data_fim,
                 u.id, u.name AS bolseiro, u.email
-           FROM space_reserves sr
-           INNER JOIN lia_spaces ls ON ls.space_code = sr.space_code
+           FROM lia_space_space_reserve lssr
+           INNER JOIN space_reserves sr ON sr.id = lssr.space_reserve_id
            INNER JOIN users u ON u.id = sr.occupant_id
-          WHERE sr.space_code = ?
+          WHERE lssr.lia_space_id = ?
             AND DATE(sr.start_date) <= CURDATE()
             AND DATE(sr.end_date) >= CURDATE()`,
-        [spaceCode],
+        [space.id],
       );
 
       const [ativas] = await pool.query(
-        `SELECT * FROM space_reserves
-          WHERE space_code = ?
-            AND DATE(start_date) <= CURDATE()
-            AND DATE(end_date) >= CURDATE()
-          ORDER BY id DESC LIMIT 1`,
-        [spaceCode],
+        `SELECT sr.*
+           FROM lia_space_space_reserve lssr
+           INNER JOIN space_reserves sr ON sr.id = lssr.space_reserve_id
+          WHERE lssr.lia_space_id = ?
+            AND DATE(sr.start_date) <= CURDATE()
+            AND DATE(sr.end_date) >= CURDATE()
+          ORDER BY sr.id DESC LIMIT 1`,
+        [space.id],
       );
       if (ativas[0]) {
         activeReserve = ativas[0];
       } else {
         const [todas] = await pool.query(
-          'SELECT * FROM space_reserves WHERE space_code = ? ORDER BY id DESC LIMIT 1',
-          [spaceCode],
+          `SELECT sr.*
+             FROM lia_space_space_reserve lssr
+             INNER JOIN space_reserves sr ON sr.id = lssr.space_reserve_id
+            WHERE lssr.lia_space_id = ?
+            ORDER BY sr.id DESC LIMIT 1`,
+          [space.id],
         );
         activeReserve = todas[0] ?? null;
       }
@@ -328,6 +360,7 @@ async function criarReservaEspaco(request, response) {
     }
 
     let occupantUserId = null;
+    let convitePendente = null;
     if (occupantEmail && String(occupantEmail).trim() !== '') {
       const email = String(occupantEmail).trim();
       const [existing] = await connection.query(
@@ -337,13 +370,23 @@ async function criarReservaEspaco(request, response) {
       if (existing[0]) {
         occupantUserId = existing[0].id;
       } else {
-        const passwordHash = await bcrypt.hash('12345', 10);
+        // Cria conta com palavra-passe aleatória forte e token de convite em password_resets
+        const randomPassword = randomBytes(24).toString('hex');
+        const passwordHash = await bcrypt.hash(randomPassword, 10);
         const [createdUser] = await connection.query(
           `INSERT INTO users (name, email, password, user_type_id, user_status_id, image, created_at, updated_at)
            VALUES (?, ?, ?, 5, 1, 'images/empty.png', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
           [email.split('@')[0], email, passwordHash],
         );
         occupantUserId = createdUser.insertId;
+        const inviteToken = randomBytes(32).toString('hex');
+        const tokenHash = await bcrypt.hash(inviteToken, 10);
+        await connection.query('DELETE FROM password_resets WHERE email = ?', [email]);
+        await connection.query(
+          'INSERT INTO password_resets (email, token, created_at) VALUES (?, ?, CURRENT_TIMESTAMP)',
+          [email, tokenHash],
+        );
+        convitePendente = { email, token: inviteToken };
       }
     } else if (occupantId) {
       const [found] = await connection.query(
@@ -406,6 +449,11 @@ async function criarReservaEspaco(request, response) {
 
     await connection.commit();
     tx = false;
+    if (convitePendente) {
+      enviarConviteBolseiro(convitePendente.email, convitePendente.token).catch((err) => {
+        console.error('Erro ao enviar convite de bolseiro:', err.message);
+      });
+    }
     return response.status(201).json({
       status: 'success',
       message: 'Reserva realizada!',
@@ -684,22 +732,93 @@ async function atualizarPosto(request, response) {
 }
 
 async function desativarPosto(request, response) {
+  let connection;
+  let tx = false;
   try {
     const spaceCode = request.params.spaceCode;
-    await pool.query(
-      `UPDATE space_reserves
-          SET end_date = CURDATE(), updated_at = CURRENT_TIMESTAMP
-        WHERE space_code = ? AND DATE(end_date) > CURDATE()`,
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    tx = true;
+
+    const [spaces] = await connection.query(
+      'SELECT id FROM lia_spaces WHERE space_code = ? LIMIT 1 FOR UPDATE',
       [spaceCode],
     );
-    await pool.query(
+    if (!spaces[0]) {
+      await connection.rollback();
+      tx = false;
+      return response.status(404).json({ status: 'error', message: 'Posto não encontrado.' });
+    }
+
+    // Encerra apenas atribuições em curso hoje, preservando todo o histórico anterior
+    await connection.query(
+      `UPDATE space_reserves sr
+         INNER JOIN lia_space_space_reserve lssr ON lssr.space_reserve_id = sr.id
+          SET sr.end_date = CURDATE(), sr.updated_at = CURRENT_TIMESTAMP
+        WHERE lssr.lia_space_id = ?
+          AND DATE(sr.start_date) <= CURDATE()
+          AND DATE(sr.end_date) > CURDATE()`,
+      [spaces[0].id],
+    );
+    await connection.query(
       `UPDATE lia_spaces
           SET space_code = NULL, updated_at = CURRENT_TIMESTAMP
-        WHERE space_code = ?`,
-      [spaceCode],
+        WHERE id = ?`,
+      [spaces[0].id],
     );
 
+    await connection.commit();
+    tx = false;
     return response.status(200).json({ status: 'success', message: 'Posto desativado.' });
+  } catch (error) {
+    if (connection && tx) await connection.rollback();
+    console.error(error);
+    return response.status(500).json({ status: 'error', message: error.message });
+  } finally {
+    if (connection) connection.release();
+  }
+}
+
+async function meuPosto(request, response) {
+  try {
+    const userId = request.user.id;
+    const hoje = new Date().toISOString().slice(0, 10);
+
+    // Consulta todas as atribuições de posto do bolseiro autenticado
+    const [linhas] = await pool.query(
+      `SELECT sr.id, sr.description, sr.start_date, sr.end_date, sr.cost,
+              sr.space_code, sr.cost_center_id,
+              ls.description AS space_description, ls.pc, ls.teclado, ls.rato,
+              cc.name AS cost_center_name
+         FROM space_reserves sr
+         LEFT JOIN lia_space_space_reserve lssr ON lssr.space_reserve_id = sr.id
+         LEFT JOIN lia_spaces ls ON ls.id = lssr.lia_space_id
+         LEFT JOIN cost_centers cc ON cc.id = sr.cost_center_id
+        WHERE sr.occupant_id = ?
+        ORDER BY sr.start_date DESC, sr.id DESC`,
+      [userId],
+    );
+
+    const historico = linhas.map((row) => {
+      const startDate = formatDateYmd(row.start_date);
+      const endDate = formatDateYmd(row.end_date);
+      return {
+        ...row,
+        start_date: startDate,
+        end_date: endDate,
+        ativo: Boolean(startDate && endDate && startDate <= hoje && endDate >= hoje),
+      };
+    });
+
+    const postoAtual = historico.find((item) => item.ativo) ?? null;
+
+    return response.status(200).json({
+      status: 'success',
+      data: {
+        posto_atual: postoAtual,
+        historico,
+      },
+    });
   } catch (error) {
     console.error(error);
     return response.status(500).json({ status: 'error', message: error.message });
@@ -710,6 +829,7 @@ module.exports = {
   obterPosto,
   listarPostos,
   listarReservasEspaco,
+  meuPosto,
   verificarDisponibilidade,
   criarReservaEspaco,
   atualizarReservaEspaco,
