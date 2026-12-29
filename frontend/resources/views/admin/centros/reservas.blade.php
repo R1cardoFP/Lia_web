@@ -98,7 +98,9 @@
                                     </td>
                                     
                                     <td>
-                                        @if($reserve->cost == 0 && $reserve->reserve_state_id == 1)
+                                        @if(in_array($reserve->reserve_state_id, [3, 10]))
+                                            —
+                                        @elseif($reserve->cost == 0 && $reserve->reserve_state_id == 1)
                                             <span class="badge badge-secondary">Por calcular</span>
                                         @elseif($reserve->is_paid)
                                             <span class="badge badge-success">Paga</span>
