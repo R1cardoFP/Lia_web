@@ -2,10 +2,12 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const pool = require('../src/config/database.config');
 const {
+  listarPostos,
   verificarDisponibilidade,
   listarReservasEspaco,
   criarPosto,
   criarReservaEspaco,
+  atualizarReservaEspaco,
 } = require('../src/controllers/lia-space.controller');
 
 function createResponse() {
@@ -133,7 +135,13 @@ test('criarReservaEspaco recusa centro de custo inativo com a mensagem existente
 
   await criarReservaEspaco({
     params: { spaceId: '4' },
-    body: { description: 'Reserva', cost_center_id: 3, occupant_id: 7 },
+    body: {
+      description: 'Reserva',
+      start_date: '2026-06-01',
+      end_date: '2026-06-05',
+      cost_center_id: 3,
+      occupant_id: 7,
+    },
   }, response);
 
   assert.equal(response.statusCode, 422);
@@ -141,4 +149,159 @@ test('criarReservaEspaco recusa centro de custo inativo com a mensagem existente
   assert.equal(rolledBack, true);
   assert.ok(statements.some((sql) => sql.includes('FROM cost_centers') && sql.includes('active = 1')));
   assert.ok(!statements.some((sql) => sql.startsWith('INSERT INTO space_reserves')));
+});
+
+test('criarReservaEspaco rejeita período de datas inválido com 422', async () => {
+  const response = createResponse();
+  await criarReservaEspaco({
+    params: { spaceId: '4' },
+    body: {
+      description: 'Reserva',
+      start_date: '2026-06-10',
+      end_date: '2026-06-05',
+      cost_center_id: 1,
+      occupant_id: 7,
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 422);
+  assert.equal(response.body.message, 'Período de datas inválido.');
+});
+
+test('criarReservaEspaco impede reserva sobreposta dentro da transação com 409', async (t) => {
+  let rolledBack = false;
+  const originalGetConnection = pool.getConnection;
+  pool.getConnection = async () => ({
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => { rolledBack = true; },
+    release: () => {},
+    query: async (sql) => {
+      if (sql.includes('FROM lia_spaces')) return [[{ id: 4, space_code: 'P4', cost: 10 }]];
+      if (sql.includes('FROM lia_space_space_reserve')) return [[{ id: 88 }]];
+      return [[]];
+    },
+  });
+  t.after(() => { pool.getConnection = originalGetConnection; });
+
+  const response = createResponse();
+  await criarReservaEspaco({
+    params: { spaceId: '4' },
+    user: { id: 1 },
+    body: {
+      description: 'Reserva sobreposta',
+      start_date: '2026-06-01',
+      end_date: '2026-06-10',
+      cost_center_id: 1,
+      occupant_id: 7,
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 409);
+  assert.equal(rolledBack, true);
+});
+
+test('atualizarReservaEspaco impede sobreposição com outra reserva dentro da transação', async (t) => {
+  let rolledBack = false;
+  const originalGetConnection = pool.getConnection;
+  pool.getConnection = async () => ({
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => { rolledBack = true; },
+    release: () => {},
+    query: async (sql) => {
+      if (sql.includes('FROM lia_spaces')) return [[{ id: 4 }]];
+      if (sql.includes('FROM space_reserves')) return [[{ id: 12, space_code: 'P4' }]];
+      if (sql.includes('FROM users')) return [[{ id: 7 }]];
+      if (sql.includes('FROM lia_space_space_reserve')) return [[{ id: 99 }]];
+      return [[]];
+    },
+  });
+  t.after(() => { pool.getConnection = originalGetConnection; });
+
+  const response = createResponse();
+  await atualizarReservaEspaco({
+    params: { spaceCode: 'P4' },
+    user: { id: 1 },
+    body: {
+      description: 'Atualizada',
+      start_date: '2026-06-01',
+      end_date: '2026-06-10',
+      occupant_id: 7,
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 409);
+  assert.equal(rolledBack, true);
+});
+
+test('criarReservaEspaco guarda cost_center_id na reserva do posto', async (t) => {
+  let insertParams = null;
+  const originalGetConnection = pool.getConnection;
+  pool.getConnection = async () => ({
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {},
+    release: () => {},
+    query: async (sql, params) => {
+      if (sql.includes('FROM lia_spaces')) return [[{ id: 4, space_code: 'P4', cost: 25 }]];
+      if (sql.includes('FROM lia_space_space_reserve')) return [[]];
+      if (sql.includes('FROM users')) return [[{ id: 7 }]];
+      if (sql.includes('FROM cost_centers')) return [[{ id: 3, active: 1 }]];
+      if (sql.includes('INSERT INTO space_reserves')) {
+        insertParams = params;
+        return [{ insertId: 55 }];
+      }
+      return [{}];
+    },
+  });
+  t.after(() => { pool.getConnection = originalGetConnection; });
+
+  const response = createResponse();
+  await criarReservaEspaco({
+    params: { spaceId: '4' },
+    user: { id: 1 },
+    body: {
+      description: 'Reserva com centro',
+      start_date: '2026-06-01',
+      end_date: '2026-06-05',
+      cost_center_id: 3,
+      occupant_id: 7,
+    },
+  }, response);
+
+  assert.equal(response.statusCode, 201);
+  assert.equal(insertParams[6], 3);
+});
+
+test('listarPostos devolve todos os postos indicando livres e ocupados na data', async (t) => {
+  const originalQuery = pool.query;
+  pool.query = async (sql) => {
+    if (sql.includes('FROM lia_spaces')) {
+      return [[
+        { id: 1, space_code: 1, description: 'Posto 1', cost: 10 },
+        { id: 2, space_code: 2, description: 'Posto 2', cost: 15 },
+      ]];
+    }
+    if (sql.includes('FROM lia_space_space_reserve')) return [[{ lia_space_id: 2 }]];
+    return [[]];
+  };
+  t.after(() => { pool.query = originalQuery; });
+
+  const response = createResponse();
+  await listarPostos({ query: { date: '2026-06-15' } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.body.data.map((p) => ({
+    space_code: p.space_code, disponivel: p.disponivel, ocupado: p.ocupado,
+  })), [
+    { space_code: 1, disponivel: true, ocupado: false },
+    { space_code: 2, disponivel: false, ocupado: true },
+  ]);
+});
+
+test('listarPostos rejeita data inválida com 422', async () => {
+  const response = createResponse();
+  await listarPostos({ query: { date: '2026-02-31' } }, response);
+  assert.equal(response.statusCode, 422);
 });

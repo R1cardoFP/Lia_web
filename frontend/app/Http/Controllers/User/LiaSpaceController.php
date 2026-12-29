@@ -22,15 +22,26 @@ class LiaSpaceController extends Controller
 
     public function callendar()
     {
-        if (Auth::user()->user_type_id == 3) {
+        if (Auth::user()->user_type_id == 1 || Auth::user()->user_type_id == 3) {
             return view('user.lia_space.callendar');
         }
         return redirect('/');
     }
 
-    public function getPostos()
+    public function getPostos(Request $request)
     {
-        $response = app(NodeApiClient::class)->getAsUser('lia-space/postos');
+        $params = array_filter([
+            'date' => $request->input('date'),
+            'start_date' => $request->input('start_date'),
+            'end_date' => $request->input('end_date'),
+        ], fn ($value) => $value !== null && $value !== '');
+
+        try {
+            $response = app(NodeApiClient::class)->getAsUser('lia-space/postos', $params);
+        } catch (NodeApiException $exception) {
+            return response()->json(['message' => $exception->getMessage()], $exception->getCode() ?: 422);
+        }
+
         return response()->json(isset($response['data']) ? $response['data'] : []);
     }
 

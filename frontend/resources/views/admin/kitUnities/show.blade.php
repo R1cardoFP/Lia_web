@@ -45,6 +45,7 @@
                             <select id="kit_unity_state_id" name="kit_unity_state_id" class="form-control form-control-sm mr-2" style="width: 180px; display: inline-block;">
                                 <option value="1" {{ $unidade->kit_unity_state_id == 1 ? 'selected' : '' }}>Ativo (Visível)</option>
                                 <option value="2" {{ $unidade->kit_unity_state_id == 2 ? 'selected' : '' }}>Oculto</option>
+                                <option value="4" {{ $unidade->kit_unity_state_id == 4 ? 'selected' : '' }}>Manutenção</option>
                             </select>
                         </li>
 
@@ -53,8 +54,8 @@
                             <input type="text" id="ipvc_ref" name="ipvc_ref" class="form-control form-control-sm" value="{{ $unidade->ipvc_ref }}" placeholder="Ex: IPVC-XXXX" style="width: 180px; display: inline-block;">
                         </li>
 
-                       {{-- O bloco só fica visível se o estado for 2 (Oculto) --}}
-                        <li class="list-group-item" id="bloco-observacoes" style="display: {{ $unidade->kit_unity_state_id == 2 ? 'block' : 'none' }};">
+                       {{-- O bloco fica visível se o estado for 2 (Oculto) ou 4 (Manutenção) --}}
+                        <li class="list-group-item" id="bloco-observacoes" style="display: {{ in_array($unidade->kit_unity_state_id, [2, 4]) ? 'block' : 'none' }};">
                             <span class="mr-2 d-block mb-2">Motivo / Observações: </span>
                             <textarea id="observacoes" name="observacoes" class="form-control form-control-sm" rows="2" placeholder="Ex: Fecho da mala partido, a aguardar reparação.">{{ $unidade->observacoes }}</textarea>
                         </li>
@@ -166,6 +167,8 @@
                                             <span class="badge badge-secondary">Oculto</span>
                                         @elseif($u->kit_unity_state_id == 3)
                                             <span class="badge badge-danger">Anulado</span>
+                                        @elseif($u->kit_unity_state_id == 4)
+                                            <span class="badge badge-warning">Manutenção</span>
                                         @endif
 
                                         @php $reservaAtual = $u->reservaAtiva(); @endphp
@@ -175,8 +178,8 @@
                                             </span>
                                         @endif
 
-                                        {{-- AQUI ESTÁ A PARTE QUE MOSTRA O PORQUÊ DA MALA ESTAR OCULTA --}}
-                                        @if(!empty($u->observacoes) && $u->kit_unity_state_id == 2)
+                                        {{-- AQUI ESTÁ A PARTE QUE MOSTRA O PORQUÊ DA MALA ESTAR OCULTA OU EM MANUTENÇÃO --}}
+                                        @if(!empty($u->observacoes) && in_array($u->kit_unity_state_id, [2, 4]))
                                             <span class="d-block text-muted mt-1 small" style="line-height: 1.2;">
                                                 <i class="fas fa-info-circle"></i> {{ $u->observacoes }}
                                             </span>

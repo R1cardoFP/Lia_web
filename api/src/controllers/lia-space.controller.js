@@ -7,6 +7,42 @@ function formatDateYmd(value) {
   return String(value).slice(0, 10);
 }
 
+// Valida formato YYYY-MM-DD real e garante start_date <= end_date
+function validarIntervaloDatas(startDate, endDate) {
+  const normalizar = (valor) => {
+    if (typeof valor !== 'string') return null;
+    const texto = valor.trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return null;
+    const data = new Date(`${texto}T00:00:00Z`);
+    if (Number.isNaN(data.getTime()) || data.toISOString().slice(0, 10) !== texto) return null;
+    return texto;
+  };
+  const inicio = normalizar(startDate);
+  const fim = normalizar(endDate);
+  if (!inicio || !fim || inicio > fim) {
+    return { ok: false, message: 'Período de datas inválido.' };
+  }
+  return { ok: true, startDate: inicio, endDate: fim };
+}
+
+// Verifica se já existe alguma reserva sobreposta para o posto no intervalo indicado
+async function existeSobreposicao(db, spaceId, startDate, endDate, ignoreReserveId = null) {
+  const params = [spaceId, endDate, startDate];
+  let sql = `SELECT sr.id
+       FROM lia_space_space_reserve lssr
+       INNER JOIN space_reserves sr ON sr.id = lssr.space_reserve_id
+      WHERE lssr.lia_space_id = ?
+        AND DATE(sr.start_date) <= ?
+        AND DATE(sr.end_date) >= ?`;
+  if (ignoreReserveId != null) {
+    sql += ' AND sr.id <> ?';
+    params.push(ignoreReserveId);
+  }
+  sql += ' LIMIT 1';
+  const [overlaps] = await db.query(sql, params);
+  return overlaps.length > 0;
+}
+
 async function obterPosto(request, response) {
   try {
     const spaceCode = request.params.spaceCode;
@@ -95,11 +131,39 @@ async function obterPosto(request, response) {
   }
 }
 
-async function listarPostos(_request, response) {
+async function listarPostos(request, response) {
   try {
-    const [postos] = await pool.query(
-      'SELECT id, description, start_date, end_date, space_code FROM space_reserves',
+    const query = request.query ?? {};
+    const hoje = new Date().toISOString().slice(0, 10);
+    const inicioParam = query.date ?? query.start_date ?? hoje;
+    const fimParam = query.date ?? query.end_date ?? inicioParam;
+    const periodo = validarIntervaloDatas(inicioParam, fimParam);
+    if (!periodo.ok) {
+      return response.status(422).json({ status: 'error', message: periodo.message });
+    }
+
+    // Lista todos os postos ativos e identifica quais estão ocupados na data/período
+    const [spaces] = await pool.query(
+      'SELECT id, space_code, description, cost FROM lia_spaces WHERE space_code IS NOT NULL ORDER BY space_code ASC',
     );
+    const [ocupados] = await pool.query(
+      `SELECT DISTINCT lssr.lia_space_id
+         FROM lia_space_space_reserve lssr
+         INNER JOIN space_reserves sr ON sr.id = lssr.space_reserve_id
+        WHERE DATE(sr.start_date) <= ? AND DATE(sr.end_date) >= ?`,
+      [periodo.endDate, periodo.startDate],
+    );
+    const ocupadosIds = new Set(ocupados.map((row) => Number(row.lia_space_id)));
+
+    const postos = spaces.map((space) => {
+      const ocupado = ocupadosIds.has(Number(space.id));
+      return {
+        ...space,
+        ocupado,
+        disponivel: !ocupado,
+      };
+    });
+
     return response.status(200).json({ status: 'success', data: postos });
   } catch (error) {
     console.error(error);
@@ -190,22 +254,13 @@ async function verificarDisponibilidade(request, response) {
         message: 'Tem de preencher ambas as datas para verificar a disponibilidade',
       });
     }
+    const periodo = validarIntervaloDatas(startDate, endDate);
+    if (!periodo.ok) {
+      return response.status(422).json({ status: 'error', message: periodo.message });
+    }
 
-    const [overlaps] = await pool.query(
-      `SELECT sr.id
-         FROM lia_space_space_reserve lssr
-         INNER JOIN space_reserves sr ON sr.id = lssr.space_reserve_id
-        WHERE lssr.lia_space_id = ?
-          AND (
-            (sr.start_date BETWEEN ? AND ?)
-            OR (sr.end_date BETWEEN ? AND ?)
-            OR (sr.start_date < ? AND sr.end_date > ?)
-          )
-        LIMIT 1`,
-      [space.id, startDate, endDate, startDate, endDate, startDate, endDate],
-    );
-
-    return response.status(200).json({ available: overlaps.length === 0 });
+    const ocupado = await existeSobreposicao(pool, space.id, periodo.startDate, periodo.endDate);
+    return response.status(200).json({ available: !ocupado });
   } catch (error) {
     console.error(error);
     return response.status(500).json({ status: 'error', message: error.message });
@@ -232,6 +287,15 @@ async function criarReservaEspaco(request, response) {
     });
   }
 
+  const periodo = validarIntervaloDatas(startDate, endDate);
+  if (!periodo.ok) {
+    return response.status(422).json({
+      status: 'error',
+      message: periodo.message,
+      errors: { start_date: [periodo.message] },
+    });
+  }
+
   let connection;
   let tx = false;
   try {
@@ -239,8 +303,9 @@ async function criarReservaEspaco(request, response) {
     await connection.beginTransaction();
     tx = true;
 
+    // Bloqueia o posto na transação para evitar reservas simultâneas sobrepostas
     const [spaces] = await connection.query(
-      'SELECT * FROM lia_spaces WHERE id = ? LIMIT 1',
+      'SELECT * FROM lia_spaces WHERE id = ? LIMIT 1 FOR UPDATE',
       [spaceId],
     );
     const space = spaces[0];
@@ -250,6 +315,15 @@ async function criarReservaEspaco(request, response) {
       return response.status(404).json({
         status: 'error',
         message: 'O posto selecionado não foi encontrado.',
+      });
+    }
+
+    if (await existeSobreposicao(connection, space.id, periodo.startDate, periodo.endDate)) {
+      await connection.rollback();
+      tx = false;
+      return response.status(409).json({
+        status: 'error',
+        message: 'O posto já está reservado para o período selecionado.',
       });
     }
 
@@ -307,9 +381,9 @@ async function criarReservaEspaco(request, response) {
     const cost = Number(space.cost ?? 0);
     const [reserveResult] = await connection.query(
       `INSERT INTO space_reserves
-        (description, start_date, end_date, cost, occupant_id, user_id, space_code, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-      [description, startDate, endDate, cost, occupantUserId, ownerUserId, space.space_code],
+        (description, start_date, end_date, cost, occupant_id, user_id, cost_center_id, space_code, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+      [description, periodo.startDate, periodo.endDate, cost, occupantUserId, ownerUserId, costCenter.id, space.space_code],
     );
     const reserveId = reserveResult.insertId;
 
@@ -347,24 +421,47 @@ async function criarReservaEspaco(request, response) {
 }
 
 async function atualizarReservaEspaco(request, response) {
-  try {
-    const spaceCode = request.params.spaceCode;
-    const {
-      description,
-      start_date: startDate,
-      end_date: endDate,
-      occupant_id: occupantId,
-    } = request.body ?? {};
+  const spaceCode = request.params.spaceCode;
+  const {
+    description,
+    start_date: startDate,
+    end_date: endDate,
+    occupant_id: occupantId,
+  } = request.body ?? {};
 
-    const [reserves] = await pool.query(
+  const periodo = validarIntervaloDatas(startDate, endDate);
+  if (!periodo.ok) {
+    return response.status(422).json({
+      status: 'error',
+      message: periodo.message,
+      errors: { start_date: [periodo.message] },
+    });
+  }
+
+  let connection;
+  let tx = false;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    tx = true;
+
+    const [spaces] = await connection.query(
+      'SELECT id FROM lia_spaces WHERE space_code = ? LIMIT 1 FOR UPDATE',
+      [spaceCode],
+    );
+    const [reserves] = await connection.query(
       'SELECT * FROM space_reserves WHERE space_code = ? ORDER BY id DESC LIMIT 1',
       [spaceCode],
     );
     if (!reserves[0]) {
+      await connection.rollback();
+      tx = false;
       return response.status(404).json({ status: 'error', message: 'Reserva não encontrada.' });
     }
-    const [users] = await pool.query('SELECT id FROM users WHERE id = ? LIMIT 1', [occupantId]);
+    const [users] = await connection.query('SELECT id FROM users WHERE id = ? LIMIT 1', [occupantId]);
     if (!users[0]) {
+      await connection.rollback();
+      tx = false;
       return response.status(422).json({
         status: 'error',
         message: 'Utilizador inválido.',
@@ -372,18 +469,35 @@ async function atualizarReservaEspaco(request, response) {
       });
     }
 
-    await pool.query(
+    // Impede sobreposição com outras reservas do mesmo posto dentro da transação
+    if (spaces[0] && await existeSobreposicao(
+      connection, spaces[0].id, periodo.startDate, periodo.endDate, reserves[0].id,
+    )) {
+      await connection.rollback();
+      tx = false;
+      return response.status(409).json({
+        status: 'error',
+        message: 'O posto já está reservado para o período selecionado.',
+      });
+    }
+
+    await connection.query(
       `UPDATE space_reserves
           SET description = ?, start_date = ?, end_date = ?, occupant_id = ?, user_id = ?,
               updated_at = CURRENT_TIMESTAMP
         WHERE id = ?`,
-      [description, startDate, endDate, users[0].id, request.user.id, reserves[0].id],
+      [description, periodo.startDate, periodo.endDate, users[0].id, request.user.id, reserves[0].id],
     );
 
+    await connection.commit();
+    tx = false;
     return response.status(200).json({ status: 'success', message: 'Reserva Atualizada!' });
   } catch (error) {
+    if (connection && tx) await connection.rollback();
     console.error(error);
     return response.status(500).json({ status: 'error', message: error.message });
+  } finally {
+    if (connection) connection.release();
   }
 }
 

@@ -222,9 +222,8 @@ Route::middleware('auth')->group(function () {
     Route::get('disponibilidade', [UserDisponibilidadeController::class, 'index'])->name('disponibilidade.index');
     Route::get('disponibilidade/proximo/{oldMonth}/{oldYear}', [UserDisponibilidadeController::class, 'nextMonth'])->name('disponibilidade.next');
     Route::get('disponibilidade/anterior/{oldMonth}/{oldYear}', [UserDisponibilidadeController::class, 'previousMonth'])->name('disponibilidade.previous');
+    Route::get('/orientador/create', [CentroCustoController::class, 'orientadorCreate'])->name('orientador.centro.create');
 });
-
-Route::get('/orientador/create', [CentroCustoController::class, 'orientadorCreate'])->name('orientador.centro.create');
 
 Route::get('/kits', [UserKitsController::class, 'index'])->name('user.kits.index');
 Route::get('/kits/disponivel', [UserKitsController::class, 'disponivel'])->name('user.kits.disponivel');
