@@ -81,16 +81,17 @@ async function reservations(request, response) {
   }
 
   try {
+    // Inclui reservas totalmente dentro ou que se sobrepõem parcialmente ao período
     const [rows] = await pool.query(
       `SELECT r.*, u.name AS user_name, c.name AS cost_center_name, cy.dia_semana
          FROM reserves r
          LEFT JOIN users u ON u.id = r.user_id
          LEFT JOIN cost_centers c ON c.id = r.cost_center_id
          LEFT JOIN ciclica cy ON cy.id = r.ciclica_id
-        WHERE DATE(r.start_date) BETWEEN ? AND ?
-          AND DATE(r.end_date) BETWEEN ? AND ?
+        WHERE DATE(r.end_date) >= ?
+          AND DATE(r.start_date) <= ?
         ORDER BY r.start_date, r.id`,
-      [startDate, endDate, startDate, endDate],
+      [startDate, endDate],
     );
     if (rows.length === 0) {
       return response.status(200).json({ status: 'success', data: [] });
@@ -184,12 +185,13 @@ async function liaReservations(request, response) {
   }
 
   try {
+    // Inclui reservas de postos que se sobrepõem parcialmente ao período
     const [reservationsRows] = await pool.query(
       `SELECT * FROM space_reserves
-        WHERE DATE(start_date) BETWEEN ? AND ?
-          AND DATE(end_date) BETWEEN ? AND ?
+        WHERE DATE(end_date) >= ?
+          AND DATE(start_date) <= ?
         ORDER BY start_date, id`,
-      [startDate, endDate, startDate, endDate],
+      [startDate, endDate],
     );
     const [users] = await pool.query('SELECT id, name FROM users');
     return response.status(200).json({

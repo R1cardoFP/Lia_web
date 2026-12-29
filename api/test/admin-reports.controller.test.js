@@ -4,6 +4,7 @@ const pool = require('../src/config/database.config');
 const {
   units,
   reservations,
+  liaReservations,
 } = require('../src/controllers/admin-reports.controller');
 
 function createResponse() {
@@ -167,4 +168,26 @@ test('preenche as relações das reservas no relatório a partir da BD', async (
     ['LIA-81', 'LIA-82'],
   );
   assert.equal(calls[0].params[0], '2026-11-01');
+});
+
+test('relatórios de reservas e Espaço LIA incluem reservas com sobreposição parcial no período', async (t) => {
+  const originalQuery = pool.query;
+  const calls = [];
+  pool.query = async (sql, params) => {
+    calls.push({ sql, params });
+    return [[]];
+  };
+  t.after(() => { pool.query = originalQuery; });
+
+  const resMat = createResponse();
+  await reservations({ user: { user_type_id: 1 }, query: { start_date: '2026-11-01', end_date: '2026-11-30' } }, resMat);
+  assert.equal(resMat.statusCode, 200);
+  assert.ok(calls[0].sql.includes('DATE(r.end_date) >= ?') && calls[0].sql.includes('DATE(r.start_date) <= ?'));
+  assert.deepEqual(calls[0].params, ['2026-11-01', '2026-11-30']);
+
+  const resLia = createResponse();
+  await liaReservations({ user: { user_type_id: 1 }, query: { start_date: '2026-11-01', end_date: '2026-11-30' } }, resLia);
+  assert.equal(resLia.statusCode, 200);
+  assert.ok(calls[1].sql.includes('DATE(end_date) >= ?') && calls[1].sql.includes('DATE(start_date) <= ?'));
+  assert.deepEqual(calls[1].params, ['2026-11-01', '2026-11-30']);
 });
