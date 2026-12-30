@@ -144,18 +144,21 @@
                     var counterSelector = $form.data('counter');
                     var qtySelector = $form.data('qty-input');
                     if (counterSelector && typeof response.remaining === 'number') {
-                        var suffix = $form.data('has-dates') ? ' Unid. (Nestas datas)' : ' Unid. Disponíveis';
-                        $(counterSelector).text(response.remaining + suffix);
+                        var livres = response.remaining;
+                        var unidades = livres + (livres === 1 ? ' unidade' : ' unidades');
+                        var texto = livres <= 0 ? 'Já tens todas no carrinho'
+                            : ($form.data('has-dates') ? unidades + (livres === 1 ? ' disponível' : ' disponíveis') : 'Podes adicionar ' + unidades);
+                        $(counterSelector).text(texto).toggleClass('is-esgotado', livres <= 0);
                         if (qtySelector) {
                             var $qty = $(qtySelector);
                             $qty.attr('max', response.remaining);
                             if (response.remaining <= 0) {
-                                $qty.val(0).prop('disabled', true);
+                                $qty.val(0).prop('disabled', true).trigger('lia:quantidade');
                                 $btn.html(originalHtml).prop('disabled', true);
                                 window.liaShowToast(response.message || 'Adicionado ao carrinho!', 'success', true);
                                 return;
                             } else {
-                                $qty.val(1);
+                                $qty.val(1).trigger('lia:quantidade');
                             }
                         }
                     }

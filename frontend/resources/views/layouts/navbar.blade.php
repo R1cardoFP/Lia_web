@@ -12,8 +12,8 @@
     // [texto, endereço, está nesta página]
     $ligacoes = [
         ['Início', url('/'), request()->is('/')],
-        ['Catálogo', route('catalogo'), request()->is('catalogo') || request()->is('categoria/*')],
-        ['Kits', url('/kits'), request()->is('kits') || request()->is('kits/*')],
+        ['Catálogo', route('catalogo'), request()->is('catalogo') || request()->is('categoria/*') || request()->is('item/*') || request()->routeIs('user.equipamentos.*')],
+        ['Kits', url('/kits'), request()->is('kits') || request()->is('kits/*') || request()->is('kit/*')],
     ];
     if (in_array($tipo, [1, 3], true)) {
         $ligacoes[] = ['Espaço LIA', url('/lia-space'), request()->is('lia-space*')];

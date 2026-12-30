@@ -14,7 +14,7 @@
     <div class="lia-faixa-dentro">
         <h1 class="lia-h1">Catálogo</h1>
         <p>Câmaras, lentes, iluminação, áudio e acessórios para os teus trabalhos.</p>
-        <a href="{{ url('/kits') }}" class="lia-botao lia-botao-claro">Ver os kits</a>
+        <a href="{{ route('user.equipamentos.all') }}" class="lia-botao lia-botao-claro">Ver todos os equipamentos</a>
     </div>
     @include('layouts.slides-botoes', ['total' => 4])
 </section>

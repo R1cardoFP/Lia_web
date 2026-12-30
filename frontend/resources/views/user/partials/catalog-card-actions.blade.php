@@ -1,20 +1,14 @@
-<div class="d-flex justify-content-center align-items-center flex-wrap" style="gap: 8px;">
-    <a class="btn btn-outline-dark btn-sm" href="{{ $detailUrl }}">Ver Detalhes</a>
+{{-- Botão do cartão. O carrinho depende de js-cart-form e de data-card-quick --}}
+@if ((int) $availableQty <= 0 || !is_numeric($priceDay ?? null))
+    <button type="button" class="lia-botao lia-botao-cartao" disabled>Indisponível</button>
+@else
     @auth
-        @if ((int) $availableQty > 0 && is_numeric($priceDay ?? null))
-            <form action="{{ $addUrl }}" method="post" class="m-0 d-inline js-cart-form" data-card-quick="1">
-                @csrf
-                <input type="hidden" name="quantity" value="1">
-                <button type="submit" class="btn btn-dark btn-sm">
-                    <i class="bi bi-cart-plus mr-1"></i> Adicionar
-                </button>
-            </form>
-        @else
-            <button type="button" class="btn btn-secondary btn-sm" disabled>Indisponível</button>
-        @endif
+        <form action="{{ $addUrl }}" method="post" class="js-cart-form" data-card-quick="1">
+            @csrf
+            <input type="hidden" name="quantity" value="1">
+            <button type="submit" class="lia-botao lia-botao-cartao">Adicionar<span class="lia-so-leitor"> {{ $nome }}</span></button>
+        </form>
     @else
-        <a class="btn btn-dark btn-sm" href="{{ route('login') }}">
-            <i class="bi bi-cart-plus mr-1"></i> Reservar
-        </a>
+        <a class="lia-botao lia-botao-cartao" href="{{ route('login') }}">Reservar<span class="lia-so-leitor"> {{ $nome }}</span></a>
     @endauth
-</div>
+@endif

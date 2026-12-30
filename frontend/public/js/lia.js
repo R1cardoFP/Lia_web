@@ -41,4 +41,142 @@
             if (m.open) { m.removeAttribute('open'); m.querySelector('summary').focus(); }
         });
     });
+
+    // Pesquisa: troca os cartões da lista enquanto se escreve
+    document.querySelectorAll('[data-lia-pesquisa]').forEach(function (form) {
+        var campo = form.querySelector('input[type="search"]');
+        var lista = document.querySelector(form.dataset.liaPesquisa);
+        var estado = document.getElementById('lia-resultados');
+        var espera = null, pedido = 0, ultima = campo.value.trim();
+
+        function procura() {
+            clearTimeout(espera);
+            var texto = campo.value.trim();
+            if (texto === ultima) return;
+            ultima = texto;
+            var este = ++pedido;
+            $.ajax({
+                type: 'get',
+                url: window.location.pathname,
+                data: { search: texto },
+                success: function (html) {
+                    if (este !== pedido) return; // já há uma pesquisa mais recente
+                    lista.innerHTML = html;
+                    var total = lista.querySelectorAll('.lia-cartao').length;
+                    if (estado) estado.textContent = total === 1 ? '1 resultado' : total + ' resultados';
+                },
+                error: function () {
+                    if (este !== pedido) return;
+                    ultima = null;
+                    window.liaShowToast('Não foi possível pesquisar. Tenta outra vez.', 'error', false);
+                }
+            });
+        }
+        campo.addEventListener('input', function () { clearTimeout(espera); espera = setTimeout(procura, 250); });
+        form.addEventListener('submit', function (e) { e.preventDefault(); procura(); });
+    });
+
+    // Quantidade no detalhe: nunca sai do que está disponível
+    document.querySelectorAll('[data-lia-quantidade]').forEach(function (zona) {
+        var campo = zona.querySelector('input');
+        var botoes = zona.querySelectorAll('button');
+        var resumo = document.getElementById('lia-resumo-quantidade');
+        var total = document.getElementById('lia-resumo-total');
+
+        function acerta(valor) {
+            var max = parseInt(campo.max, 10) || 0;
+            if (!campo.disabled) campo.value = Math.min(max, Math.max(1, Math.floor(valor) || 1));
+            var n = parseInt(campo.value, 10) || 0;
+            botoes[0].disabled = campo.disabled || n <= 1;
+            botoes[1].disabled = campo.disabled || n >= max;
+            var mostra = Math.max(1, n);
+            if (resumo) resumo.textContent = mostra + (mostra === 1 ? ' unidade' : ' unidades');
+            if (total) total.textContent = (total.dataset.preco * mostra).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.') + ' €';
+        }
+        botoes.forEach(function (b) {
+            b.addEventListener('click', function () { acerta(Number(campo.value) + Number(b.dataset.passo)); });
+        });
+        campo.addEventListener('input', function () { if (campo.value !== '') acerta(Number(campo.value)); });
+        campo.addEventListener('change', function () { acerta(Number(campo.value)); });
+        $(campo).on('lia:quantidade', function () { acerta(Number(campo.value)); });
+        acerta(Number(campo.value));
+    });
+
+    // Calendário do detalhe: só mostra, as datas escolhem-se no carrinho
+    document.querySelectorAll('[data-lia-calendario]').forEach(function (zona) {
+        if (typeof Pikaday === 'undefined') return;
+        var esgotados = JSON.parse(zona.dataset.esgotados); // dd/mm/aaaa
+        var escolhidos = JSON.parse(zona.dataset.escolhidos); // aaaa-mm-dd
+        var semStock = zona.dataset.semStock === '1';
+        var meses = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+        var hoje = new Date();
+        var inicio = escolhidos.length ? new Date(escolhidos[0] + 'T00:00:00') : hoje;
+
+        function dois(n) { return String(n).padStart(2, '0'); }
+
+        var calendario = new Pikaday({
+            field: zona,
+            container: zona,
+            bound: false,
+            keyboardInput: false,
+            firstDay: 1,
+            minDate: hoje,
+            defaultDate: inicio > hoje ? inicio : hoje,
+            i18n: {
+                previousMonth: 'Mês anterior',
+                nextMonth: 'Mês seguinte',
+                months: meses,
+                weekdays: ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'],
+                weekdaysShort: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+            },
+            onDraw: function () {
+                zona.querySelectorAll('.pika-day').forEach(function (dia) {
+                    var a = dia.dataset.pikaYear, m = Number(dia.dataset.pikaMonth) + 1, d = dia.dataset.pikaDay;
+                    var estado = 'disponível';
+                    dia.disabled = true;
+                    if (dia.parentNode.classList.contains('is-disabled')) {
+                        estado = 'já passou';
+                    } else if (semStock || esgotados.indexOf(dois(d) + '/' + dois(m) + '/' + a) !== -1) {
+                        dia.classList.add('is-esgotado');
+                        estado = 'esgotado';
+                    } else if (escolhidos.indexOf(a + '-' + dois(m) + '-' + dois(d)) !== -1) {
+                        dia.classList.add('is-escolhido');
+                        estado = 'escolhido';
+                    }
+                    dia.title = d + ' de ' + meses[m - 1].toLowerCase() + ': ' + estado;
+                    dia.setAttribute('aria-label', dia.title);
+                });
+            }
+        });
+        // O Pikaday só ouve o rato: com o teclado (detail 0) muda-se o mês aqui
+        zona.addEventListener('click', function (e) {
+            var seta = e.target.closest('.pika-prev, .pika-next');
+            if (!seta || e.detail !== 0) return;
+            var classe = seta.classList.contains('pika-next') ? '.pika-next' : '.pika-prev';
+            if (seta.classList.contains('is-disabled')) return;
+            if (classe === '.pika-next') calendario.nextMonth(); else calendario.prevMonth();
+            zona.querySelector(classe).focus();
+        });
+    });
+
+    // Tutorial do botão "Ajuda". O alvo é procurado ao carregar, por isso vale também depois de pesquisar
+    document.querySelectorAll('[data-lia-ajuda]').forEach(function (botao) {
+        var visita = null;
+        botao.addEventListener('click', function () {
+            if (typeof Shepherd === 'undefined') return;
+            if (visita) visita.cancel();
+            var alvo = document.querySelector(botao.dataset.alvo);
+            var vazio = alvo && alvo.classList.contains('lia-vazio');
+            visita = new Shepherd.Tour({
+                defaultStepOptions: { scrollTo: { behavior: 'smooth', block: 'center' }, cancelIcon: { enabled: true }, classes: 'shepherd-theme-arrows' }
+            });
+            visita.addStep({
+                title: botao.dataset.titulo,
+                text: vazio ? botao.dataset.textoVazio : botao.dataset.texto,
+                attachTo: { element: alvo, on: 'top' },
+                buttons: [{ text: 'Terminar', action: visita.complete }]
+            });
+            visita.start();
+        });
+    });
 })();

@@ -24,8 +24,10 @@ class ItemController extends Controller
         return $this->disponivel($request, $id);
     }
 
+    // Nas três páginas, sem $id mostram-se os equipamentos de todas as categorias (/equipamentos)
+
     // 1. PÁGINA: TODOS OS ITENS
-    public function all(Request $request, $id)
+    public function all(Request $request, $id = null)
     {
         $catalog = $this->getItensDoNode($id, $request->search, 'all');
         $items = $catalog['items'];
@@ -37,12 +39,13 @@ class ItemController extends Controller
 
         return view('user.itens.listAll', [
             'itens' => $items,
-            'category' => $category
+            'category' => $category,
+            'categories' => $catalog['categories']
         ]);
     }
 
     // 2. PÁGINA: ITENS DISPONÍVEIS
-    public function disponivel(Request $request, $id)
+    public function disponivel(Request $request, $id = null)
     {
         $catalog = $this->getItensDoNode($id, $request->search, 'available');
         $items = $catalog['items'];
@@ -54,12 +57,13 @@ class ItemController extends Controller
 
         return view('user.itens.listDisp', [
             'itens' => $items,
-            'category' => $category
+            'category' => $category,
+            'categories' => $catalog['categories']
         ]);
     }
 
     // 3. PÁGINA: ITENS INDISPONÍVEIS
-    public function indisponivel(Request $request, $id)
+    public function indisponivel(Request $request, $id = null)
     {
         $catalog = $this->getItensDoNode($id, $request->search, 'unavailable');
         $items = $catalog['items'];
@@ -71,7 +75,8 @@ class ItemController extends Controller
 
         return view('user.itens.listIndisp', [
             'itens' => $items,
-            'category' => $category
+            'category' => $category,
+            'categories' => $catalog['categories']
         ]);
     }
 
@@ -82,7 +87,7 @@ class ItemController extends Controller
     private function getItensDoNode($categoriaId, $search = null, $filter = 'all')
     {
         $parameters = [
-            'categoria_id' => $categoriaId,
+            'categoria_id' => $categoriaId ?? 'Todos',
             'search' => $search ?? '',
         ];
         $reserve = session('reserve');
@@ -96,10 +101,12 @@ class ItemController extends Controller
 
         $response = app(NodeApiClient::class)->getCatalog($parameters);
         $data = $response['data'] ?? [];
-        $category = collect($data['categorias'] ?? [])
-            ->first(function ($item) use ($categoriaId) {
-                return (int) $item['id'] === (int) $categoriaId;
-            });
+        $category = $categoriaId === null
+            ? ['id' => null, 'description' => 'Todos os equipamentos']
+            : collect($data['categorias'] ?? [])
+                ->first(function ($item) use ($categoriaId) {
+                    return (int) $item['id'] === (int) $categoriaId;
+                });
         if (!$category) {
             abort(404);
         }
@@ -116,6 +123,7 @@ class ItemController extends Controller
         return [
             'items' => $items,
             'category' => (object) $category,
+            'categories' => $data['categorias'] ?? [],
         ];
     }
 
@@ -223,49 +231,8 @@ class ItemController extends Controller
      */
     private function gerarHtmlParaPesquisa($items)
     {
-        $output = '';
-
-        if ($items->count() > 0) {
-            $hasDates = !empty(session('reserve.start_date')) && !empty(session('reserve.end_date'));
-            foreach ($items as $item) {
-                $txtDisponivel = $hasDates ? ' (Disp: ' . $item->quantidade_disponivel . ')' : '';
-                $imageHtml = view('user.partials.catalog-image', [
-                    'image' => $item->image,
-                    'alt' => $item->nome,
-                ])->render();
-                $actionsHtml = view('user.partials.catalog-card-actions', [
-                    'detailUrl' => url('/item/' . $item->id),
-                    'addUrl' => route('item.add', ['id' => $item->id]),
-                    'availableQty' => $item->quantidade_disponivel ?? 0,
-                    'priceDay' => $item->price_day ?? null,
-                ])->render();
-
-                $output .= '<div class="col mb-5">
-                    <div class="card h-100 kit-card" id="item">
-                        ' . $imageHtml . '
-                        <div class="card-body p-4">
-                            <div class="text-center">
-                                <h5 class="fw-bolder">' . htmlspecialchars($item->nome) . $txtDisponivel . '</h5>
-                                <h6>' . htmlspecialchars($item->observation ?? '') . '</h6>
-                                ' . number_format($item->price_day, 2, ',', '.') . ' € / dia
-                            </div>
-                        </div>
-                        <div class="card-footer p-4 pt-0 border-top-0 bg-transparent">
-                            ' . $actionsHtml . '
-                        </div>
-                    </div>
-                </div>';
-            }
-        } else {
-            $output = '<div class="col-12 text-center" style="margin-top: 80px; margin-bottom: 80px;">
-                <i class="fas fa-camera-slash fa-4x text-muted mb-3"></i>
-                <h3 class="text-muted font-weight-bold">Sem Resultados</h3>
-                <p class="text-muted" style="font-size: 1.1rem;">Não encontrámos nenhum item com esse nome nesta categoria.</p>
-            </div>';
-        }
-
-        return $output;
-}       
+        return view('user.partials.catalog-cartoes', ['itens' => $items, 'kit' => false])->render();
+    }
 
 
     public function show($id)
@@ -294,7 +261,7 @@ class ItemController extends Controller
             'image' => $data['image'] ?? null,
             'observation' => $data['observacao'] ?? null,
             'acessorio' => $data['acessorios'] ?? null,
-            'price_day' => $data['price_day'] ?? 0,
+            'price_day' => $data['price_day'] ?? null,
             'itemCategorie' => (object) [
                 'description' => $data['categoria'] ?? 'Geral',
             ],

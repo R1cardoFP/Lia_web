@@ -239,6 +239,9 @@ Route::get('/categoria/{id}', [UserItemController::class, 'index'])->name('user.
 Route::get('/categoria/disponivel/{id}', [UserItemController::class, 'disponivel'])->name('user.categoria.disponivel');
 Route::get('/categoria/indisponivel/{id}', [UserItemController::class, 'indisponivel'])->name('user.categoria.indisponivel');
 Route::get('/categoria/all/{id}', [UserItemController::class, 'all'])->name('user.categoria.all');
+Route::get('/equipamentos', [UserItemController::class, 'all'])->name('user.equipamentos.all');
+Route::get('/equipamentos/disponivel', [UserItemController::class, 'disponivel'])->name('user.equipamentos.disponivel');
+Route::get('/equipamentos/indisponivel', [UserItemController::class, 'indisponivel'])->name('user.equipamentos.indisponivel');
 Route::get('/item/{id}', [UserItemController::class, 'show']);
 
 Route::get('/download-pdf', function () {
