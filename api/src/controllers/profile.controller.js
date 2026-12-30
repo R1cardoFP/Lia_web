@@ -182,19 +182,19 @@ async function estatisticas(request, response) {
       [userId],
     );
 
-    // Soma as quantidades de itens e kits associados às reservas do utilizador
+    // Soma as quantidades de itens e kits das reservas do utilizador em que o material foi entregue
     const [[itens]] = await pool.query(
       `SELECT COALESCE(SUM(ir.quantity), 0) AS total
        FROM item_reserve ir
        INNER JOIN reserves r ON r.id = ir.reserve_id
-       WHERE r.user_id = ?`,
+       WHERE r.user_id = ? AND r.reserve_state_id IN (4, 5, 6, 7, 8, 9)`,
       [userId],
     );
     const [[kits]] = await pool.query(
       `SELECT COALESCE(SUM(kr.quantity), 0) AS total
        FROM kit_reserve kr
        INNER JOIN reserves r ON r.id = kr.reserve_id
-       WHERE r.user_id = ?`,
+       WHERE r.user_id = ? AND r.reserve_state_id IN (4, 5, 6, 7, 8, 9)`,
       [userId],
     );
 

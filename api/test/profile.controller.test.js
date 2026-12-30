@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 const pool = require('../src/config/database.config');
-const { updateProfile } = require('../src/controllers/profile.controller');
+const { updateProfile, estatisticas } = require('../src/controllers/profile.controller');
 const {
   PROFILE_DIRECTORY,
   uploadProfileImage,
@@ -33,6 +33,39 @@ function installQuery(t, query) {
     pool.query = originalQuery;
   });
 }
+
+test('itens_usados só conta reservas em que o material foi entregue', async (t) => {
+  // Uma reserva em cada estado (1 a 10); as quantidades são diferentes para se notar qualquer estado a mais ou a menos.
+  const reservas = Array.from({ length: 10 }, (_, index) => ({
+    estado: index + 1,
+    itens: 2 ** index,
+    kits: 1000 * 2 ** index,
+  }));
+  const somar = (sql, campo) => {
+    const filtro = sql.match(/reserve_state_id IN \(([\d, ]+)\)/);
+    const estados = filtro ? filtro[1].split(',').map(Number) : null;
+    return reservas
+      .filter((reserva) => !estados || estados.includes(reserva.estado))
+      .reduce((total, reserva) => total + reserva[campo], 0);
+  };
+  installQuery(t, async (sql, params) => {
+    assert.deepEqual(params, [7]);
+    if (sql.includes('FROM item_reserve')) return [[{ total: somar(sql, 'itens') }]];
+    if (sql.includes('FROM kit_reserve')) return [[{ total: somar(sql, 'kits') }]];
+    assert.match(sql, /reserve_state_id IN \(1, 2, 4, 7\)/);
+    return [[{ reservas: 10, ativas: '4' }]];
+  });
+  const response = createResponse();
+
+  await estatisticas({ user: { id: 7 } }, response);
+
+  // Estados 4, 5, 6, 7, 8 e 9: 8 + 16 + 32 + 64 + 128 + 256 = 504
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.body, {
+    status: 'success',
+    data: { reservas: 10, ativas: 4, itens_usados: 504 + 504000 },
+  });
+});
 
 test('updates profile fields and omits the password from the response', async (t) => {
   const calls = [];
