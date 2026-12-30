@@ -91,6 +91,27 @@ class HomeController extends Controller
         );
     }
 
+    public function PDFEstatisticas(Request $request)
+    {
+        $dataInicio = $request->input('dataInicioStats');
+        $dataFim = $request->input('dataFimStats');
+        if ($dataInicio == null || $dataFim == null) {
+            return redirect()->back()->with('toast_error', 'Por favor, selecione as datas de início e fim!');
+        }
+
+        $response = app(NodeApiClient::class)->getAsUser('admin/reports/statistics', [
+            'start_date' => $dataInicio,
+            'end_date' => $dataFim,
+        ]);
+        $stats = $response['data'] ?? [];
+
+        return app(PdfDownloadService::class)->download(
+            'admin.reports.PDFestatisticas',
+            compact('stats'),
+            'RelatorioEstatisticas.pdf'
+        );
+    }
+
     public function ExcelRes(Request $request)
     {
         // Obter as datas de início e fim dos inputs
