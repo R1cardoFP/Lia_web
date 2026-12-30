@@ -1,119 +1,104 @@
 @extends('adminlte::page')
 
-@section('title', 'Perfil de Utilizador')
+@section('title', 'Perfil de utilizador')
 
 @section('content')
-<br>
-    <div class="row">
-        <div class="col-md-4">
-            <div class="card card-dark card-outline">
-                <div class="card-body box-profile">
-                    <h3 class="profile-username text-center">
-                        {{ $user->name ? $user->name : 'Utilizador' }}
-                    </h3>
-                    <p class="text-muted text-center">
-                        Permissão do sistema: {{ $user->userType->description }}
-                    </p>
-                    <ul class="list-group list-group-unbordered mb-3">
-                        <li class="list-group-item">
-                            <b>Email</b> <a class="float-right">{{ $user->email }}</a>
-                        </li>
-                        <li class="list-group-item">
-                            <b>Telefone</b> <a class="float-right">{{ $user->phone }}</a>
-                        </li>
-                        <li class="list-group-item">
-                            <b>Número de Aluno</b> <a class="float-right">{{ $user->n_aluno }}</a>
-                        </li>
-                        <li class="list-group-item">
-                            <b>Curso</b> <a class="float-right">{{ $user->curso }}</a>
-                        </li>
-                        <li class="list-group-item">
-                            @if ($user->tipo_user == 1)
-                                <b>Tipo de Utilizador</b><a class="float-right">Aluno</a>
-                            @elseif ($user->tipo_user == 2)
-                                <b>Tipo de Utilizador</b><a class="float-right">Docente</a>
-                            @elseif($user->tipo_user == 3)
-                                <b>Tipo de Utilizador</b><a class="float-right">Funcionário</a>
-                            @elseif($user->tipo_user == 4)
-                                <b>Tipo de Utilizador</b><a class="float-right">Outro</a>
-                            @else
-                                <b>Tipo de Utilizador</b>
-                            @endif
-                        </li>
-                        <li class="list-group-item">
-                            <b>Estado de Utilzador</b> <a class="float-right">{{ $user->userStatus->description }}</a>
-                        </li>
-                        <a class="btn btn-primary mx-auto mt-1" href="{{ route('user.edit', $user->id) }}">Editar Permissões</a>
-                    </ul>
-                </div>
-            </div>
-        </div>
-    </div>
-    <h2 class="mt-2">Reservas</h2>
-    <div>
-        <table id="reserves" class="table table-hover">
-            <thead>
-                <tr>
-                    <th class="no-sort">
-                        Descrição
-                    </th>
-                    <th>
-                        Início
-                    </th>
-                    <th>
-                        Fim
-                    </th>
-                    <th>
-                        Cíclica
-                    </th>
-                    <th>
-                        Custo
-                    </th>
-                    <th>
-                        Estado da reserva
-                    </th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($reserves as $reserve)
-                    @if ($reserve->user_id == $user->id)
+<main class="lia-admin-user-detail">
+    <ol class="lia-admin-breadcrumb" aria-label="Navegação estrutural">
+        <li><a href="{{ route('admin.home') }}">Painel</a></li>
+        <li><a href="{{ route('user.index') }}">Utilizadores</a></li>
+        <li aria-current="page">{{ $user->name ?: 'Utilizador' }}</li>
+    </ol>
+
+    <header class="lia-admin-page-heading lia-admin-user-heading">
+        <h1>{{ $user->name ?: 'Utilizador' }}</h1>
+        <a href="{{ route('user.edit', $user->id) }}" class="btn btn-dark">Editar permissões</a>
+    </header>
+
+    <div class="lia-admin-user-detail-grid">
+        <section class="lia-admin-user-reservations">
+            <h2>Reservas</h2>
+            <div class="lia-admin-user-table-wrap">
+                <table id="user-reserves" class="table lia-admin-user-reservations-table">
+                    <thead>
                         <tr>
-                            <td>
-                                {{ $reserve->description }}
-                            </td>
-                            <td>
-                                {{\Carbon\Carbon::parse($reserve->start_date)->format('d/m/Y')}}
-                            </td>
-                            <td>
-                                {{\Carbon\Carbon::parse($reserve->end_date)->format('d/m/Y')}}
-                            </td>
-                            <td>
-                                {{ $reserve->ciclica->dia_semana }}
-                            </td>
-                            <td>
-                                {{ number_format($reserve->cost, 2, ',', '.') }} €
-                            </td>
-                            <td>
-                                {{ $reserve->reserveState->description }}
-                            </td>
+                            <th>Motivo</th>
+                            <th>Início</th>
+                            <th>Fim</th>
+                            <th>Cíclica</th>
+                            <th>Custo</th>
+                            <th>Estado</th>
                         </tr>
-                    @endif
-                @endforeach
-            </tbody>
-        </table>
+                    </thead>
+                    <tbody>
+                        @foreach ($reserves as $reserve)
+                            @if ($reserve->user_id == $user->id)
+                                <tr>
+                                    <td data-label="Motivo">{{ $reserve->description }}</td>
+                                    <td data-label="Início" data-order="{{ $reserve->start_date }}">
+                                        {{ \Carbon\Carbon::parse($reserve->start_date)->format('d/m/Y') }}
+                                    </td>
+                                    <td data-label="Fim" data-order="{{ $reserve->end_date }}">
+                                        {{ \Carbon\Carbon::parse($reserve->end_date)->format('d/m/Y') }}
+                                    </td>
+                                    <td data-label="Cíclica">{{ $reserve->ciclica->dia_semana ?? '—' }}</td>
+                                    <td data-label="Custo">{{ number_format($reserve->cost, 2, ',', '.') }} €</td>
+                                    <td data-label="Estado">
+                                        <span class="lia-admin-user-reserve-state">{{ $reserve->reserveState->description ?? '—' }}</span>
+                                    </td>
+                                </tr>
+                            @endif
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <aside class="lia-admin-user-data-card">
+            <h2>Dados</h2>
+            <dl class="lia-admin-user-data">
+                <div>
+                    <dt>Permissão</dt>
+                    <dd>{{ $user->userType->description ?? '—' }}</dd>
+                </div>
+                <div>
+                    <dt>Estado</dt>
+                    <dd><span class="lia-admin-user-status">{{ $user->userStatus->description ?? '—' }}</span></dd>
+                </div>
+                <div><dt>Email</dt><dd>{{ $user->email }}</dd></div>
+                <div><dt>Telemóvel</dt><dd>{{ $user->phone }}</dd></div>
+                <div><dt>Número</dt><dd>{{ $user->n_aluno }}</dd></div>
+                <div><dt>Curso</dt><dd>{{ $user->curso }}</dd></div>
+                <div>
+                    <dt>Tipo</dt>
+                    <dd>
+                        @if ($user->tipo_user == 1)
+                            Aluno
+                        @elseif ($user->tipo_user == 2)
+                            Docente
+                        @elseif ($user->tipo_user == 3)
+                            Funcionário
+                        @elseif ($user->tipo_user == 4)
+                            Outro
+                        @endif
+                    </dd>
+                </div>
+            </dl>
+        </aside>
     </div>
+</main>
 @endsection
 
 @section('js')
-    <script>
-        jQuery(function($) {
-            var table =
-                $('#reserves').DataTable({
-                    "columnDefs": [{
-                        targets: 'no-sort',
-                        orderable: false
-                    }]
-                });
-        })
-    </script>
+<script>
+    jQuery(function ($) {
+        $('#user-reserves').DataTable({
+            order: [],
+            columnDefs: [{ targets: 0, orderable: false }],
+            language: {
+                url: '//cdn.datatables.net/plug-ins/1.10.25/i18n/Portuguese.json'
+            }
+        });
+    });
+</script>
 @endsection
