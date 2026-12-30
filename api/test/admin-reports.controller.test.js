@@ -5,6 +5,7 @@ const {
   units,
   reservations,
   liaReservations,
+  liaOccupancy,
 } = require('../src/controllers/admin-reports.controller');
 
 function createResponse() {
@@ -190,4 +191,33 @@ test('relatórios de reservas e Espaço LIA incluem reservas com sobreposição 
   assert.equal(resLia.statusCode, 200);
   assert.ok(calls[1].sql.includes('DATE(end_date) >= ?') && calls[1].sql.includes('DATE(start_date) <= ?'));
   assert.deepEqual(calls[1].params, ['2026-11-01', '2026-11-30']);
+});
+
+test('liaOccupancy calcula dias ocupados e taxa de ocupação por posto no período', async (t) => {
+  const originalQuery = pool.query;
+  pool.query = async (sql) => {
+    if (sql.includes('FROM lia_spaces')) {
+      return [[
+        { id: 13, space_code: 3, description: 'Posto 3' },
+        { id: 17, space_code: 4, description: 'Posto 4' },
+      ]];
+    }
+    if (sql.includes('FROM lia_space_space_reserve')) {
+      return [[{ lia_space_id: 13, start_date: '2026-11-01', end_date: '2026-11-05' }]];
+    }
+    return [[]];
+  };
+  t.after(() => { pool.query = originalQuery; });
+
+  const response = createResponse();
+  await liaOccupancy({
+    user: { user_type_id: 1 },
+    query: { start_date: '2026-11-01', end_date: '2026-11-10' },
+  }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.data.dias_periodo, 10);
+  assert.equal(response.body.data.postos[0].dias_ocupados, 5);
+  assert.equal(response.body.data.postos[0].taxa_ocupacao, 50);
+  assert.equal(response.body.data.postos[1].dias_ocupados, 0);
 });

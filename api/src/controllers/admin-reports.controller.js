@@ -204,4 +204,72 @@ async function liaReservations(request, response) {
   }
 }
 
-module.exports = { units, reservations, liaReservations };
+function diffDaysInclusive(startDate, endDate) {
+  const start = new Date(`${startDate}T00:00:00Z`);
+  const end = new Date(`${endDate}T00:00:00Z`);
+  return Math.max(0, Math.floor((end - start) / 86400000) + 1);
+}
+
+async function liaOccupancy(request, response) {
+  if (!isAdmin(request)) return forbidden(response);
+  const { start_date: startDate, end_date: endDate } = request.query;
+  if (!validDate(startDate) || !validDate(endDate) || startDate > endDate) {
+    return response.status(422).json({
+      status: 'error',
+      message: 'O intervalo de datas do relatório é inválido.',
+    });
+  }
+
+  try {
+    const diasPeriodo = diffDaysInclusive(startDate, endDate);
+    const [spaces] = await pool.query(
+      'SELECT id, space_code, description FROM lia_spaces WHERE space_code IS NOT NULL ORDER BY space_code ASC',
+    );
+    // Busca reservas sobrepostas ao período para calcular dias ocupados por posto
+    const [reserves] = await pool.query(
+      `SELECT lssr.lia_space_id, sr.start_date, sr.end_date
+         FROM lia_space_space_reserve lssr
+         INNER JOIN space_reserves sr ON sr.id = lssr.space_reserve_id
+        WHERE DATE(sr.end_date) >= ?
+          AND DATE(sr.start_date) <= ?`,
+      [startDate, endDate],
+    );
+
+    const bySpace = new Map();
+    for (const r of reserves) {
+      const id = Number(r.lia_space_id);
+      const rStart = String(r.start_date).slice(0, 10);
+      const rEnd = String(r.end_date).slice(0, 10);
+      const clampedStart = rStart < startDate ? startDate : rStart;
+      const clampedEnd = rEnd > endDate ? endDate : rEnd;
+      const entry = bySpace.get(id) ?? { total_reservas: 0, dias_ocupados: 0 };
+      entry.total_reservas += 1;
+      entry.dias_ocupados += diffDaysInclusive(clampedStart, clampedEnd);
+      bySpace.set(id, entry);
+    }
+
+    const postos = spaces.map((space) => {
+      const stats = bySpace.get(Number(space.id)) ?? { total_reservas: 0, dias_ocupados: 0 };
+      const diasOcupados = Math.min(diasPeriodo, stats.dias_ocupados);
+      return {
+        id: space.id,
+        space_code: space.space_code,
+        description: space.description,
+        total_reservas: stats.total_reservas,
+        dias_ocupados: diasOcupados,
+        dias_periodo: diasPeriodo,
+        taxa_ocupacao: Number(((diasOcupados / diasPeriodo) * 100).toFixed(1)),
+      };
+    });
+
+    return response.status(200).json({
+      status: 'success',
+      data: { start_date: startDate, end_date: endDate, dias_periodo: diasPeriodo, postos },
+    });
+  } catch (error) {
+    console.error(error);
+    return response.status(500).json({ status: 'error', message: 'Erro ao calcular ocupação do Espaço LIA.' });
+  }
+}
+
+module.exports = { units, reservations, liaReservations, liaOccupancy };
