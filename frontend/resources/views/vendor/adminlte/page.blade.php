@@ -5,9 +5,10 @@
 @section('adminlte_css')
     @stack('css')
     @yield('css')
+    <link rel="stylesheet" href="{{ asset('css/lia-admin.css') }}">
 @stop
 
-@section('classes_body', $layoutHelper->makeBodyClasses())
+@section('classes_body', $layoutHelper->makeBodyClasses() . ' lia-admin')
 
 @section('body_data', $layoutHelper->makeBodyData())
 

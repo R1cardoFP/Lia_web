@@ -1,0 +1,3930 @@
+@font-face {
+    font-family: Archivo;
+    src: url("../fonts/archivo.woff2") format("woff2");
+    font-weight: 100 900;
+    font-stretch: 62% 125%;
+    font-display: swap;
+}
+
+.lia-admin {
+    --lia-admin-black: #111111;
+    --lia-admin-gray: #555555;
+    --lia-admin-line: #c9c9c5;
+    --lia-admin-bg: #f5f5f3;
+    --lia-admin-error: #a3231a;
+    --lia-admin-focus: #00a485;
+    font-family: Archivo, Arial, sans-serif;
+    color: var(--lia-admin-black);
+    background: var(--lia-admin-bg);
+    overflow-x: hidden;
+}
+
+.lia-admin *,
+.lia-admin *::before,
+.lia-admin *::after {
+    box-sizing: border-box;
+}
+
+.lia-admin .wrapper,
+.lia-admin .content-wrapper {
+    min-width: 0;
+}
+
+.lia-admin .content-wrapper {
+    background: var(--lia-admin-bg);
+}
+
+.lia-admin .content-header {
+    padding: 1.5rem 1.5rem .5rem;
+}
+
+.lia-admin .content-header h1,
+.lia-admin h1,
+.lia-admin h2,
+.lia-admin h3,
+.lia-admin h4,
+.lia-admin h5,
+.lia-admin h6,
+.lia-admin .card-title {
+    color: var(--lia-admin-black);
+    font-family: Archivo, Arial, sans-serif;
+    font-stretch: 116%;
+    font-weight: 650;
+}
+
+.lia-admin-page-heading {
+    margin-bottom: 1rem;
+}
+
+.lia-admin-page-heading h1 {
+    margin: 0;
+    font-size: clamp(2rem, 3vw, 2.5rem);
+    line-height: 1.1;
+}
+
+.lia-admin-breadcrumb {
+    margin: 0 0 1.25rem;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem .65rem;
+    color: var(--lia-admin-gray);
+    font-size: .85rem;
+    list-style: none;
+}
+
+.lia-admin-breadcrumb li + li::before {
+    content: "/";
+    margin-right: .65rem;
+    color: #888884;
+}
+
+.lia-admin-breadcrumb a {
+    color: var(--lia-admin-gray);
+    text-decoration: none;
+}
+
+.lia-admin-breadcrumb a:hover {
+    color: var(--lia-admin-black);
+    text-decoration: underline;
+}
+
+.lia-admin .content {
+    padding: 1rem 1.5rem 2rem;
+}
+
+.lia-admin .main-sidebar {
+    display: flex;
+    flex-direction: column;
+    background: var(--lia-admin-black);
+}
+
+.lia-admin .main-header {
+    display: none;
+}
+
+.lia-admin .brand-link {
+    min-height: 72px;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid #333333;
+    display: flex;
+    align-items: center;
+}
+
+.lia-admin .brand-link .brand-image {
+    float: none;
+    max-height: 42px;
+    width: auto;
+    margin: 0;
+    object-fit: contain;
+    opacity: 1;
+}
+
+.lia-admin .lia-admin-sidebar {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.lia-admin .sidebar nav {
+    padding: .75rem .6rem 1rem;
+}
+
+.lia-admin .nav-sidebar .nav-link {
+    min-height: 42px;
+    margin-bottom: .2rem;
+    border-radius: 4px;
+    color: #d4d4d4;
+}
+
+.lia-admin .nav-sidebar .nav-link p {
+    font-family: Archivo, Arial, sans-serif;
+}
+
+.lia-admin .nav-sidebar .nav-link:hover,
+.lia-admin .nav-sidebar .nav-link:focus {
+    background: #292929;
+    color: #ffffff;
+}
+
+.lia-admin .nav-sidebar .nav-link.active {
+    background: #ffffff;
+    color: var(--lia-admin-black);
+    box-shadow: none;
+}
+
+.lia-admin .nav-sidebar .nav-header {
+    padding: 1rem .8rem .45rem;
+    color: #a6a6a2;
+    font-family: Archivo, Arial, sans-serif;
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+}
+
+.lia-admin .lia-admin-sidebar-bottom {
+    flex: 0 0 auto;
+    padding: .9rem 1.1rem 1rem;
+    border-top: 1px solid #333333;
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+    color: #ffffff;
+}
+
+.lia-admin .lia-admin-sidebar-name {
+    overflow-wrap: anywhere;
+    font-weight: 650;
+}
+
+.lia-admin .lia-admin-sidebar-account {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    margin-bottom: .4rem;
+}
+
+.lia-admin .lia-admin-sidebar-account small {
+    display: block;
+    color: #a6a6a2;
+}
+
+.lia-admin .lia-admin-sidebar-avatar {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 50%;
+    background: #333333;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .8rem;
+    font-weight: 650;
+}
+
+.lia-admin .lia-admin-sidebar-bottom a,
+.lia-admin .lia-admin-sidebar-bottom button {
+    padding: .3rem 0;
+    border: 0;
+    background: transparent;
+    color: #d4d4d4;
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.lia-admin .lia-admin-sidebar-bottom a:hover,
+.lia-admin .lia-admin-sidebar-bottom button:hover {
+    color: #ffffff;
+    text-decoration: underline;
+}
+
+.lia-admin .navbar-white {
+    background: #ffffff;
+    border-bottom: 1px solid var(--lia-admin-line);
+}
+
+.lia-admin .content-header,
+.lia-admin .main-footer {
+    border-color: var(--lia-admin-line);
+}
+
+.lia-admin .card {
+    border: 1px solid var(--lia-admin-line);
+    border-radius: 4px;
+    background: #ffffff;
+    box-shadow: none;
+}
+
+.lia-admin .card-header,
+.lia-admin .card-footer {
+    border-color: #e5e5e2;
+    background: #ffffff;
+}
+
+.lia-admin .btn,
+.lia-admin .form-control,
+.lia-admin .custom-select,
+.lia-admin .input-group-text {
+    min-height: 42px;
+    border-radius: 4px;
+    font-family: Archivo, Arial, sans-serif;
+}
+
+.lia-admin .btn-primary,
+.lia-admin .btn-success,
+.lia-admin .btn-info,
+.lia-admin .btn-secondary {
+    border-color: var(--lia-admin-black);
+    background: var(--lia-admin-black);
+    color: #ffffff;
+}
+
+.lia-admin .btn-primary:hover,
+.lia-admin .btn-success:hover,
+.lia-admin .btn-info:hover,
+.lia-admin .btn-secondary:hover {
+    border-color: #333333;
+    background: #333333;
+    color: #ffffff;
+}
+
+.lia-admin .btn-danger {
+    border-color: var(--lia-admin-error);
+    background: var(--lia-admin-error);
+}
+
+.lia-admin .form-control,
+.lia-admin .custom-select {
+    border-color: #a6a6a2;
+    color: var(--lia-admin-black);
+}
+
+.lia-admin .form-control:focus,
+.lia-admin .custom-select:focus,
+.lia-admin .btn:focus,
+.lia-admin a:focus {
+    border-color: var(--lia-admin-focus);
+    box-shadow: 0 0 0 .15rem rgba(0, 164, 133, .2);
+    outline: 2px solid transparent;
+}
+
+.lia-admin .table {
+    color: var(--lia-admin-black);
+}
+
+.lia-admin .table thead th {
+    border-bottom: 1px solid var(--lia-admin-line);
+    background: #f5f5f3;
+    font-weight: 650;
+    vertical-align: middle;
+}
+
+.lia-admin .table td,
+.lia-admin .table th {
+    overflow-wrap: anywhere;
+    vertical-align: middle;
+}
+
+.lia-admin .page-link {
+    color: var(--lia-admin-black);
+}
+
+.lia-admin .page-item.active .page-link {
+    border-color: var(--lia-admin-black);
+    background: var(--lia-admin-black);
+}
+
+.lia-admin .badge-success {
+    background: #18794e;
+}
+
+.lia-admin .badge-danger {
+    background: var(--lia-admin-error);
+}
+
+.lia-admin .modal-content {
+    border: 1px solid var(--lia-admin-line);
+    border-radius: 4px;
+}
+
+.lia-admin .modal-header,
+.lia-admin .modal-footer {
+    border-color: #e5e5e2;
+}
+
+.lia-admin .dataTables_wrapper {
+    width: 100%;
+    min-width: 0;
+}
+
+.lia-admin .dataTables_wrapper .row {
+    margin-right: 0;
+    margin-left: 0;
+}
+
+.lia-admin .dataTables_wrapper .dataTables_length,
+.lia-admin .dataTables_wrapper .dataTables_filter {
+    max-width: 100%;
+}
+
+.lia-admin-reserves {
+    width: 100%;
+    min-width: 0;
+}
+
+.lia-admin-reserve-tabs {
+    margin: 1.1rem 0 1.25rem;
+    border-bottom: 1px solid var(--lia-admin-line);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 .75rem;
+}
+
+.lia-admin-reserve-tabs a {
+    min-height: 42px;
+    padding: .65rem .2rem .5rem;
+    border-bottom: 3px solid transparent;
+    color: var(--lia-admin-gray);
+    display: inline-flex;
+    align-items: center;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.lia-admin-reserve-tabs a:hover,
+.lia-admin-reserve-tabs a.active {
+    color: var(--lia-admin-black);
+}
+
+.lia-admin-reserve-tabs a.active {
+    border-bottom-color: var(--lia-admin-black);
+    font-weight: 700;
+}
+
+.lia-admin-reserve-table-wrap {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--lia-admin-line);
+    border-radius: 4px;
+    background: #ffffff;
+}
+
+.lia-admin .lia-admin-reserve-table {
+    width: 100%;
+    margin: 0;
+    background: #ffffff;
+    table-layout: fixed;
+}
+
+.lia-admin .lia-admin-reserve-table thead th {
+    padding: .8rem .65rem;
+    border-top: 0;
+    white-space: normal;
+    font-size: .82rem;
+}
+
+.lia-admin .lia-admin-reserve-table tbody tr + tr td {
+    border-top: 1px solid #e5e5e2;
+}
+
+.lia-admin .lia-admin-reserve-table td {
+    padding: .75rem .65rem;
+    font-size: .9rem;
+}
+
+.lia-admin .lia-admin-reserve-table td[data-label="Ação"] .btn {
+    width: 100%;
+    min-width: 90px;
+    white-space: normal;
+}
+
+.lia-admin-reserves .dataTables_wrapper .dataTables_filter input {
+    max-width: 100%;
+    border: 1px solid #a6a6a2;
+    border-radius: 4px;
+}
+
+.lia-reserve-detail {
+    width: 100%;
+    min-width: 0;
+}
+
+.lia-reserve-detail .lia-admin-page-heading {
+    margin-bottom: 1.25rem;
+}
+
+.lia-reserve-status-card {
+    margin-bottom: 1.25rem;
+}
+
+.lia-reserve-status-card .card-body {
+    padding: 1.2rem 1.4rem;
+}
+
+.lia-reserve-status-heading {
+    margin-bottom: 1.1rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .7rem;
+}
+
+.lia-reserve-status-heading h2 {
+    margin: 0;
+    font-size: 1.2rem;
+}
+
+.lia-reserve-status-heading .badge {
+    padding: .4rem .65rem;
+    font-size: .85rem;
+}
+
+.lia-reserve-timeline {
+    position: relative;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    list-style: none;
+}
+
+.lia-reserve-timeline::before {
+    position: absolute;
+    top: 16px;
+    right: 12.5%;
+    left: 12.5%;
+    height: 2px;
+    background: var(--lia-admin-line);
+    content: "";
+}
+
+.lia-reserve-timeline li {
+    position: relative;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .25rem;
+    color: var(--lia-admin-gray);
+    font-size: .82rem;
+}
+
+.lia-reserve-timeline li strong {
+    margin-top: .35rem;
+    color: var(--lia-admin-black);
+    font-size: .9rem;
+}
+
+.lia-reserve-step-marker {
+    z-index: 1;
+    width: 34px;
+    height: 34px;
+    border: 2px solid #c9c9c5;
+    border-radius: 50%;
+    background: #ffffff;
+    color: var(--lia-admin-gray);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+}
+
+.lia-reserve-timeline li.is-complete .lia-reserve-step-marker {
+    border-color: #18794e;
+    background: #18794e;
+    color: #ffffff;
+}
+
+.lia-reserve-timeline li.is-current .lia-reserve-step-marker {
+    border-color: var(--lia-admin-black);
+    background: var(--lia-admin-black);
+    color: #ffffff;
+}
+
+.lia-reserve-metadata {
+    margin: 0 0 1rem;
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+    gap: 1.25rem;
+}
+
+.lia-reserve-metadata > .col-md-9,
+.lia-reserve-metadata > .col-md-3 {
+    width: auto;
+    max-width: none;
+    padding: 0;
+}
+
+.lia-reserve-metadata > .col-md-9 {
+    grid-column: 1;
+}
+
+.lia-reserve-metadata > .col-md-3 {
+    grid-column: 2;
+}
+
+.lia-reserve-detail .card-header {
+    padding: .9rem 1.1rem;
+    color: var(--lia-admin-black);
+    font-weight: 700;
+}
+
+.lia-reserve-detail .list-group-item {
+    padding: .7rem .8rem;
+    border-color: #e5e5e2;
+    overflow-wrap: anywhere;
+}
+
+.lia-reserve-detail .list-group-item .float-right {
+    max-width: 65%;
+    margin-left: .5rem;
+    text-align: right;
+}
+
+.lia-reserve-actions {
+    margin: 0 0 1rem;
+}
+
+.lia-reserve-actions > .container-fluid {
+    padding-right: 0;
+    padding-left: 0;
+}
+
+.lia-reserve-primary-actions,
+.lia-reserve-actions .d-flex {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .6rem;
+}
+
+.lia-reserve-detail .table-responsive {
+    max-width: 100%;
+}
+
+.lia-reserve-detail .table td,
+.lia-reserve-detail .table th {
+    overflow-wrap: anywhere;
+}
+
+.lia-reserve-detail .modal-body,
+.lia-reserve-detail .modal-footer {
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 767.98px) {
+    .lia-admin .main-header {
+        position: relative;
+        min-height: 56px;
+        padding: .45rem .8rem;
+        border: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--lia-admin-black);
+    }
+
+    .lia-admin .lia-admin-mobile-nav {
+        width: 100%;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .lia-admin .lia-admin-mobile-brand {
+        display: block;
+    }
+
+    .lia-admin .lia-admin-mobile-brand img {
+        display: block;
+        width: 132px;
+        max-width: 45vw;
+        height: 40px;
+        object-fit: contain;
+        object-position: left center;
+    }
+
+    .lia-admin .lia-admin-menu-toggle {
+        min-height: 42px;
+        padding: 0 .9rem;
+        border: 1px solid #ffffff;
+        border-radius: 4px;
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .lia-admin .lia-admin-menu-toggle i {
+        display: none;
+    }
+
+    .lia-admin .lia-admin-menu-toggle span:not(.sr-only) {
+        display: inline;
+        font-weight: 600;
+    }
+
+    .lia-admin .main-header .navbar-nav.ml-auto,
+    .lia-admin .main-header h4 {
+        display: none;
+    }
+
+    .lia-admin .content-header {
+        padding: 1rem 1rem .35rem;
+    }
+
+    .lia-admin .content {
+        padding: .75rem 1rem 1.5rem;
+    }
+
+    .lia-admin .main-sidebar {
+        min-height: 100vh;
+    }
+
+    .lia-admin .table-responsive {
+        max-width: 100%;
+        border: 0;
+    }
+
+    .lia-admin-page-heading {
+        margin-bottom: .75rem;
+    }
+
+    .lia-admin-breadcrumb {
+        margin-bottom: .9rem;
+    }
+
+    .lia-admin-reserve-tabs {
+        gap: 0 .7rem;
+        margin: .85rem 0 1rem;
+    }
+
+    .lia-admin-reserve-tabs a {
+        min-height: 38px;
+        padding: .5rem 0 .4rem;
+        font-size: .9rem;
+    }
+
+    .lia-admin-reserves .dataTables_wrapper .dataTables_filter,
+    .lia-admin-reserves .dataTables_wrapper .dataTables_length {
+        width: 100%;
+        margin-bottom: .75rem;
+        text-align: left;
+    }
+
+    .lia-admin-reserves .dataTables_wrapper .dataTables_filter input {
+        width: 100%;
+        margin: .35rem 0 0;
+    }
+
+    .lia-admin .lia-admin-reserve-table {
+        display: block;
+        table-layout: auto;
+    }
+
+    .lia-admin .lia-admin-reserve-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+
+    .lia-admin .lia-admin-reserve-table tbody {
+        display: block;
+        padding: .6rem;
+    }
+
+    .lia-admin .lia-admin-reserve-table tbody tr {
+        display: block;
+        margin-bottom: .65rem;
+        padding: .5rem .8rem;
+        border: 1px solid #e5e5e2;
+        border-radius: 4px;
+        background: #ffffff;
+    }
+
+    .lia-admin .lia-admin-reserve-table tbody tr:last-child {
+        margin-bottom: 0;
+    }
+
+    .lia-admin .lia-admin-reserve-table tbody td {
+        width: 100%;
+        padding: .35rem 0;
+        border: 0;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: .75rem;
+        text-align: left;
+    }
+
+    .lia-admin .lia-admin-reserve-table tbody td::before {
+        flex: 0 0 38%;
+        max-width: 38%;
+        color: var(--lia-admin-gray);
+        content: attr(data-label);
+        font-size: .8rem;
+        font-weight: 600;
+    }
+
+    .lia-admin .lia-admin-reserve-table td[data-label="Reservante"],
+    .lia-admin .lia-admin-reserve-table td[data-label="Descrição"] {
+        display: block;
+    }
+
+    .lia-admin .lia-admin-reserve-table td[data-label="Reservante"] {
+        padding-bottom: 0;
+        font-weight: 700;
+    }
+
+    .lia-admin .lia-admin-reserve-table td[data-label="Reservante"]::before,
+    .lia-admin .lia-admin-reserve-table td[data-label="Descrição"]::before {
+        display: none;
+    }
+
+    .lia-admin .lia-admin-reserve-table td[data-label="Descrição"] {
+        padding-top: 0;
+        color: var(--lia-admin-gray);
+    }
+
+    .lia-admin .lia-admin-reserve-table td[data-label="Ação"] {
+        justify-content: flex-end;
+        padding-top: .6rem;
+    }
+
+    .lia-admin .lia-admin-reserve-table td[data-label="Ação"] .btn {
+        width: auto;
+        min-width: 120px;
+    }
+
+    .lia-admin .lia-admin-reserve-table td.dataTables_empty {
+        display: block;
+    }
+
+    .lia-admin .lia-admin-reserve-table td.dataTables_empty::before {
+        content: none;
+    }
+
+    .lia-reserve-detail .lia-admin-page-heading {
+        margin-bottom: .9rem;
+    }
+
+    .lia-reserve-status-card .card-body {
+        padding: 1rem;
+    }
+
+    .lia-reserve-timeline {
+        gap: .25rem;
+    }
+
+    .lia-reserve-timeline::before {
+        top: 14px;
+        right: 12.5%;
+        left: 12.5%;
+    }
+
+    .lia-reserve-timeline li {
+        gap: .18rem;
+        font-size: .68rem;
+        overflow-wrap: anywhere;
+    }
+
+    .lia-reserve-timeline li strong {
+        font-size: .73rem;
+    }
+
+    .lia-reserve-step-marker {
+        width: 30px;
+        height: 30px;
+        font-size: .8rem;
+    }
+
+    .lia-reserve-metadata {
+        display: flex;
+        flex-direction: column;
+        gap: .75rem;
+    }
+
+    .lia-reserve-metadata > .col-md-9 {
+        order: 0;
+    }
+
+    .lia-reserve-metadata > .col-md-3 {
+        order: 1;
+    }
+
+    .lia-reserve-primary-actions > form,
+    .lia-reserve-actions .d-flex > form {
+        flex: 1 1 auto;
+    }
+
+    .lia-reserve-detail .btn {
+        white-space: normal;
+    }
+}
+
+.lia-admin-dashboard {
+    width: 100%;
+    min-width: 0;
+}
+
+.lia-admin-dashboard-heading {
+    margin: 0 0 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+}
+
+.lia-admin-dashboard-heading h1 {
+    margin: 0;
+    font-size: clamp(2rem, 3vw, 2.5rem);
+    line-height: 1.1;
+}
+
+.lia-admin-dashboard-heading p {
+    margin: 0;
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-dashboard-stats,
+.lia-admin-dashboard-lists,
+.lia-admin-dashboard-charts {
+    margin-bottom: 1.25rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.lia-admin-dashboard-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.lia-admin-stat-card {
+    min-width: 0;
+    padding: 1.15rem 1.25rem;
+    border: 1px solid var(--lia-admin-line);
+    border-radius: 4px;
+    background: #ffffff;
+    color: var(--lia-admin-black);
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+    text-decoration: none;
+}
+
+.lia-admin-stat-card:hover {
+    border-color: var(--lia-admin-black);
+    color: var(--lia-admin-black);
+    text-decoration: none;
+}
+
+.lia-admin-stat-card > span:first-child {
+    color: var(--lia-admin-gray);
+    font-size: .9rem;
+    font-weight: 600;
+}
+
+.lia-admin-stat-card > strong {
+    font-size: clamp(1.6rem, 2.5vw, 2.1rem);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-stat-card small {
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-progress {
+    width: 100%;
+    height: 7px;
+    margin-top: .35rem;
+    border-radius: 5px;
+    background: #e5e5e2;
+    overflow: hidden;
+}
+
+.lia-admin-progress span {
+    height: 100%;
+    border-radius: inherit;
+    background: #18794e;
+    display: block;
+}
+
+.lia-admin-dashboard .lia-admin-dashboard-card {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+}
+
+.lia-admin-dashboard-card .card-header {
+    min-height: 58px;
+    padding: .85rem 1.1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.lia-admin-dashboard-card .card-header h2 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.lia-admin-dashboard-card .card-header a {
+    color: var(--lia-admin-gray);
+    font-size: .85rem;
+    text-align: right;
+    text-decoration: underline;
+}
+
+.lia-admin-dashboard-card .card-body {
+    min-width: 0;
+    padding: 1rem 1.1rem;
+}
+
+.lia-admin-dashboard-row {
+    min-width: 0;
+    padding: .75rem 0;
+    border-bottom: 1px solid #e5e5e2;
+    color: var(--lia-admin-black);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    text-decoration: none;
+}
+
+.lia-admin-dashboard-row:first-child {
+    padding-top: 0;
+}
+
+.lia-admin-dashboard-row:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.lia-admin-dashboard-row:hover {
+    color: var(--lia-admin-black);
+    text-decoration: underline;
+}
+
+.lia-admin-dashboard-row > span:first-child {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-dashboard-row small {
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-status-danger {
+    color: var(--lia-admin-error);
+    font-size: .85rem;
+    font-weight: 650;
+    text-align: right;
+}
+
+.lia-admin-empty {
+    margin: 0;
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-chart-body {
+    position: relative;
+    height: 330px;
+}
+
+.lia-admin-revenue {
+    margin-bottom: 1.25rem !important;
+}
+
+.lia-admin-dashboard-table {
+    margin: 0;
+}
+
+.lia-admin-dashboard-table td:last-child,
+.lia-admin-dashboard-table th:last-child {
+    text-align: right;
+}
+
+.lia-admin-reports {
+    margin-top: 1.25rem !important;
+}
+
+.lia-admin-report-links {
+    margin-bottom: 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem;
+}
+
+.lia-admin-report-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.lia-admin-report-grid form {
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid #e5e5e2;
+    border-radius: 4px;
+}
+
+.lia-admin-report-grid h3 {
+    margin: 0 0 .9rem;
+    font-size: 1rem;
+}
+
+.lia-admin-report-dates {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .65rem;
+}
+
+.lia-admin-report-grid .form-group {
+    min-width: 0;
+}
+
+.lia-admin-report-grid .btn {
+    width: 100%;
+}
+
+@media (max-width: 991.98px) {
+    .lia-admin-report-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767.98px) {
+    .lia-admin-dashboard-stats,
+    .lia-admin-dashboard-lists,
+    .lia-admin-dashboard-charts,
+    .lia-admin-report-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .lia-admin-dashboard-heading {
+        margin-bottom: 1rem;
+    }
+
+    .lia-admin-stat-card {
+        padding: 1rem;
+    }
+
+    .lia-admin-chart-body {
+        height: 280px;
+    }
+
+    .lia-admin-dashboard-card .card-header,
+    .lia-admin-dashboard-card .card-body {
+        padding-right: .85rem;
+        padding-left: .85rem;
+    }
+
+    .lia-admin-dashboard-row {
+        align-items: flex-start;
+    }
+}
+
+.lia-admin-equipment {
+    width: 100%;
+    min-width: 0;
+}
+
+.lia-admin-equipment-heading {
+    margin: 0 0 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem 1rem;
+}
+
+.lia-admin-equipment-heading h1 {
+    margin: 0;
+    font-size: clamp(2rem, 3vw, 2.5rem);
+    line-height: 1.1;
+}
+
+.lia-admin-equipment-heading .btn {
+    flex: 0 0 auto;
+}
+
+.lia-admin-equipment-tabs {
+    margin-bottom: 1.1rem;
+    border-bottom: 1px solid var(--lia-admin-line);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 .9rem;
+}
+
+.lia-admin-equipment-tabs a {
+    min-height: 42px;
+    padding: .65rem .15rem .45rem;
+    border-bottom: 3px solid transparent;
+    color: var(--lia-admin-gray);
+    display: inline-flex;
+    align-items: center;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.lia-admin-equipment-tabs a:hover,
+.lia-admin-equipment-tabs a.active {
+    color: var(--lia-admin-black);
+}
+
+.lia-admin-equipment-tabs a.active {
+    border-bottom-color: var(--lia-admin-black);
+    font-weight: 700;
+}
+
+.lia-admin-equipment-filters {
+    max-width: 600px;
+    margin-bottom: 1.1rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(220px, 1fr);
+    gap: .75rem;
+}
+
+.lia-admin-equipment-list {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--lia-admin-line);
+    border-radius: 4px;
+    background: #ffffff;
+    overflow: hidden;
+}
+
+.lia-admin-equipment-card + .lia-admin-equipment-card {
+    border-top: 1px solid #e5e5e2;
+}
+
+.lia-admin-equipment-toggle {
+    width: 100%;
+    min-width: 0;
+    min-height: 88px;
+    padding: .8rem 1.1rem;
+    border: 0;
+    background: #ffffff;
+    color: var(--lia-admin-black);
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr) minmax(110px, auto) minmax(90px, auto) 16px;
+    align-items: center;
+    gap: .9rem 1.25rem;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.lia-admin-equipment-toggle:hover {
+    background: #fafaf9;
+}
+
+.lia-admin-equipment-toggle:focus-visible {
+    position: relative;
+    z-index: 1;
+    outline: 2px solid var(--lia-admin-focus);
+    outline-offset: -3px;
+}
+
+.lia-admin-equipment-photo {
+    width: 60px;
+    height: 60px;
+    border-radius: 4px;
+    background: #f0f0ee;
+    color: var(--lia-admin-gray);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    font-size: .7rem;
+    text-align: center;
+}
+
+.lia-admin-equipment-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.lia-admin-equipment-summary {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-equipment-summary small {
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-equipment-price,
+.lia-admin-equipment-count {
+    overflow-wrap: anywhere;
+    text-align: right;
+    white-space: normal;
+}
+
+.lia-admin-equipment-count {
+    font-weight: 650;
+}
+
+.lia-admin-equipment-chevron {
+    width: 9px;
+    height: 9px;
+    border-right: 2px solid var(--lia-admin-black);
+    border-bottom: 2px solid var(--lia-admin-black);
+    display: inline-block;
+    transform: rotate(-45deg);
+    transition: transform .15s ease;
+}
+
+.lia-admin-equipment-toggle[aria-expanded="true"] .lia-admin-equipment-chevron {
+    transform: rotate(45deg);
+}
+
+.lia-admin-equipment-units {
+    padding: 0 1.1rem .7rem 6.1rem;
+}
+
+.lia-admin-equipment-unit {
+    min-width: 0;
+    min-height: 49px;
+    padding: .55rem 0;
+    border-top: 1px solid #e5e5e2;
+    display: grid;
+    grid-template-columns: minmax(90px, .6fr) minmax(100px, 1fr) minmax(90px, auto) minmax(95px, auto);
+    align-items: center;
+    gap: .75rem;
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-equipment-unit > span:nth-child(2) {
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-equipment-unit .badge {
+    justify-self: start;
+    padding: .35rem .55rem;
+}
+
+.lia-admin-equipment-unit a {
+    color: var(--lia-admin-black);
+    font-weight: 600;
+    text-align: right;
+    text-decoration: underline;
+}
+
+.lia-admin-equipment-empty {
+    margin: 0;
+    padding: 1.25rem;
+    color: var(--lia-admin-gray);
+    text-align: center;
+}
+
+.lia-admin-equipment-form-heading p {
+    margin: 0;
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-equipment-form-page > form,
+.lia-admin-equipment-form-card {
+    width: 100%;
+    max-width: 980px;
+}
+
+.lia-admin-equipment-form-card {
+    margin-bottom: 1rem;
+}
+
+.lia-admin-equipment-form-card .card-body {
+    padding: 1.35rem;
+}
+
+.lia-admin-item-fields,
+.lia-admin-unit-fields,
+.lia-admin-item-unit-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .25rem 1rem;
+}
+
+.lia-admin-item-fields .form-group,
+.lia-admin-unit-fields .form-group,
+.lia-admin-item-unit-fields .form-group {
+    min-width: 0;
+}
+
+.lia-admin-item-image-field {
+    grid-column: 1 / -1;
+}
+
+.lia-admin-item-image-field small {
+    margin-top: .35rem;
+    color: var(--lia-admin-gray);
+    display: block;
+}
+
+.lia-admin-equipment-intro {
+    margin: 0 0 1rem;
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-equipment-form-card h2,
+.lia-admin-equipment-form-card h3,
+.lia-admin-equipment-panel h2 {
+    margin: 0 0 1rem;
+    font-size: 1.15rem;
+}
+
+.lia-admin-unit-entry h3 {
+    font-size: 1rem;
+}
+
+.lia-admin-unit-section-title {
+    margin: 1.25rem 0 .5rem;
+    font-size: 1.1rem;
+}
+
+.lia-admin-equipment-actions {
+    max-width: 980px;
+    margin: 1rem 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem;
+}
+
+.lia-admin-equipment-actions .btn {
+    min-width: 120px;
+}
+
+.lia-admin-item-detail .lia-admin-equipment-heading {
+    margin-bottom: 1.25rem;
+}
+
+.lia-admin-item-detail-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(260px, .9fr);
+    align-items: start;
+    gap: 1.25rem;
+}
+
+.lia-admin-item-detail-main,
+.lia-admin-item-detail-aside {
+    min-width: 0;
+}
+
+.lia-admin-equipment-panel {
+    margin-bottom: 1.25rem;
+}
+
+.lia-admin-item-unit-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.lia-admin-item-observations,
+.lia-admin-item-lifetime {
+    grid-column: 1 / -1;
+}
+
+.lia-admin-item-lifetime {
+    margin: .25rem 0 1rem;
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-equipment-detail-image {
+    width: 100%;
+    max-height: 230px;
+    margin-bottom: 1rem;
+    border-radius: 4px;
+    background: #f0f0ee;
+    object-fit: contain;
+}
+
+.lia-admin-equipment-information {
+    margin: 0;
+}
+
+.lia-admin-equipment-information > div {
+    padding: .65rem 0;
+    border-bottom: 1px solid #e5e5e2;
+    display: flex;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.lia-admin-equipment-information > div:last-child {
+    border-bottom: 0;
+}
+
+.lia-admin-equipment-information dt {
+    color: var(--lia-admin-gray);
+    font-weight: 400;
+}
+
+.lia-admin-equipment-information dd {
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-equipment-units-table {
+    margin: 0;
+}
+
+.lia-admin-equipment-unit-note {
+    margin-top: .35rem;
+    display: block;
+    color: var(--lia-admin-gray);
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 991.98px) {
+    .lia-admin-item-detail-grid {
+        grid-template-columns: minmax(0, 1.5fr) minmax(230px, .9fr);
+        gap: .9rem;
+    }
+
+    .lia-admin-equipment-toggle {
+        grid-template-columns: 56px minmax(0, 1fr) minmax(90px, auto) 16px;
+        gap: .75rem;
+    }
+
+    .lia-admin-equipment-count {
+        grid-column: 3;
+        grid-row: 2;
+    }
+
+    .lia-admin-equipment-price {
+        grid-column: 3;
+        grid-row: 1;
+    }
+
+    .lia-admin-equipment-chevron {
+        grid-column: 4;
+        grid-row: 1 / span 2;
+    }
+
+    .lia-admin-equipment-unit {
+        grid-template-columns: minmax(80px, .7fr) minmax(90px, 1fr) minmax(80px, auto);
+    }
+
+    .lia-admin-equipment-unit a {
+        grid-column: 3;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .lia-admin-equipment-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .lia-admin-equipment-heading .btn {
+        width: auto;
+    }
+
+    .lia-admin-equipment-filters,
+    .lia-admin-item-fields,
+    .lia-admin-unit-fields,
+    .lia-admin-item-unit-fields,
+    .lia-admin-item-detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .lia-admin-equipment-toggle {
+        grid-template-columns: 60px minmax(0, 1fr) 16px;
+        grid-template-rows: auto auto;
+        gap: .6rem .8rem;
+        padding: .75rem;
+    }
+
+    .lia-admin-equipment-photo {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .lia-admin-equipment-summary {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .lia-admin-equipment-price {
+        grid-column: 1 / span 2;
+        grid-row: 2;
+        text-align: left;
+    }
+
+    .lia-admin-equipment-count {
+        grid-column: 2;
+        grid-row: 2;
+        text-align: right;
+    }
+
+    .lia-admin-equipment-chevron {
+        grid-column: 3;
+        grid-row: 1 / span 2;
+    }
+
+    .lia-admin-equipment-units {
+        padding: 0 .8rem .65rem;
+    }
+
+    .lia-admin-equipment-unit {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .35rem;
+    }
+
+    .lia-admin-equipment-unit a {
+        grid-column: auto;
+        text-align: left;
+    }
+
+    .lia-admin-equipment-form-card .card-body {
+        padding: 1rem;
+    }
+
+    .lia-admin-item-fields .form-group,
+    .lia-admin-unit-fields .form-group,
+    .lia-admin-item-unit-fields .form-group,
+    .lia-admin-item-observations,
+    .lia-admin-item-lifetime,
+    .lia-admin-item-image-field {
+        grid-column: 1;
+    }
+
+    .lia-admin-equipment-detail-image {
+        max-height: 260px;
+    }
+}
+
+.lia-admin-kit-form-page,
+.lia-admin-kit-create,
+.lia-admin-kit-detail {
+    width: 100%;
+    min-width: 0;
+}
+
+.lia-admin-kit-form-page,
+.lia-admin-kit-create {
+    max-width: 980px;
+}
+
+.lia-admin-kit-form-heading {
+    margin-bottom: 1rem;
+}
+
+.lia-admin-kit-form-heading p,
+.lia-admin-kit-detail-heading p {
+    margin: .4rem 0 0;
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-kit-form,
+.lia-admin-kit-unit-form {
+    width: 100%;
+}
+
+.lia-admin-kit-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .25rem 1rem;
+}
+
+.lia-admin-kit-fields .form-group,
+.lia-admin-kit-image-field {
+    min-width: 0;
+}
+
+.lia-admin-kit-image-field {
+    grid-column: 1 / -1;
+}
+
+.lia-admin-kit-image-field .form-control-file {
+    max-width: 100%;
+}
+
+.lia-admin-kit-form-actions {
+    margin: 1rem 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem;
+}
+
+.lia-admin-kit-form-actions .btn {
+    min-width: 125px;
+}
+
+.lia-admin-kit-unit-card .card-header h2 {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.lia-admin-kit-unit-spacer {
+    height: .5rem;
+}
+
+.lia-admin-kit-selector-heading {
+    margin-bottom: .65rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem;
+}
+
+.lia-admin-kit-selected-items {
+    min-height: 52px;
+    border: 1px dashed var(--lia-admin-line);
+    background: #fff;
+}
+
+.lia-admin-kit-selected-row {
+    min-width: 0;
+    margin-bottom: .5rem;
+    padding: .65rem;
+    border: 1px solid var(--lia-admin-line);
+    border-radius: 4px;
+    background: #fafaf9;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.lia-admin-kit-selected-details,
+.lia-admin-kit-available-name {
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem .65rem;
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-kit-selected-row > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-kit-available-code {
+    color: var(--lia-admin-gray);
+    font-size: .9rem;
+    font-weight: 500;
+}
+
+.lia-admin-kit-selected-row .btn {
+    flex: 0 0 auto;
+}
+
+.lia-admin-kit-selector-modal .available-items-container,
+.lia-admin-kit-manage-modal .available-items-container {
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.lia-admin-kit-selector-modal .available-item,
+.lia-admin-kit-manage-modal .item-row {
+    min-width: 0;
+    padding: .65rem;
+    border: 1px solid var(--lia-admin-line);
+    border-radius: 4px;
+    background: #fafaf9;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.lia-admin-kit-selector-modal .available-item + .available-item,
+.lia-admin-kit-manage-modal .item-row + .item-row {
+    margin-top: .5rem;
+}
+
+.lia-admin-kit-selector-modal .available-item > span,
+.lia-admin-kit-manage-modal .item-row > span {
+    min-width: 0;
+}
+
+.lia-admin-kit-selector-modal .modal-content,
+.lia-admin-kit-manage-modal .modal-content {
+    max-width: 100%;
+}
+
+.lia-admin-kit-detail-heading {
+    margin-bottom: 0;
+}
+
+.lia-admin-kit-detail-grid {
+    margin: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: start;
+    gap: 1.25rem;
+}
+
+.lia-admin-kit-detail-grid > .col-md-4,
+.lia-admin-kit-detail-grid > .col-md-8 {
+    width: auto;
+    max-width: none;
+    padding: 0;
+    flex: none;
+}
+
+.lia-admin-kit-detail-aside,
+.lia-admin-kit-detail-main {
+    min-width: 0;
+}
+
+.lia-admin-kit-image {
+    min-height: 240px;
+    padding: 1rem;
+    border: 1px solid var(--lia-admin-line);
+    border-radius: 4px;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.lia-admin-kit-image img {
+    width: 100%;
+    max-height: 320px;
+    object-fit: contain;
+}
+
+.lia-admin-kit-detail-section {
+    min-width: 0;
+    margin-bottom: 1rem;
+    padding: 1.15rem;
+    border: 1px solid var(--lia-admin-line);
+    border-radius: 4px;
+    background: #fff;
+}
+
+.lia-admin-kit-detail-section h2 {
+    font-size: 1.15rem;
+}
+
+.lia-admin-kit-detail-section .list-group {
+    box-shadow: none !important;
+}
+
+.lia-admin-kit-unit-info .list-group-item {
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+}
+
+.lia-admin-kit-unit-info .list-group-item label {
+    min-width: 8rem;
+    margin: 0;
+    color: var(--lia-admin-gray);
+    font-weight: 500;
+}
+
+.lia-admin-kit-unit-info .list-group-item .form-control {
+    width: min(100%, 280px);
+    min-width: 0;
+    flex: 1 1 180px;
+}
+
+.lia-admin-kit-unit-info #bloco-observacoes {
+    display: block;
+}
+
+.lia-admin-kit-unit-info #bloco-observacoes textarea {
+    width: 100%;
+}
+
+.lia-admin-kit-components > .d-flex {
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+.lia-admin-kit-components .table-responsive {
+    width: 100%;
+}
+
+.lia-admin-kit-manage-modal .check-item {
+    width: 1rem;
+    height: 1rem;
+}
+
+@media (max-width: 767.98px) {
+    .lia-admin-kit-fields,
+    .lia-admin-kit-detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .lia-admin-kit-image {
+        min-height: 180px;
+    }
+
+    .lia-admin-kit-detail-section {
+        padding: .9rem;
+    }
+
+    .lia-admin-kit-unit-info .list-group-item label {
+        min-width: 100%;
+    }
+
+    .lia-admin-kit-selected-row,
+    .lia-admin-kit-selector-modal .available-item,
+    .lia-admin-kit-manage-modal .item-row {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .lia-admin-kit-form-actions .btn,
+    .lia-admin-kit-selected-row .btn {
+        width: 100%;
+    }
+}
+
+.lia-admin-space,
+.lia-admin-space-form-page,
+.lia-admin-space-reservations {
+    width: 100%;
+    min-width: 0;
+}
+
+.lia-admin-space-heading {
+    margin-bottom: 1rem;
+}
+
+.lia-admin-space-layout {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(300px, .9fr);
+    align-items: start;
+    gap: 1.5rem;
+}
+
+.lia-admin-space-map,
+.lia-admin-space-panel {
+    min-width: 0;
+}
+
+.lia-admin-space-canvas {
+    position: relative;
+    width: 100%;
+    height: clamp(350px, 58vh, 550px);
+    border-radius: 4px;
+    background: #f1efeb;
+    overflow: hidden;
+}
+
+.lia-admin-space-canvas canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.lia-admin-space-canvas.is-sem3d canvas {
+    display: none;
+}
+
+.lia-admin-space-map-alert {
+    position: absolute;
+    inset: 1rem 1rem auto;
+    z-index: 1;
+    margin: 0;
+    padding: .75rem 1rem;
+    border: 1px solid var(--lia-admin-line);
+    border-radius: 4px;
+    background: #fff;
+    color: var(--lia-admin-black);
+}
+
+.lia-admin-space-canvas .lia-sala-zoom {
+    position: absolute;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 1;
+    display: flex;
+}
+
+.lia-admin-space-canvas .lia-sala-zoom button {
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--lia-admin-line);
+    background: #fff;
+    color: var(--lia-admin-black);
+    font: inherit;
+    font-size: 1.2rem;
+}
+
+.lia-admin-space-canvas .lia-sala-zoom button:first-child {
+    border-radius: 4px 0 0 4px;
+}
+
+.lia-admin-space-canvas .lia-sala-zoom button:last-child {
+    border-left: 0;
+    border-radius: 0 4px 4px 0;
+}
+
+.lia-admin-space-canvas .lia-sala-zoom button:focus-visible,
+.lia-admin-space-post-buttons button:focus-visible {
+    outline: 2px solid var(--lia-admin-focus);
+    outline-offset: 2px;
+}
+
+.lia-admin-space-map-controls {
+    margin-top: .8rem;
+    display: grid;
+    gap: .8rem;
+}
+
+.lia-admin-space-post-buttons {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: .45rem;
+}
+
+.lia-admin-space-post-buttons button {
+    min-width: 0;
+    min-height: 44px;
+    border: 1px solid #a7a7a2;
+    border-radius: 4px;
+    background: #fff;
+    color: var(--lia-admin-gray);
+    font: inherit;
+    cursor: pointer;
+}
+
+.lia-admin-space-post-buttons button.is-inactive {
+    border-color: #b8b8b4;
+    background: #e5e5e2;
+    color: #858580;
+}
+
+.lia-admin-space-post-buttons button.is-free {
+    border-color: #b7d8c2;
+    background: #d8ebdf;
+    color: #1b6b3b;
+}
+
+.lia-admin-space-post-buttons button.is-occupied {
+    border-color: #e8b3af;
+    background: #f5d9d7;
+    color: #9e261d;
+}
+
+.lia-admin-space-post-buttons button.is-selected {
+    border-color: var(--lia-admin-black);
+    background: var(--lia-admin-black);
+    color: #fff;
+    font-weight: 700;
+}
+
+.lia-admin-space-post-buttons button:disabled {
+    cursor: wait;
+    opacity: .6;
+}
+
+.lia-admin-space-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem 1rem;
+    font-size: .85rem;
+}
+
+.lia-admin-space-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+}
+
+.lia-admin-space-legend i {
+    width: 13px;
+    height: 13px;
+    border-radius: 3px;
+    background: #298e54;
+}
+
+.lia-admin-space-legend i.is-ocupado {
+    background: #c8382c;
+}
+
+.lia-admin-space-legend i.is-inativo {
+    background: #b8b8b4;
+}
+
+.lia-admin-space-legend i.is-escolhido {
+    background: var(--lia-admin-black);
+}
+
+.lia-admin-space-help {
+    margin: .6rem 0 0;
+    color: var(--lia-admin-gray);
+    font-size: .85rem;
+}
+
+.lia-admin-space-error {
+    margin: .75rem 0 0;
+    padding: .75rem;
+    border-left: 3px solid var(--lia-admin-error);
+    background: #fff;
+    color: var(--lia-admin-error);
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-space-panel {
+    min-height: 200px;
+}
+
+.lia-admin-space-empty,
+.lia-admin-space-card {
+    padding: 1.25rem;
+    border: 1px solid var(--lia-admin-line);
+    border-radius: 4px;
+    background: #fff;
+}
+
+.lia-admin-space-empty p {
+    margin: 0;
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-space-card-heading {
+    margin-bottom: .7rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+}
+
+.lia-admin-space-card-heading h2 {
+    margin: 0;
+    font-size: 1.55rem;
+}
+
+.lia-admin-space-status {
+    padding: .25rem .6rem;
+    border-radius: 4px;
+    background: #e5e5e2;
+    color: var(--lia-admin-black);
+    font-size: .8rem;
+    font-weight: 650;
+}
+
+.lia-admin-space-status.is-free {
+    background: #d8ebdf;
+    color: #1b6b3b;
+}
+
+.lia-admin-space-status.is-occupied {
+    background: #f5d9d7;
+    color: #9e261d;
+}
+
+.lia-admin-space-status.is-inactive {
+    background: #e5e5e2;
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-space-data {
+    margin: 0;
+}
+
+.lia-admin-space-data > div {
+    min-width: 0;
+    padding: .55rem 0;
+    border-bottom: 1px solid #e5e5e2;
+    display: flex;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.lia-admin-space-data dt {
+    color: var(--lia-admin-gray);
+    font-weight: 400;
+}
+
+.lia-admin-space-data dd {
+    min-width: 0;
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-space-equipment {
+    margin-top: .9rem;
+}
+
+.lia-admin-space-equipment h3 {
+    margin: 0 0 .35rem;
+    font-size: 1.15rem;
+}
+
+.lia-admin-space-equipment ul,
+.lia-admin-space-equipment-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.lia-admin-space-equipment li,
+.lia-admin-space-equipment-list li {
+    min-width: 0;
+    padding: .5rem 0;
+    border-bottom: 1px solid #e5e5e2;
+    display: flex;
+    justify-content: space-between;
+    gap: .75rem;
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-space-equipment li span,
+.lia-admin-space-equipment-list li span {
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-space-computer-details {
+    margin-top: .85rem;
+}
+
+.lia-admin-space-computer-details summary {
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.lia-admin-space-modal .modal-content {
+    max-width: 100%;
+}
+
+.lia-admin-space-modal .modal-title {
+    margin: 0;
+    font-size: 1.2rem;
+}
+
+.lia-admin-space-computer-details .lia-admin-space-data {
+    margin-top: .35rem;
+}
+
+.lia-admin-space-actions {
+    margin-top: 1.1rem;
+    display: grid;
+    gap: .65rem;
+}
+
+.lia-admin-space-actions > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem;
+}
+
+.lia-admin-space-assignment {
+    width: 100%;
+}
+
+.lia-admin-space-form-page {
+    max-width: 760px;
+}
+
+.lia-admin-space-form-heading {
+    margin-bottom: 1rem;
+}
+
+.lia-admin-space-form {
+    width: 100%;
+}
+
+.lia-admin-space-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .25rem 1rem;
+}
+
+.lia-admin-space-fields .form-group {
+    min-width: 0;
+}
+
+.lia-admin-space-items-card h2,
+.lia-admin-space-form .card-body h2 {
+    margin: 0 0 1rem;
+    font-size: 1.15rem;
+}
+
+.lia-admin-space-items {
+    margin: 0 0 .75rem;
+    padding: 0;
+    display: grid;
+    gap: .6rem;
+    list-style: none;
+}
+
+.lia-admin-space-items:empty {
+    margin: 0;
+}
+
+.lia-admin-space-item-row {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(130px, .8fr) auto;
+    align-items: start;
+    gap: .6rem;
+}
+
+.lia-admin-space-item-search,
+.lia-admin-space-item-code {
+    position: relative;
+    min-width: 0;
+}
+
+.lia-admin-space-search-results {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 20;
+    width: 100%;
+    max-height: 220px;
+    margin: 0;
+    padding: .3rem;
+    border: 1px solid var(--lia-admin-line);
+    background: #fff;
+    overflow-y: auto;
+}
+
+.lia-admin-space-search-results .dropdown-item {
+    width: 100%;
+    white-space: normal;
+    text-align: left;
+}
+
+.lia-admin-space-search-empty {
+    margin: 0;
+    padding: .55rem;
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-space-form-actions {
+    margin-top: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem;
+}
+
+.lia-admin-space-form-actions .btn {
+    min-width: 120px;
+}
+
+.lia-admin-space-assignment-page {
+    max-width: 660px;
+}
+
+.lia-admin-space-assignment-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .25rem 1rem;
+}
+
+.lia-admin-space-assignment-fields .form-group {
+    min-width: 0;
+}
+
+.lia-admin-space-user-field,
+.lia-admin-space-reason-field,
+.lia-admin-space-cost-center-field {
+    grid-column: 1 / -1;
+}
+
+.lia-admin-space-reservations-table {
+    border: 1px solid var(--lia-admin-line);
+    border-radius: 4px;
+    background: #fff;
+}
+
+.lia-admin-space-reservations-table table {
+    min-width: 620px;
+    margin: 0;
+}
+
+.lia-admin-space-reservations-table thead th {
+    border-top: 0;
+    border-bottom: 1px solid var(--lia-admin-black);
+    color: var(--lia-admin-gray);
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.lia-admin-space-reservations-table td {
+    vertical-align: middle;
+}
+
+.lia-admin-space [hidden],
+.lia-admin-space-form-page [hidden] {
+    display: none !important;
+}
+
+@media (max-width: 991.98px) {
+    .lia-admin-space-layout {
+        grid-template-columns: minmax(0, 1.2fr) minmax(260px, .9fr);
+        gap: 1rem;
+    }
+
+    .lia-admin-space-card {
+        padding: 1rem;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .lia-admin-space-layout,
+    .lia-admin-space-fields,
+    .lia-admin-space-assignment-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .lia-admin-space-canvas {
+        height: clamp(280px, 70vw, 390px);
+    }
+
+    .lia-admin-space-post-buttons {
+        gap: .35rem;
+    }
+
+    .lia-admin-space-post-buttons button {
+        min-height: 40px;
+    }
+
+    .lia-admin-space-item-row {
+        grid-template-columns: minmax(0, 1fr) minmax(110px, .75fr);
+    }
+
+    .lia-admin-space-item-row > .btn {
+        grid-column: 1 / -1;
+    }
+
+    .lia-admin-space-user-field,
+    .lia-admin-space-reason-field,
+    .lia-admin-space-cost-center-field {
+        grid-column: auto;
+    }
+
+    .lia-admin-space-form-actions .btn,
+    .lia-admin-space-actions .btn {
+        width: 100%;
+    }
+}
+
+.lia-admin-cost-centers,
+.lia-admin-cost-center-form,
+.lia-admin-cost-center-reservations {
+    width: 100%;
+    min-width: 0;
+}
+
+.lia-admin-cost-centers-heading,
+.lia-admin-cost-summary-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .8rem;
+    margin-bottom: 1rem;
+}
+
+.lia-admin-cost-centers-table-wrap,
+.lia-admin-cost-center-table-wrap {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.lia-admin-cost-centers-table,
+.lia-admin-cost-reservations-table {
+    width: 100%;
+    margin: 0;
+    background: #fff;
+}
+
+.lia-admin-cost-centers-table thead th,
+.lia-admin-cost-reservations-table thead th {
+    border-top: 0;
+    border-bottom: 1px solid var(--lia-admin-black);
+    background: #fff;
+    color: var(--lia-admin-gray);
+    font-size: .82rem;
+    font-weight: 600;
+}
+
+.lia-admin-cost-centers-table tbody tr + tr td,
+.lia-admin-cost-reservations-table tbody tr + tr td {
+    border-top: 1px solid #e5e5e2;
+}
+
+.lia-admin-cost-centers-table tfoot th {
+    border-top: 1px solid var(--lia-admin-black);
+    font-weight: 700;
+}
+
+.lia-admin-cost-center-name {
+    font-weight: 650;
+}
+
+.lia-admin-cost-debt {
+    color: var(--lia-admin-error);
+    font-weight: 650;
+}
+
+.lia-admin-cost-status,
+.lia-admin-cost-payment,
+.lia-admin-cost-reserve-state {
+    display: inline-flex;
+    align-items: center;
+    padding: .25rem .55rem;
+    border-radius: 4px;
+    background: #e5e5e2;
+    color: var(--lia-admin-black);
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+.lia-admin-cost-status.is-active,
+.lia-admin-cost-payment.is-paid {
+    background: #d8ebdf;
+    color: #1b6b3b;
+}
+
+.lia-admin-cost-status.is-inactive {
+    background: #e5e5e2;
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-cost-payment.is-due {
+    background: #f5d9d7;
+    color: #9e261d;
+}
+
+.lia-admin-cost-payment.is-pending {
+    background: #ffebb4;
+    color: #674d00;
+}
+
+.lia-admin-cost-center-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: .45rem .7rem;
+    text-align: right;
+    white-space: normal;
+}
+
+.lia-admin-cost-center-actions > a,
+.lia-admin-cost-center-actions button {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--lia-admin-black);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.lia-admin-cost-center-actions .lia-admin-cost-action-danger {
+    color: var(--lia-admin-error);
+}
+
+.lia-admin-cost-center-actions .lia-admin-cost-action-success {
+    color: #18794e;
+}
+
+.lia-admin-cost-center-actions form {
+    margin: 0;
+    display: inline-flex;
+}
+
+.lia-admin-cost-center-form-card {
+    width: 100%;
+    max-width: 740px;
+    padding: 1.75rem 1.9rem;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.lia-admin-cost-center-form-card .form-group:last-of-type {
+    margin-bottom: 1.25rem;
+}
+
+.lia-admin-cost-center-form-card label,
+.lia-admin-cost-export-panel label {
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.lia-admin-cost-center-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+.lia-admin-cost-center-users {
+    min-width: 0;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    border: 0;
+}
+
+.lia-admin-cost-center-users legend {
+    margin-bottom: .5rem;
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.lia-admin-cost-center-user-search {
+    margin-bottom: .55rem;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+}
+
+.lia-admin-cost-center-user-search .form-control {
+    min-width: 0;
+    flex: 1 1 260px;
+}
+
+.lia-admin-cost-center-user-search > span {
+    color: var(--lia-admin-gray);
+    font-size: .9rem;
+}
+
+.lia-admin-cost-center-user-list {
+    max-height: 330px;
+    overflow-y: auto;
+    border: 1px solid #d5d5d1;
+    border-radius: 4px;
+}
+
+.lia-admin-cost-center-user {
+    min-width: 0;
+    min-height: 52px;
+    margin: 0;
+    padding: .5rem 1rem;
+    border-bottom: 1px solid #e8e8e5;
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+    cursor: pointer;
+}
+
+.lia-admin-cost-center-user:last-child {
+    border-bottom: 0;
+}
+
+.lia-admin-cost-center-user[hidden] {
+    display: none;
+}
+
+.lia-admin-cost-center-user.is-selected {
+    background: #f5f5f3;
+}
+
+.lia-admin-cost-center-user input {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    accent-color: var(--lia-admin-black);
+}
+
+.lia-admin-cost-center-user-name {
+    min-width: 0;
+    flex: 1;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-cost-center-user-email {
+    color: var(--lia-admin-gray);
+    font-size: .85rem;
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-cost-center-no-users {
+    margin: 0;
+    padding: 1rem;
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-cost-summary-heading > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+.lia-admin-cost-summary-stats {
+    margin-bottom: 1.25rem;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.lia-admin-cost-summary-stat,
+.lia-admin-cost-summary-panel {
+    min-width: 0;
+    padding: 1.25rem;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.lia-admin-cost-summary-stat {
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+}
+
+.lia-admin-cost-summary-stat strong {
+    font-size: 1.7rem;
+    line-height: 1.2;
+}
+
+.lia-admin-cost-summary-stat span,
+.lia-admin-cost-summary-panel p {
+    color: var(--lia-admin-gray);
+}
+
+.lia-admin-cost-summary-stat.is-paid strong {
+    color: #18794e;
+}
+
+.lia-admin-cost-summary-panels {
+    margin-bottom: 1.4rem;
+    display: grid;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    gap: 1rem;
+}
+
+.lia-admin-cost-summary-panel h2,
+.lia-admin-cost-reservations > h2 {
+    margin: 0 0 .9rem;
+    font-size: 1.15rem;
+}
+
+.lia-admin-cost-summary-panel p {
+    margin-bottom: .9rem;
+}
+
+.lia-admin-cost-top-equipment {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.lia-admin-cost-top-equipment li + li {
+    margin-top: .8rem;
+}
+
+.lia-admin-cost-top-equipment li > div {
+    margin-bottom: .3rem;
+    display: flex;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.lia-admin-cost-top-equipment li > div span {
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-cost-top-bar {
+    height: 10px;
+    display: block;
+    border-radius: 3px;
+    background: #e5e5e2;
+}
+
+.lia-admin-cost-top-bar > span {
+    height: 100%;
+    display: block;
+    border-radius: inherit;
+    background: var(--lia-admin-black);
+}
+
+.lia-admin-cost-export-panel form {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+.lia-admin-cost-export-panel .form-group {
+    min-width: 130px;
+    flex: 1 1 130px;
+    margin: 0;
+}
+
+.lia-admin-cost-export-panel .btn {
+    min-height: 38px;
+}
+
+.lia-admin-cost-reservations {
+    min-width: 0;
+}
+
+.lia-admin-cost-reservations-table td {
+    vertical-align: middle;
+}
+
+@media (max-width: 991.98px) {
+    .lia-admin-cost-centers-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .lia-admin-cost-centers-heading .btn {
+        width: auto;
+    }
+
+    .lia-admin-cost-centers-table {
+        min-width: 0;
+        display: block;
+    }
+
+    .lia-admin-cost-centers-table thead {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip: auto;
+        display: block;
+        white-space: normal;
+    }
+
+    .lia-admin-cost-centers-table thead tr {
+        padding: .2rem .8rem .55rem;
+        border-bottom: 1px solid var(--lia-admin-black);
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .8rem;
+    }
+
+    .lia-admin-cost-centers-table thead th {
+        padding: .25rem 0;
+        border: 0;
+        display: block;
+    }
+
+    .lia-admin-cost-centers-table thead th:nth-child(n+3) {
+        display: none;
+    }
+
+    .lia-admin-cost-centers-table tbody,
+    .lia-admin-cost-centers-table tfoot {
+        display: block;
+        padding: .6rem;
+    }
+
+    .lia-admin-cost-centers-table tbody tr {
+        margin-bottom: .65rem;
+        padding: .5rem .8rem;
+        border: 1px solid #e5e5e2;
+        border-radius: 4px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .35rem .8rem;
+        background: #fff;
+    }
+
+    .lia-admin-cost-centers-table tbody td {
+        min-width: 0;
+        padding: .35rem 0;
+        border: 0;
+        display: flex;
+        justify-content: space-between;
+        gap: .6rem;
+        overflow-wrap: anywhere;
+    }
+
+    .lia-admin-cost-centers-table tbody td::before {
+        flex: 0 0 40%;
+        color: var(--lia-admin-gray);
+        content: attr(data-label);
+        font-size: .78rem;
+        font-weight: 600;
+    }
+
+    .lia-admin-cost-centers-table tbody td[data-label="Nome"] {
+        grid-column: 1;
+        display: block;
+    }
+
+    .lia-admin-cost-centers-table tbody td[data-label="Nome"]::before {
+        display: none;
+    }
+
+    .lia-admin-cost-centers-table tbody td[data-label="Utilizadores autorizados"]::before {
+        display: none;
+    }
+
+    .lia-admin-cost-centers-table tbody td[data-label="Utilizadores autorizados"] {
+        grid-column: 2;
+    }
+
+    .lia-admin-cost-centers-table tbody td[data-label="Ações"] {
+        grid-column: 1 / -1;
+        justify-content: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .lia-admin-cost-center-actions > a,
+    .lia-admin-cost-center-actions button {
+        margin: 0;
+    }
+
+    .lia-admin-cost-center-actions {
+        justify-content: flex-start;
+    }
+
+    .lia-admin-cost-centers-table tbody td.dataTables_empty,
+    .lia-admin-cost-reservations-table tbody td.dataTables_empty {
+        grid-column: 1 / -1;
+        display: block;
+        text-align: center;
+    }
+
+    .lia-admin-cost-centers-table tbody td.dataTables_empty::before,
+    .lia-admin-cost-reservations-table tbody td.dataTables_empty::before {
+        content: none;
+    }
+
+    .lia-admin-cost-centers-table tfoot tr {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: .35rem;
+        padding: .5rem .8rem;
+        border-top: 1px solid var(--lia-admin-black);
+    }
+
+    .lia-admin-cost-centers-table tfoot th {
+        padding: .3rem 0;
+        border: 0;
+        text-align: left;
+    }
+
+    .lia-admin-cost-centers-table tfoot th:nth-child(n+3) {
+        display: flex;
+        justify-content: space-between;
+    }
+
+    .lia-admin-cost-centers-table tfoot th:nth-child(2)::before {
+        content: "Custo total";
+        color: var(--lia-admin-gray);
+        font-weight: 600;
+    }
+
+    .lia-admin-cost-centers-table tfoot th:nth-child(3)::before {
+        content: "Por pagar";
+        color: var(--lia-admin-gray);
+        font-weight: 600;
+    }
+
+    .lia-admin-cost-center-form-card {
+        padding: 1.25rem;
+    }
+
+    .lia-admin-cost-center-form-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .lia-admin-cost-center-form-actions .btn {
+        width: 100%;
+    }
+
+    .lia-admin-cost-center-user {
+        padding-right: .75rem;
+        padding-left: .75rem;
+    }
+
+    .lia-admin-cost-summary-stats,
+    .lia-admin-cost-summary-panels {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .75rem;
+    }
+
+    .lia-admin-cost-summary-stat,
+    .lia-admin-cost-summary-panel {
+        padding: 1rem;
+    }
+
+    .lia-admin-cost-summary-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .lia-admin-cost-summary-heading > div {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .lia-admin-cost-export-panel form {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .lia-admin-cost-export-panel .form-group,
+    .lia-admin-cost-export-panel .btn {
+        width: 100%;
+    }
+
+    .lia-admin-cost-reservations-table {
+        min-width: 0;
+        display: block;
+    }
+
+    .lia-admin-cost-reservations-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+
+    .lia-admin-cost-reservations-table tbody {
+        display: block;
+        padding: .6rem;
+    }
+
+    .lia-admin-cost-reservations-table tbody tr {
+        margin-bottom: .65rem;
+        padding: .5rem .8rem;
+        border: 1px solid #e5e5e2;
+        border-radius: 4px;
+        display: block;
+        background: #fff;
+    }
+
+    .lia-admin-cost-reservations-table tbody td {
+        padding: .35rem 0;
+        border: 0;
+        display: flex;
+        justify-content: space-between;
+        gap: .75rem;
+        text-align: left;
+    }
+
+    .lia-admin-cost-reservations-table tbody td::before {
+        flex: 0 0 38%;
+        color: var(--lia-admin-gray);
+        content: attr(data-label);
+        font-size: .78rem;
+        font-weight: 600;
+    }
+
+    .lia-admin-cost-reservations-table tbody td[data-label="Ação"] {
+        justify-content: flex-end;
+    }
+}
+
+.lia-admin-schedule,
+.lia-admin-schedule-form-page {
+    width: 100%;
+    min-width: 0;
+}
+
+.lia-admin-schedule-heading {
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+.lia-admin-schedule-heading > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+}
+
+.lia-admin-schedule-heading form {
+    margin: 0;
+}
+
+.lia-admin-schedule-layout {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(260px, .75fr);
+    align-items: start;
+    gap: 1.5rem;
+}
+
+.lia-admin-schedule-calendar,
+.lia-admin-schedule-selected,
+.lia-admin-schedule-month-list,
+.lia-admin-schedule-history {
+    min-width: 0;
+    padding: 1.35rem;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.lia-admin-schedule-month-heading {
+    margin-bottom: .8rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.lia-admin-schedule-month-heading h2,
+.lia-admin-schedule-selected h2,
+.lia-admin-schedule-month-list h2 {
+    min-width: 0;
+    margin: 0;
+    font-size: 1.4rem;
+}
+
+.lia-admin-schedule-month-heading > div {
+    display: flex;
+    flex: none;
+    gap: .4rem;
+}
+
+.lia-admin-schedule-month-heading button {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 4px;
+    background: #e9e9e6;
+    color: var(--lia-admin-black);
+    font-size: 1.7rem;
+    line-height: 1;
+}
+
+.lia-admin-schedule-month-heading button:focus-visible,
+.lia-admin-schedule-day:focus-visible,
+.lia-admin-schedule-month-list button:focus-visible {
+    outline: 2px solid var(--lia-admin-focus);
+    outline-offset: 2px;
+}
+
+.lia-admin-schedule-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: .25rem;
+}
+
+.lia-admin-schedule-grid > span {
+    padding: .3rem 0;
+    color: var(--lia-admin-gray);
+    font-size: .8rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+.lia-admin-schedule-days {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-auto-rows: minmax(72px, auto);
+    gap: .25rem;
+}
+
+.lia-admin-schedule-day {
+    min-width: 0;
+    padding: .45rem;
+    border: 0;
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    background: #f3f3f1;
+    color: var(--lia-admin-gray);
+    font: inherit;
+    text-align: left;
+}
+
+button.lia-admin-schedule-day {
+    cursor: pointer;
+}
+
+.lia-admin-schedule-day.is-open {
+    background: #cfead8;
+    color: #1b6b3b;
+    font-weight: 650;
+}
+
+.lia-admin-schedule-day.is-selected {
+    background: var(--lia-admin-black);
+    color: #fff;
+}
+
+.lia-admin-schedule-day.is-empty {
+    background: transparent;
+}
+
+.lia-admin-schedule-day-status {
+    font-size: .72rem;
+    font-weight: 500;
+}
+
+.lia-admin-schedule-legend {
+    margin-top: .9rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+    color: var(--lia-admin-gray);
+    font-size: .82rem;
+}
+
+.lia-admin-schedule-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+}
+
+.lia-admin-schedule-legend i {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    background: #cfead8;
+}
+
+.lia-admin-schedule-legend i.is-selected {
+    background: var(--lia-admin-black);
+}
+
+.lia-admin-schedule-sidebar {
+    min-width: 0;
+    display: grid;
+    gap: 1rem;
+}
+
+.lia-admin-schedule-selected h2,
+.lia-admin-schedule-month-list h2 {
+    margin-bottom: .9rem;
+    font-size: 1.15rem;
+}
+
+.lia-admin-schedule-selected > p {
+    margin: .6rem 0 .8rem;
+    font-size: 1.25rem;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-schedule-selected-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem;
+}
+
+.lia-admin-schedule-month-list ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.lia-admin-schedule-month-list li {
+    border-top: 1px solid #e5e5e2;
+}
+
+.lia-admin-schedule-month-list button {
+    width: 100%;
+    min-height: 42px;
+    padding: .55rem 0;
+    border: 0;
+    background: transparent;
+    color: var(--lia-admin-black);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.lia-admin-schedule-month-list button.is-selected {
+    font-weight: 700;
+}
+
+.lia-admin-schedule-history {
+    margin-top: 1rem;
+}
+
+.lia-admin-schedule-history > summary {
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.lia-admin-schedule-history-table {
+    margin-top: 1rem;
+    min-width: 0;
+}
+
+.lia-admin-schedule-history-table table {
+    margin: 0;
+    background: #fff;
+}
+
+.lia-admin-schedule-history-table thead th {
+    border-top: 0;
+    border-bottom: 1px solid var(--lia-admin-black);
+    color: var(--lia-admin-gray);
+    font-size: .82rem;
+}
+
+.lia-admin-schedule-form {
+    width: 100%;
+    max-width: 700px;
+    padding: 1.75rem 1.9rem;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.lia-admin-schedule-form .form-group {
+    margin-bottom: 1.1rem;
+}
+
+.lia-admin-schedule-form label,
+.lia-admin-schedule-types legend {
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.lia-admin-schedule-form [readonly] {
+    background: #f1f1ef;
+}
+
+.lia-admin-schedule-types {
+    margin: 0 0 1.25rem;
+    padding: 0;
+    border: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .65rem 1.5rem;
+}
+
+.lia-admin-schedule-types legend {
+    width: 100%;
+    margin-bottom: .35rem;
+}
+
+.lia-admin-schedule-types label {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+    font-size: .95rem;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.lia-admin-schedule-types input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--lia-admin-black);
+}
+
+.lia-admin-schedule-type-fields[hidden],
+.lia-admin-schedule [hidden] {
+    display: none !important;
+}
+
+.lia-admin-schedule-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+@media (max-width: 991.98px) {
+    .lia-admin-schedule-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .9rem;
+    }
+
+    .lia-admin-schedule-sidebar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767.98px) {
+    .lia-admin-schedule-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .lia-admin-schedule-heading > div {
+        width: 100%;
+    }
+
+    .lia-admin-schedule-heading > div .btn {
+        flex: 1 1 auto;
+    }
+
+    .lia-admin-schedule-calendar,
+    .lia-admin-schedule-selected,
+    .lia-admin-schedule-month-list,
+    .lia-admin-schedule-history {
+        padding: 1rem;
+    }
+
+    .lia-admin-schedule-sidebar {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .lia-admin-schedule-days {
+        grid-auto-rows: minmax(48px, auto);
+        gap: .2rem;
+    }
+
+    .lia-admin-schedule-day {
+        padding: .3rem;
+        font-size: .9rem;
+    }
+
+    .lia-admin-schedule-day-status {
+        font-size: .65rem;
+    }
+
+    .lia-admin-schedule-form {
+        padding: 1.25rem;
+    }
+
+    .lia-admin-schedule-types {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: .75rem;
+    }
+
+    .lia-admin-schedule-form-actions {
+        flex-direction: column;
+    }
+
+    .lia-admin-schedule-form-actions .btn {
+        width: 100%;
+    }
+
+    .lia-admin-schedule-history-table {
+        overflow-wrap: anywhere;
+    }
+
+    .lia-admin-schedule-history-table table {
+        display: block;
+        min-width: 0;
+    }
+
+    .lia-admin-schedule-history-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+
+    .lia-admin-schedule-history-table tbody {
+        display: block;
+    }
+
+    .lia-admin-schedule-history-table tbody tr {
+        margin-bottom: .65rem;
+        padding: .5rem .8rem;
+        border: 1px solid #e5e5e2;
+        border-radius: 4px;
+        display: block;
+    }
+
+    .lia-admin-schedule-history-table tbody td {
+        padding: .35rem 0;
+        border: 0;
+        display: flex;
+        justify-content: space-between;
+        gap: .75rem;
+    }
+
+    .lia-admin-schedule-history-table tbody td::before {
+        flex: 0 0 35%;
+        color: var(--lia-admin-gray);
+        content: attr(data-label);
+        font-size: .78rem;
+        font-weight: 600;
+    }
+
+    .lia-admin-schedule-history-table tbody td.dataTables_empty {
+        display: block;
+        text-align: center;
+    }
+
+    .lia-admin-schedule-history-table tbody td.dataTables_empty::before {
+        content: none;
+    }
+}
+
+.lia-admin-categories,
+.lia-admin-category-form-page {
+    width: 100%;
+    min-width: 0;
+}
+
+.lia-admin-categories-heading {
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+.lia-admin-category-list {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #fff;
+    list-style: none;
+}
+
+.lia-admin-category {
+    min-width: 0;
+    min-height: 88px;
+    padding: .85rem 1.25rem;
+    border-bottom: 1px solid #e5e5e2;
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1rem;
+}
+
+.lia-admin-category:last-child {
+    border-bottom: 0;
+}
+
+.lia-admin-category > img {
+    width: 60px;
+    height: 60px;
+    border-radius: 4px;
+    background: #f1f1ef;
+    object-fit: cover;
+}
+
+.lia-admin-category h2 {
+    min-width: 0;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-category-actions {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+}
+
+.lia-admin-category-actions form {
+    margin: 0;
+}
+
+.lia-admin-category-actions button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--lia-admin-error);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.lia-admin-category-form {
+    width: 100%;
+    max-width: 580px;
+    padding: 1.75rem 1.9rem;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.lia-admin-category-form label:not(.lia-admin-category-upload) {
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.lia-admin-category-current-image {
+    width: 240px;
+    max-width: 100%;
+    margin: 0 0 1rem;
+}
+
+.lia-admin-category-current-image img {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 4px;
+    background: #f1f1ef;
+    object-fit: cover;
+}
+
+.lia-admin-category-file-control {
+    min-width: 0;
+}
+
+.lia-admin-category-upload {
+    min-height: 92px;
+    margin: 0;
+    padding: 1rem;
+    border: 1px dashed #a6a6a2;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    cursor: pointer;
+}
+
+.lia-admin-category-upload:hover {
+    background: #f5f5f3;
+}
+
+.lia-admin-category-upload:focus-within,
+.lia-admin-category-file-control:focus-within .lia-admin-category-upload {
+    outline: 2px solid var(--lia-admin-focus);
+    outline-offset: 2px;
+}
+
+.lia-admin-category-upload > span:last-child {
+    display: flex;
+    flex-direction: column;
+}
+
+.lia-admin-category-upload strong {
+    text-decoration: underline;
+}
+
+.lia-admin-category-upload small,
+.lia-admin-category-file-name {
+    color: var(--lia-admin-gray);
+    font-size: .82rem;
+}
+
+.lia-admin-category-upload-icon {
+    width: 30px;
+    color: var(--lia-admin-black);
+    font-size: 1.7rem;
+    text-align: center;
+}
+
+.lia-admin-category-file-name {
+    margin-top: .35rem;
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-category-form-actions {
+    margin-top: 1.1rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+@media (max-width: 767.98px) {
+    .lia-admin-categories-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .lia-admin-category {
+        padding: .85rem 1rem;
+        grid-template-columns: 60px minmax(0, 1fr);
+        align-items: start;
+        gap: .65rem .9rem;
+    }
+
+    .lia-admin-category > img {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .lia-admin-category h2 {
+        grid-column: 2;
+        grid-row: 1;
+        align-self: center;
+    }
+
+    .lia-admin-category-actions {
+        grid-column: 2;
+        grid-row: 2;
+        align-items: flex-start;
+        flex-direction: column;
+        gap: .7rem;
+    }
+
+    .lia-admin-category-form {
+        padding: 1.25rem;
+    }
+
+    .lia-admin-category-form-actions {
+        flex-direction: column;
+    }
+
+    .lia-admin-category-form-actions .btn {
+        width: 100%;
+    }
+}
+
+.lia-admin-users,
+.lia-admin-user-detail,
+.lia-admin-user-permissions {
+    width: 100%;
+    min-width: 0;
+}
+
+.lia-admin-users-table-wrap,
+.lia-admin-user-table-wrap {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.lia-admin-users-table,
+.lia-admin-user-reservations-table {
+    width: 100%;
+    margin: 0;
+    background: #fff;
+}
+
+.lia-admin-users-table thead th,
+.lia-admin-user-reservations-table thead th {
+    border-top: 0;
+    border-bottom: 1px solid var(--lia-admin-black);
+    background: #fff;
+    color: var(--lia-admin-gray);
+    font-size: .82rem;
+    font-weight: 600;
+}
+
+.lia-admin-users-table tbody tr + tr td,
+.lia-admin-user-reservations-table tbody tr + tr td {
+    border-top: 1px solid #e5e5e2;
+}
+
+.lia-admin-user-name {
+    font-weight: 650;
+}
+
+.lia-admin-user-detail-grid {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(260px, .75fr);
+    align-items: start;
+    gap: 1.5rem;
+}
+
+.lia-admin-user-reservations,
+.lia-admin-user-data-card,
+.lia-admin-user-permissions-form {
+    min-width: 0;
+    padding: 1.25rem;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.lia-admin-user-reservations h2,
+.lia-admin-user-data-card h2 {
+    margin: 0 0 .75rem;
+    font-size: 1.2rem;
+}
+
+.lia-admin-user-reservations-table td {
+    vertical-align: middle;
+}
+
+.lia-admin-user-reserve-state,
+.lia-admin-user-status {
+    display: inline-flex;
+    padding: .25rem .55rem;
+    border-radius: 4px;
+    background: #e5e5e2;
+    color: var(--lia-admin-black);
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+.lia-admin-user-data {
+    margin: 0;
+}
+
+.lia-admin-user-data > div {
+    min-width: 0;
+    padding: .6rem 0;
+    border-bottom: 1px solid #e5e5e2;
+    display: flex;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.lia-admin-user-data > div:last-child {
+    border-bottom: 0;
+}
+
+.lia-admin-user-data dt {
+    color: var(--lia-admin-gray);
+    font-weight: 400;
+}
+
+.lia-admin-user-data dd {
+    min-width: 0;
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.lia-admin-user-permissions-form {
+    width: 100%;
+    max-width: 520px;
+}
+
+.lia-admin-user-permissions-form fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.lia-admin-user-permissions-form legend {
+    margin-bottom: .7rem;
+    font-size: .9rem;
+    font-weight: 650;
+}
+
+.lia-admin-user-role {
+    min-height: 40px;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.lia-admin-user-role input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--lia-admin-black);
+}
+
+.lia-admin-user-permissions-actions {
+    margin-top: 1.1rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+@media (max-width: 991.98px) {
+    .lia-admin-user-detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .9rem;
+    }
+
+    .lia-admin-users-table,
+    .lia-admin-user-reservations-table {
+        min-width: 0;
+        display: block;
+    }
+
+    .lia-admin-users-table thead,
+    .lia-admin-user-reservations-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+
+    .lia-admin-users-table tbody,
+    .lia-admin-user-reservations-table tbody {
+        display: block;
+        padding: .6rem;
+    }
+
+    .lia-admin-users-table tbody tr,
+    .lia-admin-user-reservations-table tbody tr {
+        margin-bottom: .65rem;
+        padding: .5rem .8rem;
+        border: 1px solid #e5e5e2;
+        border-radius: 4px;
+        display: block;
+        background: #fff;
+    }
+
+    .lia-admin-users-table tbody tr:last-child,
+    .lia-admin-user-reservations-table tbody tr:last-child {
+        margin-bottom: 0;
+    }
+
+    .lia-admin-users-table tbody td,
+    .lia-admin-user-reservations-table tbody td {
+        min-width: 0;
+        padding: .35rem 0;
+        border: 0;
+        display: flex;
+        justify-content: space-between;
+        gap: .75rem;
+        overflow-wrap: anywhere;
+    }
+
+    .lia-admin-users-table tbody td::before,
+    .lia-admin-user-reservations-table tbody td::before {
+        flex: 0 0 38%;
+        color: var(--lia-admin-gray);
+        content: attr(data-label);
+        font-size: .78rem;
+        font-weight: 600;
+    }
+
+    .lia-admin-users-table tbody td[data-label="Nome"] {
+        display: block;
+        font-weight: 700;
+    }
+
+    .lia-admin-users-table tbody td[data-label="Nome"]::before {
+        display: none;
+    }
+
+    .lia-admin-users-table tbody td[data-label="Ação"],
+    .lia-admin-user-reservations-table tbody td.dataTables_empty {
+        justify-content: flex-end;
+    }
+
+    .lia-admin-users-table tbody td.dataTables_empty,
+    .lia-admin-user-reservations-table tbody td.dataTables_empty {
+        display: block;
+        text-align: center;
+    }
+
+    .lia-admin-users-table tbody td.dataTables_empty::before,
+    .lia-admin-user-reservations-table tbody td.dataTables_empty::before {
+        content: none;
+    }
+
+    .lia-admin-user-reservations,
+    .lia-admin-user-data-card,
+    .lia-admin-user-permissions-form {
+        padding: 1rem;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .lia-admin-user-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .lia-admin-user-heading .btn {
+        width: auto;
+    }
+
+    .lia-admin-user-permissions-actions {
+        flex-direction: column;
+    }
+
+    .lia-admin-user-permissions-actions .btn {
+        width: 100%;
+    }
+}
