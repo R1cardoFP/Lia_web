@@ -1,139 +1,161 @@
 @extends('adminlte::page')
 
-@section('title', 'Reservas dos Centros de Custo')
+@section('title', 'Reservas do centro')
 
 @section('content')
-<br>
+@php
+    $reservasContabilizadas = $reserves->filter(function ($reserve) {
+        return !in_array((int) ($reserve->reserve_state_id ?? 0), [1, 3, 10], true);
+    });
+    $totalCostCents = $reservasContabilizadas->sum(function ($reserve) {
+        return (int) round((float) ($reserve->cost ?? 0) * 100);
+    });
+    $paidCents = $reservasContabilizadas->filter(function ($reserve) {
+        return (int) ($reserve->is_paid ?? 0) === 1;
+    })->sum(function ($reserve) {
+        return (int) round((float) ($reserve->cost ?? 0) * 100);
+    });
+    $debtCents = $totalCostCents - $paidCents;
+    $topEquipmentMaximum = $topEquipamentos->max('total') ?: 1;
+    $centroAtivo = (int) ($centro->active ?? 1) === 1;
+@endphp
+<main class="lia-admin-cost-center-reservations">
+    <ol class="lia-admin-breadcrumb" aria-label="Navegação estrutural">
+        <li><a href="{{ route('admin.home') }}">Painel</a></li>
+        <li><a href="{{ route('centro.index') }}">Centros de custos</a></li>
+        <li aria-current="page">Reservas do {{ $centro->name }}</li>
+    </ol>
 
-    @if(isset($topEquipamentos) && $topEquipamentos->isNotEmpty())
-    <div class="container-fluid mb-4">
-        <h4 class="mb-3 text-secondary">Top Equipamentos Mais Requisitados</h4>
-        <div class="row align-items-stretch">
-            @foreach($topEquipamentos as $index => $equipamento)
-                <div class="col-12 col-sm-6 col-md-3 mb-3">
-                    @php
-                        $bgClass = 'bg-info';
-                        if($index == 0) $bgClass = 'bg-gradient-warning'; // 1º Lugar (Dourado)
-                        elseif($index == 1) $bgClass = 'bg-gradient-secondary'; // 2º Lugar (Prateado)
-                        elseif($index == 2) $bgClass = 'bg-gradient-orange'; // 3º Lugar (Bronzeado)
-                    @endphp
+    <header class="lia-admin-page-heading lia-admin-cost-summary-heading">
+        <h1>{{ $centro->name }}</h1>
+        <div>
+            <span class="lia-admin-cost-status {{ $centroAtivo ? 'is-active' : 'is-inactive' }}">
+                {{ $centroAtivo ? 'Ativo' : 'Inativo' }}
+            </span>
+            <a href="{{ route('centro.edit', $centro->id) }}" class="btn btn-outline-dark">Editar centro</a>
+        </div>
+    </header>
 
-                    <div class="info-box {{ $bgClass }} elevation-2 h-100 m-0">
-                        <span class="info-box-icon"><i class="fas fa-medal"></i></span>
+    <section class="lia-admin-cost-summary-stats" aria-label="Resumo dos custos">
+        <article class="lia-admin-cost-summary-stat">
+            <strong>{{ number_format($totalCostCents / 100, 2, ',', '.') }} €</strong>
+            <span>Custo total do centro</span>
+        </article>
+        <article class="lia-admin-cost-summary-stat is-paid">
+            <strong>{{ number_format($paidCents / 100, 2, ',', '.') }} €</strong>
+            <span>Pago</span>
+        </article>
+        <article class="lia-admin-cost-summary-stat">
+            <strong>{{ number_format($debtCents / 100, 2, ',', '.') }} €</strong>
+            <span>Por pagar</span>
+        </article>
+    </section>
 
-                        <div class="info-box-content d-flex flex-column justify-content-center">
-                           <span class="info-box-text" style="white-space: normal;"><strong>#{{ $index + 1 }}</strong> - {{ $equipamento['nome'] }}</span>
-                            <span class="info-box-number mt-auto">
-                                {{ $equipamento['total'] }} 
-                                {{ $equipamento['total'] == 1 ? 'vez' : 'vezes' }}
+    <section class="lia-admin-cost-summary-panels">
+        @if ($topEquipamentos->isNotEmpty())
+            <article class="lia-admin-cost-summary-panel">
+                <h2>Equipamentos mais requisitados</h2>
+                <ol class="lia-admin-cost-top-equipment">
+                    @foreach ($topEquipamentos as $equipamento)
+                        @php
+                            $equipmentWidth = min(100, max(0, (float) $equipamento['total'] / (float) $topEquipmentMaximum * 100));
+                        @endphp
+                        <li>
+                            <div>
+                                <span>{{ $equipamento['nome'] }}</span>
+                                <strong>{{ $equipamento['total'] }}</strong>
+                            </div>
+                            <span class="lia-admin-cost-top-bar">
+                                <span style="width: {{ $equipmentWidth }}%"></span>
                             </span>
-                        </div>
-                    </div>
-                </div>
-            @endforeach
-        </div>
-    </div>
-    @endif
-    <div class="container-fluid">
-        <div class="card card-outline card-secondary">
-            <div class="card-body">
-                <form action="{{ route('centro.exportar', $id) }}" method="POST" class="form-inline">
-                    @csrf
-                    <label for="data_inicio" class="mr-2">De</label>
-                    <input type="date" id="data_inicio" name="data_inicio" class="form-control mr-3"
-                        value="{{ old('data_inicio') }}" required>
-                    <label for="data_fim" class="mr-2">Até</label>
-                    <input type="date" id="data_fim" name="data_fim" class="form-control mr-3"
-                        value="{{ old('data_fim') }}" required>
-                    <button type="submit" class="btn btn-primary">Exportar resumo (PDF)</button>
-                </form>
-            </div>
-        </div>
-    </div>
-    <div class="container-fluid">
-        <div class="card card-dark card-outline">
-            <div class="card-header">
-                <h3 class="card-title">
-                    Histórico de Reservas
-                    @if (!empty($centro->name))
-                        — {{ $centro->name }}
-                    @endif
-                    @if ((int) ($centro->active ?? 1) !== 1)
-                        <span class="badge badge-secondary">Inativo</span>
-                    @endif
-                </h3>
-                <div class="card-tools">
-                    <a href="{{ route('centro.index') }}" class="btn btn-sm btn-secondary">Voltar</a>
-                </div>
-            </div>
-            <div class="card-body p-0">
-                <table id="reserves" class="table table-hover table-striped m-0">
-                    <thead>
-                        <tr>
-                            <th>Reservante</th>
-                            <th class="no-sort">Descrição</th>
-                            <th>Início</th>
-                            <th>Fim</th>
-                            <th>Estado da Reserva</th>
-                            <th>Pagamento</th> <th class="no-sort"></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($reserves as $reserve)
-                                <tr>
-                                    <td>
-                                        {{ $reserve->user->name }}
-                                    </td>
-                                    <td>
-                                        {{ $reserve->description }}
-                                    </td>
-                                    <td>
-                                        {{ \Carbon\Carbon::parse($reserve->start_date)->format('d/m/Y') }}
-                                    </td>
-                                    <td>
-                                        {{ \Carbon\Carbon::parse($reserve->end_date)->format('d/m/Y') }}
-                                    </td>
-                                    <td>
-                                        {{ $reserve->reserveState->description }}
-                                    </td>
-                                    
-                                    <td>
-                                        @if(in_array($reserve->reserve_state_id, [3, 10]))
-                                            —
-                                        @elseif($reserve->cost == 0 && $reserve->reserve_state_id == 1)
-                                            <span class="badge badge-secondary">Por calcular</span>
-                                        @elseif($reserve->is_paid)
-                                            <span class="badge badge-success">Paga</span>
-                                        @else
-                                            <span class="badge badge-danger">Por Pagar</span>
-                                        @endif
-                                    </td>
+                        </li>
+                    @endforeach
+                </ol>
+            </article>
+        @endif
 
-                                    <td class="text-right">
-                                        <a href="{{ route('reserves.show', $reserve->id) }}" class="btn btn-sm btn-primary">
-                                             Ver Detalhes
-                                        </a>
-                                    </td>
-                                </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
+        <article class="lia-admin-cost-summary-panel lia-admin-cost-export-panel">
+            <h2>Exportar resumo</h2>
+            <p>PDF com as reservas e os totais do centro no período escolhido.</p>
+            <form action="{{ route('centro.exportar', $id) }}" method="POST">
+                @csrf
+                <div class="form-group">
+                    <label for="data_inicio">De</label>
+                    <input type="date" id="data_inicio" name="data_inicio" class="form-control"
+                        value="{{ old('data_inicio') }}" required>
+                </div>
+                <div class="form-group">
+                    <label for="data_fim">Até</label>
+                    <input type="date" id="data_fim" name="data_fim" class="form-control"
+                        value="{{ old('data_fim') }}" required>
+                </div>
+                <button type="submit" class="btn btn-dark">Exportar PDF</button>
+            </form>
+        </article>
+    </section>
+
+    <section class="lia-admin-cost-reservations">
+        <h2>Reservas</h2>
+        <div class="lia-admin-cost-center-table-wrap">
+            <table id="reservas-centro" class="table lia-admin-cost-reservations-table">
+                <thead>
+                    <tr>
+                        <th>Requisitante</th>
+                        <th>Motivo</th>
+                        <th>Início</th>
+                        <th>Fim</th>
+                        <th>Estado</th>
+                        <th>Pagamento</th>
+                        <th class="no-sort">Ação</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($reserves as $reserve)
+                        <tr>
+                            <td data-label="Requisitante">{{ $reserve->user->name ?? '—' }}</td>
+                            <td data-label="Motivo">{{ $reserve->description }}</td>
+                            <td data-label="Início" data-order="{{ $reserve->start_date }}">
+                                {{ \Carbon\Carbon::parse($reserve->start_date)->format('d/m/Y') }}
+                            </td>
+                            <td data-label="Fim" data-order="{{ $reserve->end_date }}">
+                                {{ \Carbon\Carbon::parse($reserve->end_date)->format('d/m/Y') }}
+                            </td>
+                            <td data-label="Estado">
+                                <span class="lia-admin-cost-reserve-state">{{ $reserve->reserveState->description ?? '—' }}</span>
+                            </td>
+                            <td data-label="Pagamento">
+                                @if (in_array($reserve->reserve_state_id, [3, 10]))
+                                    —
+                                @elseif ($reserve->cost == 0 && $reserve->reserve_state_id == 1)
+                                    <span class="lia-admin-cost-payment is-pending">Por calcular</span>
+                                @elseif ($reserve->is_paid)
+                                    <span class="lia-admin-cost-payment is-paid">Paga</span>
+                                @else
+                                    <span class="lia-admin-cost-payment is-due">Por pagar</span>
+                                @endif
+                            </td>
+                            <td data-label="Ação">
+                                <a href="{{ route('reserves.show', $reserve->id) }}" class="btn btn-outline-dark btn-sm">Ver</a>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
         </div>
-    </div>
+    </section>
+</main>
 @endsection
 
 @section('js')
-    <script>
-        jQuery(function($){
-            var table = 
-            $('#reserves').DataTable({
-                "order": [],
-                "columnDefs": [{ targets: 'no-sort', orderable: false }],
-                "language": {
-                    "url": "//cdn.datatables.net/plug-ins/1.10.25/i18n/Portuguese.json" // Para traduzir a tabela para PT
-                }
-            });
-        })
-    </script>
+<script>
+    jQuery(function ($) {
+        $('#reservas-centro').DataTable({
+            order: [],
+            columnDefs: [{ targets: 'no-sort', orderable: false }],
+            language: {
+                url: '//cdn.datatables.net/plug-ins/1.10.25/i18n/Portuguese.json'
+            }
+        });
+    });
+</script>
 @endsection

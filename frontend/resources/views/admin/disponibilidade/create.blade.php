@@ -1,102 +1,131 @@
-@php
-@endphp
 @extends('adminlte::page')
 
-@section('title', 'Criar Horário')
+@section('title', 'Criar horário')
 
 @section('content')
-<br>
-<div class="container-fluid">
-    <div class="d-flex flex-column">
-        <form action="{{ route('disponibilidade.store') }}" method="POST">
-            @csrf
-            @method('POST')
+<main class="lia-admin-schedule-form-page">
+    <ol class="lia-admin-breadcrumb" aria-label="Navegação estrutural">
+        <li><a href="{{ route('admin.home') }}">Painel</a></li>
+        <li><a href="{{ route('disponibilidade.info') }}">Horários do técnico</a></li>
+        <li aria-current="page">Criar horário</li>
+    </ol>
+
+    <header class="lia-admin-page-heading">
+        <h1>Criar horário</h1>
+    </header>
+
+    <form action="{{ route('disponibilidade.store') }}" method="POST" class="lia-admin-schedule-form">
+        @csrf
+        @method('POST')
+
+        <fieldset class="lia-admin-schedule-types">
+            <legend>Tipo de horário</legend>
+            <label>
+                <input type="radio" name="tipo" value="unico" {{ old('tipo', 'unico') === 'unico' ? 'checked' : '' }}>
+                <span>Data única</span>
+            </label>
+            <label>
+                <input type="radio" name="tipo" value="recorrente" {{ old('tipo') === 'recorrente' ? 'checked' : '' }}>
+                <span>Repetir todas as semanas</span>
+            </label>
+            <label>
+                <input type="radio" name="tipo" value="entredatas" {{ old('tipo') === 'entredatas' ? 'checked' : '' }}>
+                <span>Entre duas datas</span>
+            </label>
+            @error('tipo')
+                <span class="text-danger">{{ $message }}</span>
+            @enderror
+        </fieldset>
+
+        <div id="unico" class="lia-admin-schedule-type-fields">
             <div class="form-group">
-                <label for="tipo">Tipo de Horário</label>
-                <select id="tipo" name="tipo" class="form-control">
-                    <option value="unico">Data Única</option>
-                    <option value="recorrente">Recorrente</option>
-                    <option value="entredatas">Entre Datas</option>
+                <label for="data">Data</label>
+                <input id="data" type="date" name="data" class="form-control" value="{{ old('data') }}">
+                @error('data')
+                    <span class="text-danger">{{ $message }}</span>
+                @enderror
+            </div>
+        </div>
+
+        <div id="recorrente" class="lia-admin-schedule-type-fields" hidden>
+            <div class="form-group">
+                <label for="dia_semana">Dia da semana</label>
+                <select id="dia_semana" name="dia_semana" class="form-control">
+                    <option value="1" {{ old('dia_semana') === '1' ? 'selected' : '' }}>Segunda-feira</option>
+                    <option value="2" {{ old('dia_semana') === '2' ? 'selected' : '' }}>Terça-feira</option>
+                    <option value="3" {{ old('dia_semana') === '3' ? 'selected' : '' }}>Quarta-feira</option>
+                    <option value="4" {{ old('dia_semana') === '4' ? 'selected' : '' }}>Quinta-feira</option>
+                    <option value="5" {{ old('dia_semana') === '5' ? 'selected' : '' }}>Sexta-feira</option>
+                    <option value="6" {{ old('dia_semana') === '6' ? 'selected' : '' }}>Sábado</option>
+                    <option value="0" {{ old('dia_semana') === '0' ? 'selected' : '' }}>Domingo</option>
                 </select>
+                @error('dia_semana')
+                    <span class="text-danger">{{ $message }}</span>
+                @enderror
             </div>
-
-            <div id="unico" class="tipo-opcao">
-                <div class="form-group">
-                    <label for="data">Data</label>
-                    <input type="date" name="data" class="form-control">
-                    <span style="color:red">{{ $errors->first('data') }}</span>
-                </div>
-            </div>
-
-            <div id="recorrente" class="tipo-opcao" style="display: none;">
-                <div class="form-group">
-                    <label for="dia_semana">Dia da Semana</label>
-                    <select name="dia_semana" class="form-control">
-                        <option value="1">Segunda-feira</option>
-                        <option value="2">Terça-feira</option>
-                        <option value="3">Quarta-feira</option>
-                        <option value="4">Quinta-feira</option>
-                        <option value="5">Sexta-feira</option>
-                        <option value="6">Sábado</option>
-                        <option value="0">Domingo</option>
-                    </select>
-                    <span style="color:red">{{ $errors->first('dia_semana') }}</span>
-                </div>
-                <div class="form-group">
-                    <label for="semanas">Número de Semanas Recorrente</label>
-                    <input type="number" name="semanas" class="form-control">
-                    <span style="color:red">{{ $errors->first('semanas') }}</span>
-                </div>
-            </div>
-
-            <div id="entredatas" class="tipo-opcao" style="display: none;">
-                <div class="form-group">
-                    <label for="data_inicio">Data Início</label>
-                    <input type="date" name="data_inicio" class="form-control">
-                    <span style="color:red">{{ $errors->first('data_inicio') }}</span>
-                </div>
-                <div class="form-group">
-                    <label for="data_fim">Data Fim</label>
-                    <input type="date" name="data_fim" class="form-control">
-                    <span style="color:red">{{ $errors->first('data_fim') }}</span>
-                </div>
-            </div>
-
             <div class="form-group">
-                <label for="descricao">Descrição (Horas)</label>
-                <input type="text" name="descricao" class="form-control">
-                <span style="color:red">{{ $errors->first('descricao') }}</span>
+                <label for="semanas">Número de semanas</label>
+                <input id="semanas" type="number" name="semanas" class="form-control" value="{{ old('semanas') }}">
+                @error('semanas')
+                    <span class="text-danger">{{ $message }}</span>
+                @enderror
             </div>
+        </div>
 
-            <button type="submit" class="btn btn-success" style="width: 140px;">Criar Horário</button>
-        </form>
-    </div>
-</div>
+        <div id="entredatas" class="lia-admin-schedule-type-fields" hidden>
+            <div class="form-group">
+                <label for="data_inicio">Data de início</label>
+                <input id="data_inicio" type="date" name="data_inicio" class="form-control" value="{{ old('data_inicio') }}">
+                @error('data_inicio')
+                    <span class="text-danger">{{ $message }}</span>
+                @enderror
+            </div>
+            <div class="form-group">
+                <label for="data_fim">Data de fim</label>
+                <input id="data_fim" type="date" name="data_fim" class="form-control" value="{{ old('data_fim') }}">
+                @error('data_fim')
+                    <span class="text-danger">{{ $message }}</span>
+                @enderror
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="descricao">Horas</label>
+            <input id="descricao" type="text" name="descricao" class="form-control" value="{{ old('descricao') }}">
+            @error('descricao')
+                <span class="text-danger">{{ $message }}</span>
+            @enderror
+        </div>
+
+        <div class="lia-admin-schedule-form-actions">
+            <button type="submit" class="btn btn-dark">Criar horário</button>
+            <a href="{{ route('disponibilidade.info') }}" class="btn btn-outline-dark">Cancelar</a>
+        </div>
+    </form>
+</main>
 @endsection
 
 @section('js')
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        const tipoSelect = document.getElementById('tipo');
-        const unicoDiv = document.getElementById('unico');
-        const recorrenteDiv = document.getElementById('recorrente');
-        const entredatasDiv = document.getElementById('entredatas');
+        var typeInputs = Array.prototype.slice.call(document.querySelectorAll('input[name="tipo"]'));
+        var typeFields = {
+            unico: document.getElementById('unico'),
+            recorrente: document.getElementById('recorrente'),
+            entredatas: document.getElementById('entredatas')
+        };
 
-        tipoSelect.addEventListener('change', function () {
-            if (this.value === 'unico') {
-                unicoDiv.style.display = 'block';
-                recorrenteDiv.style.display = 'none';
-                entredatasDiv.style.display = 'none';
-            } else if (this.value === 'recorrente'){
-                unicoDiv.style.display = 'none';
-                recorrenteDiv.style.display = 'block';
-                entredatasDiv.style.display = 'none';
-            } else if(this.value === 'entredatas'){
-                unicoDiv.style.display = 'none';
-                recorrenteDiv.style.display = 'none';
-                entredatasDiv.style.display = 'block';
-            }
+        function updateTypeFields() {
+            var selected = typeInputs.find(function (input) { return input.checked; });
+            Object.keys(typeFields).forEach(function (type) {
+                typeFields[type].hidden = !selected || selected.value !== type;
+            });
+        }
+
+        typeInputs.forEach(function (input) {
+            input.addEventListener('change', updateTypeFields);
         });
+        updateTypeFields();
     });
 </script>
 @endsection
