@@ -179,4 +179,119 @@
             visita.start();
         });
     });
+
+    // Tutorial com vários passos: data-lia-visita tem uma lista de [título, texto, alvo]
+    document.querySelectorAll('[data-lia-visita]').forEach(function (botao) {
+        var visita = null;
+        botao.addEventListener('click', function () {
+            if (typeof Shepherd === 'undefined') return;
+            if (visita) visita.cancel();
+            var passos = JSON.parse(botao.dataset.liaVisita);
+            visita = new Shepherd.Tour({
+                defaultStepOptions: { scrollTo: { behavior: 'smooth', block: 'center' }, cancelIcon: { enabled: true }, classes: 'shepherd-theme-arrows' }
+            });
+            passos.forEach(function (passo, i) {
+                var botoes = [];
+                if (i > 0) botoes.push({ text: 'Anterior', action: visita.back });
+                botoes.push(i < passos.length - 1 ? { text: 'Próximo', action: visita.next } : { text: 'Terminar', action: visita.complete });
+                visita.addStep({ title: passo[0], text: passo[1], attachTo: { element: passo[2], on: 'top' }, buttons: botoes });
+            });
+            visita.start();
+        });
+    });
+
+    // Datas do carrinho e total estimado. Numa reserva cíclica só contam os dias da semana escolhidos
+    document.querySelectorAll('[data-lia-reserva]').forEach(function (form) {
+        var inicio = form.querySelector('#start_date');
+        var fim = form.querySelector('#end_date');
+        var ciclica = form.querySelector('#ciclica');
+        var dias = document.getElementById('summary-days');
+        var total = document.getElementById('summary-total');
+        var hoje = new Date().toISOString().split('T')[0];
+        inicio.min = hoje;
+        fim.min = hoje;
+
+        function euros(valor) {
+            return valor.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.') + ' €';
+        }
+        function conta() {
+            var valido = inicio.value && fim.value && inicio.value <= fim.value;
+            if (valido && fim.min < inicio.value) fim.min = inicio.value;
+            if (!total) return; // carrinho vazio: não há total
+            var porDia = Number(total.dataset.dia);
+            if (!valido) {
+                dias.textContent = 'Escolhe as datas';
+                total.textContent = euros(porDia);
+                return;
+            }
+            var id = parseInt(ciclica.value || '1', 10);
+            var n = 0;
+            var ultimo = new Date(fim.value + 'T00:00:00Z');
+            for (var dia = new Date(inicio.value + 'T00:00:00Z'); dia <= ultimo; dia.setUTCDate(dia.getUTCDate() + 1)) {
+                if (id === 1 || dia.getUTCDay() === id - 2) n++;
+            }
+            dias.textContent = n;
+            total.textContent = euros(porDia * n);
+        }
+        inicio.addEventListener('change', function () {
+            if (!fim.value || fim.value < inicio.value) fim.value = inicio.value;
+            conta();
+        });
+        fim.addEventListener('change', conta);
+        ciclica.addEventListener('change', conta);
+        // A frase do centro de custos não faz sentido no centro 1, que é o "Sem Centro de Custo"
+        var centro = form.querySelector('#cost_center');
+        var frase = document.getElementById('summary-cost-center');
+        function mostraFrase() {
+            if (centro && frase) frase.hidden = !centro.value || centro.value === '1';
+        }
+        if (centro) centro.addEventListener('change', mostraFrase);
+        // Ao voltar atrás, o browser pode repor os campos sem avisar
+        window.addEventListener('pageshow', function () { conta(); mostraFrase(); });
+        conta();
+        mostraFrase();
+    });
+
+    // Formulários que só podem seguir uma vez: um duplo clique não cria duas reservas
+    document.querySelectorAll('[data-lia-uma-vez]').forEach(function (form) {
+        var enviado = false;
+        var bloqueados = [];
+        form.addEventListener('submit', function (e) {
+            if (enviado) { e.preventDefault(); return; }
+            enviado = true;
+            // Só depois de o pedido seguir, para o browser não ignorar o botão usado
+            setTimeout(function () {
+                bloqueados = Array.prototype.filter.call(form.elements, function (campo) { return campo.type === 'submit' && !campo.disabled; });
+                bloqueados.forEach(function (botao) { botao.disabled = true; });
+            }, 0);
+        });
+        // Ao voltar atrás no browser, os botões ficam outra vez ativos
+        window.addEventListener('pageshow', function () {
+            enviado = false;
+            bloqueados.forEach(function (botao) { botao.disabled = false; });
+            bloqueados = [];
+        });
+    });
+
+    // Formulários que pedem confirmação antes de seguir
+    document.querySelectorAll('[data-lia-confirma]').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (typeof Swal === 'undefined' || !Swal.fire) {
+                if (window.confirm(form.dataset.liaConfirma)) form.submit();
+                return;
+            }
+            Swal.fire({
+                title: form.dataset.titulo,
+                text: form.dataset.liaConfirma,
+                showCancelButton: true,
+                confirmButtonColor: '#a3231a',
+                cancelButtonColor: '#555555',
+                confirmButtonText: form.dataset.sim,
+                cancelButtonText: 'Voltar'
+            }).then(function (resposta) {
+                if (resposta.value) form.submit();
+            });
+        });
+    });
 })();

@@ -20,11 +20,12 @@ class NodeApiClient
         ]);
     }
 
-    public function post($path, array $data = [], $token = null)
+    public function post($path, array $data = [], $token = null, $timeout = 15)
     {
         return $this->send('POST', $path, [
             'json' => $data,
             'token' => $token,
+            'timeout' => $timeout,
         ]);
     }
 
@@ -76,10 +77,10 @@ class NodeApiClient
         });
     }
 
-    public function postAsUser($path, array $data = [])
+    public function postAsUser($path, array $data = [], $timeout = 15)
     {
-        return $this->withUserToken(function ($token) use ($path, $data) {
-            return $this->post($path, $data, $token);
+        return $this->withUserToken(function ($token) use ($path, $data, $timeout) {
+            return $this->post($path, $data, $token, $timeout);
         });
     }
 
@@ -205,7 +206,7 @@ class NodeApiClient
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CUSTOMREQUEST => $method,
             CURLOPT_CONNECTTIMEOUT => 3,
-            CURLOPT_TIMEOUT => 15,
+            CURLOPT_TIMEOUT => $options['timeout'] ?? 15,
         ];
 
         if (array_key_exists('multipart', $options)) {

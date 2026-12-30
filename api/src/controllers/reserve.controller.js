@@ -386,6 +386,7 @@ async function createReservation(request, response) {
   return response.status(201).json({
     status: 'success',
     message: 'Reserva efetuada com sucesso!',
+    reserva_id: reservationId,
     ...(notificationWarning ? { warning: notificationWarning } : {}),
   });
 }

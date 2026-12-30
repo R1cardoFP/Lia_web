@@ -23,7 +23,7 @@
     }
     if ($tipo) {
         $ligacoes[] = ['Horários', route('disponibilidade.index'), request()->is('disponibilidade*')];
-        $ligacoes[] = ['As minhas reservas', route('perfil.reserves'), request()->is('perfil/reserves')];
+        $ligacoes[] = ['As minhas reservas', route('perfil.reserves'), request()->is('perfil/reserves*')];
     }
 
     $conta = [];

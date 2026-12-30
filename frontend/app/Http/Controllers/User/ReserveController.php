@@ -4,10 +4,13 @@ namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
 use App\Services\NodeApiClient;
+use App\Services\ReservaUtilizador;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Throwable;
 
 class ReserveController extends Controller
 {
@@ -317,7 +320,8 @@ class ReserveController extends Controller
 
         try {
             $response = app(NodeApiClient::class)->postAsUser('reservas/criar', [
-                'description' => $description,
+                // O browser envia cada mudança de linha com 2 caracteres, mas o maxlength só conta 1
+                'description' => str_replace("\r\n", "\n", $description),
                 'start_date' => $startDate,
                 'end_date' => $endDate,
                 'cost_center_id' => $costCenterId,
@@ -328,19 +332,52 @@ class ReserveController extends Controller
                 'kits' => array_values(array_map(function ($kit) {
                     return ['id' => $kit['id'], 'quantity' => $kit['quantity']];
                 }, $kits)),
-            ]);
+            ], 60); // A API só responde depois de tentar enviar o email aos gestores
         } catch (RuntimeException $error) {
             return redirect()->route('reserve.index')->withInput()->with('toast_error', $error->getMessage());
         }
 
+        // A partir daqui a reserva existe. O pedido fica na sessão para a página abrir mesmo que a API falhe a seguir
         session()->forget('reserve');
+        session()->put('reserva_enviada', [
+            'id' => $response['reserva_id'] ?? null,
+            'warning' => $response['warning'] ?? null,
+            'pedido' => $reserve,
+        ]);
 
-        $redirect = redirect(url('/'))->with('success', $response['message'] ?? 'Reserva efetuada com sucesso!');
-        if (!empty($response['warning'])) {
-            $redirect->with('warning', $response['warning']);
+        return redirect()->route('reserve.enviado');
+    }
+
+    /**
+     * Página "Pedido enviado". Só mostra o último pedido, por isso pode ser atualizada sem criar outro.
+     */
+    public function enviado()
+    {
+        $enviada = session('reserva_enviada');
+        if (!$enviada) {
+            return redirect()->route('perfil.reserves');
         }
 
-        return $redirect;
+        $reserva = null;
+        if ($enviada['id']) {
+            try {
+                $reserva = ReservaUtilizador::uma($enviada['id']);
+            } catch (Throwable $error) {
+                // O pedido já foi aceite: um erro aqui não pode parecer que falhou
+                Log::warning('Reserva ' . $enviada['id'] . ' criada, mas não foi possível ir buscar os dados: ' . $error->getMessage());
+            }
+        }
+
+        // Se entretanto já foi decidida, a página certa é a do detalhe
+        if ($reserva && !$reserva->pendente) {
+            return redirect()->route('perfil.reserve', $reserva->id);
+        }
+
+        return view('user.reserve.enviado', [
+            'reserva' => $reserva ?: ReservaUtilizador::doCarrinho($enviada['pedido']),
+            'numero' => $enviada['id'],
+            'aviso' => $enviada['warning'],
+        ]);
     }
 
     public function cancelarMinhaReserva($id)

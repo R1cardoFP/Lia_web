@@ -315,3 +315,119 @@ body {
     .lia-foto img { transition: none; }
     .lia-cartao:hover .lia-foto img { transform: none; }
 }
+
+/* Carrinho, pedido enviado e as minhas reservas */
+.lia-corpo select:focus-visible, .lia-corpo textarea:focus-visible { outline: 3px solid var(--lia-foco); outline-offset: 2px; }
+.lia-botao-branco { padding: 0 18px; background: #fff; color: var(--lia-preto); font-size: 15px; }
+.lia-botao-branco:hover { background: var(--lia-preto); color: #fff; opacity: 1; }
+.lia-botao-pequeno { min-height: 44px; padding: 0 18px; font-size: 15px; }
+.lia-botao-perigo, .lia-botao-perigo:hover { border-color: var(--lia-erro); background: #fff; color: var(--lia-erro); }
+.lia-botoes { display: flex; flex-wrap: wrap; gap: 12px; }
+.lia-aviso-atencao { background: #fbe6ae; color: #5c3d00; }
+.lia-aviso-atencao a { color: inherit; font-weight: 600; text-decoration: underline; }
+.lia-faixa-lado { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.lia-faixa-lado form { margin: 0; }
+.lia-faixa-ligacao { min-height: 44px; padding: 0; border: 0; background: transparent; color: #fff; font: inherit; font-weight: 600; text-decoration: underline; display: inline-flex; align-items: center; cursor: pointer; }
+.lia-faixa a.lia-faixa-ligacao:hover { color: #fff; }
+.lia-faixa button:focus-visible { outline: 3px solid var(--lia-foco); outline-offset: 2px; }
+.lia-reserva { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 36px; }
+.lia-reserva-centro { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
+.lia-reserva h2, .lia-reserva-dados h2, .lia-ficha h2 { font-size: 18px; line-height: 1.3; }
+.lia-linhas { margin: 12px 0 14px; padding: 0; list-style: none; border-bottom: 1px solid #e2e2df; }
+.lia-linhas li { padding: 16px 0; border-top: 1px solid #e2e2df; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.lia-foto-mini { flex: none; width: 72px; }
+.lia-foto-mini .lia-foto-vazia { gap: 0; font-size: 0; }
+.lia-foto-mini .lia-foto-vazia i { font-size: 22px; }
+.lia-linha-nome { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
+.lia-linha-nome a, .lia-linha-nome a:hover { color: var(--lia-preto); font-weight: 600; }
+.lia-linha-nome > span { font-size: 14px; color: var(--lia-cinza); }
+.lia-linha-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.lia-linha-acoes form { margin: 0; }
+.lia-quantidade b { min-width: 32px; align-self: center; font-weight: 600; text-align: center; }
+.lia-remover { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--lia-erro); font: inherit; text-decoration: underline; cursor: pointer; }
+.lia-reserva-dados { margin: 0; display: flex; flex-direction: column; gap: 16px; }
+.lia-reserva-dados p { margin: 0; color: #444; }
+.lia-reserva-dados .lia-botao { align-self: flex-start; padding-top: 10px; padding-bottom: 10px; line-height: 1.3; }
+.lia-campos, .lia-campos-datas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.lia-campos-datas { grid-column: span 2; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lia-campos-datas .lia-campo, .lia-campos .lia-campo { min-width: 0; }
+.lia-campo select, .lia-campo textarea { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #a6a6a2; border-radius: 4px; background: #fff; color: var(--lia-preto); font: inherit; font-size: 16px; }
+.lia-campo select { padding: 0 8px; }
+.lia-campo textarea { padding: 10px 12px; resize: vertical; }
+.lia-campo textarea[aria-invalid="true"] { border: 2px solid var(--lia-erro); }
+.lia-total { flex: 1 1 280px; padding: 26px; border-radius: 4px; background: var(--lia-preto); color: #fff; display: flex; flex-direction: column; gap: 18px; }
+.lia-total h2 { font-size: 20px; }
+.lia-total div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; color: #d6d6d6; }
+.lia-total .lia-total-fim { padding-top: 18px; border-top: 1px solid #444; color: #fff; }
+.lia-total-fim .lia-titulo { font-size: 34px; line-height: 1.1; letter-spacing: -.6px; }
+.lia-total .lia-botao { min-height: 52px; }
+.lia-total p { margin: 0; font-size: 14px; line-height: 1.5; color: #c9c9c9; }
+.lia-carrinho-vazio { display: flex; flex-direction: column; gap: 40px; }
+.lia-nada { padding: 48px; border-radius: 4px; background: #efefed; display: flex; flex-wrap: wrap; align-items: center; gap: 40px 64px; }
+.lia-nada img { flex: 1 1 380px; min-width: 0; max-width: 100%; height: auto; border-radius: 4px; }
+.lia-nada > div { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.lia-nada h2 { font-size: 36px; line-height: 1.08; letter-spacing: -.8px; }
+.lia-nada p { margin: 0; font-size: 17px; line-height: 1.6; color: #444; }
+
+.lia-estado { display: inline-block; padding: 4px 10px; border-radius: 4px; background: #e6e6e3; color: #444; font-size: 13px; font-weight: 600; line-height: 1.35; }
+.lia-estado.is-pendente { background: #fbe6ae; color: #5c3d00; }
+.lia-estado.is-curso { background: #d6e6f7; color: #143a63; }
+.lia-estado.is-concluida { background: #d3ecda; color: #14532d; }
+.lia-estado.is-atrasada { background: #fbddc4; color: #7a3300; }
+.lia-estado.is-recusada { background: #f9d9d6; color: #8f1d14; }
+
+.lia-estados { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lia-estados li { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; color: var(--lia-cinza); }
+.lia-estados li:not(:last-child)::before { content: ""; position: absolute; left: 32px; right: 0; top: 15px; height: 2px; background: #c9c9c5; }
+.lia-estados li.is-feito::before { background: #1b6b38; }
+.lia-estados-bola { width: 32px; height: 32px; margin-bottom: 7px; border: 2px solid #b5b5b1; border-radius: 50%; background: #fff; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.lia-estados b { font-size: 14px; font-weight: 500; }
+.lia-estados li > span:last-child { padding-right: 10px; font-size: 13px; line-height: 1.4; }
+.is-feito b, .is-atual b, .is-aviso b, .is-erro b { font-weight: 700; color: var(--lia-preto); }
+.is-feito .lia-estados-bola { border-color: #1b6b38; background: #1b6b38; color: #fff; }
+.is-atual .lia-estados-bola { border-color: var(--lia-preto); background: var(--lia-preto); color: #fff; }
+.is-aviso .lia-estados-bola { border-color: #b45309; background: #b45309; color: #fff; }
+.is-erro .lia-estados-bola { border-color: var(--lia-erro); background: var(--lia-erro); color: #fff; }
+
+.lia-enviado { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.lia-pedido { max-width: 820px; display: flex; flex-direction: column; gap: 32px; }
+.lia-ficha { padding: 24px; border-radius: 4px; background: var(--lia-fundo); display: flex; flex-direction: column; gap: 18px; }
+.lia-ficha-titulo, .lia-ficha-material { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; }
+.lia-ficha-material b { flex: 1 1 200px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.lia-minis { display: flex; flex-wrap: wrap; gap: 6px; }
+.lia-minis .lia-foto-mini { width: 56px; }
+
+.lia-reservas { margin: 0; }
+.lia-reservas li { gap: 12px 24px; }
+.lia-reservas .lia-minis { flex: none; width: 118px; }
+.lia-reservas .lia-linha-nome { flex-basis: 240px; }
+.lia-reservas .lia-linha-nome a { font-size: 16px; }
+.lia-reservas-datas { flex: 0 0 170px; }
+.lia-reservas-estado { flex: 0 0 190px; }
+
+.lia-reserva-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.lia-reserva-detalhe { margin-top: 36px; }
+.lia-reserva-detalhe .lia-reserva-centro { flex-basis: 520px; gap: 14px; }
+.lia-reserva-detalhe .lia-reserva-centro p { margin: 0; font-size: 14px; color: var(--lia-cinza); }
+.lia-reserva-detalhe .lia-ficha { flex: 1 1 320px; min-width: 0; }
+.lia-linhas-grandes { margin: 0; }
+.lia-linhas-grandes li:first-child { border-top-color: var(--lia-preto); }
+.lia-linhas-grandes .lia-linha-nome { flex-basis: 160px; }
+.lia-linhas-grandes .lia-linha-nome b { font-size: 18px; }
+.lia-linhas-grandes li > b { margin-left: auto; font-weight: 600; }
+.lia-foto-pedido { flex: none; width: 260px; max-width: 100%; }
+.lia-foto-pedido.is-varias { width: 120px; }
+.lia-linhas-total { display: flex; justify-content: space-between; gap: 16px; font-weight: 700; }
+.lia-linhas-total span:last-child { white-space: nowrap; }
+
+@media (max-width: 860px) {
+    .lia-campos, .lia-campos-datas { grid-template-columns: minmax(0, 1fr); }
+    .lia-campos-datas { grid-column: auto; }
+    .lia-reserva-centro, .lia-total, .lia-reserva-detalhe .lia-ficha { flex-basis: 100%; }
+    .lia-reservas .lia-minis, .lia-reservas .lia-linha-nome, .lia-reservas-datas { flex-basis: 100%; }
+    .lia-reservas li { gap: 10px 24px; }
+}
+@media (max-width: 480px) {
+    .lia-nada { padding: 24px; }
+    .lia-linha-acoes { flex-basis: 100%; }
+}

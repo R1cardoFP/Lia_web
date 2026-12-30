@@ -31,9 +31,17 @@ class PeriodoReserva
             return null;
         }
 
+        return self::de($startDate, $endDate, data_get($reserve, 'ciclica_id'));
+    }
+
+    /**
+     * Período de uma reserva qualquer, com os dias que contam para o total.
+     */
+    public static function de($startDate, $endDate, $ciclicaId)
+    {
         $inicio = Carbon::parse($startDate)->startOfDay();
         $fim = Carbon::parse($endDate)->startOfDay();
-        $ciclicaId = (int) (data_get($reserve, 'ciclica_id') ?: 1);
+        $ciclicaId = (int) ($ciclicaId ?: 1);
 
         // Mesma conta do carrinho: numa reserva cíclica só contam os dias da semana escolhidos
         $dias = [];
@@ -52,6 +60,7 @@ class PeriodoReserva
             'texto' => isset(self::DIAS_SEMANA[$ciclicaId])
                 ? $texto . ', ' . self::DIAS_SEMANA[$ciclicaId]
                 : $texto,
+            'repeticao' => self::DIAS_SEMANA[$ciclicaId] ?? 'desligada',
         ];
     }
 }
