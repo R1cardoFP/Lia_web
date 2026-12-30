@@ -3,63 +3,47 @@
 @section('title', 'Reservas em Curso')
 
 @section('content')
-<br>
-    <div class="container-fluid">
-        <table id="reserves" class="table table-hover">
+<div class="lia-admin-reserves">
+    <div class="lia-admin-page-heading">
+        <nav aria-label="Navegação estrutural">
+            <ol class="lia-admin-breadcrumb">
+                <li><a href="{{ route('admin.home') }}">Painel</a></li>
+                <li><a href="{{ route('reserves.all') }}">Reservas</a></li>
+                <li aria-current="page">Em curso</li>
+            </ol>
+        </nav>
+        <h1>Reservas</h1>
+    </div>
+    @include('admin.reserves._tabs')
+    <div class="table-responsive lia-admin-reserve-table-wrap">
+        <table id="reserves" class="table lia-admin-reserve-table">
             <thead>
                 <tr>
-                    <th>
-                        Reservante
-                    </th>
-                    <th class="no-sort">
-                        Descrição
-                    </th>
-                    <th>
-                        Realizada em
-                    </th>
-                    <th>
-                        Início
-                    </th>
-                    <th>
-                        Fim
-                    </th>
-                    <th>
-                        Dias Até Fim da Reserva
-                    </th>
-                    <th>
-                        Cíclica
-                    </th>
-                    <th>
-                        Estado da reserva
-                    </th>
+                    <th>Reservante</th>
+                    <th class="no-sort">Descrição</th>
+                    <th>Realizada em</th>
+                    <th>Início</th>
+                    <th>Fim</th>
+                    <th>Dias até ao fim da reserva</th>
+                    <th>Cíclica</th>
+                    <th>Estado da reserva</th>
                     <th class="no-sort"></th>
                 </tr>
             </thead>
             <tbody>
                 @foreach ($reserves as $reserve)
                     <tr>
-                        <td>
-                            {{ $reserve->user->name }}
-                        </td>
-                        <td>
-                            {{ $reserve->description }}
-                        </td>
-                        <td class="align-middle">
-                            {{ \Carbon\Carbon::parse($reserve->created_at)->format('Y/m/d H:i') }}
-                        </td>
-                        <td>
-                            {{\Carbon\Carbon::parse($reserve->start_date)->format('Y/m/d')}}
-                        </td>
-                        <td>
-                            {{\Carbon\Carbon::parse($reserve->end_date)->format('Y/m/d')}}
-                        </td>
-                        <td>
+                        <td data-label="Reservante">{{ $reserve->user->name }}</td>
+                        <td data-label="Descrição">{{ $reserve->description }}</td>
+                        <td data-label="Realizada em">{{ \Carbon\Carbon::parse($reserve->created_at)->format('Y/m/d H:i') }}</td>
+                        <td data-label="Início">{{ \Carbon\Carbon::parse($reserve->start_date)->format('Y/m/d') }}</td>
+                        <td data-label="Fim">{{ \Carbon\Carbon::parse($reserve->end_date)->format('Y/m/d') }}</td>
+                        <td data-label="Dias até ao fim">
                             @php
                                 $hoje = \Carbon\Carbon::today();
-                                $fim  = \Carbon\Carbon::parse($reserve->end_date)->startOfDay();
-                                $diasAteFim = $hoje->diffInDays($fim, false); // negativo se já terminou
+                                $fim = \Carbon\Carbon::parse($reserve->end_date)->startOfDay();
+                                $diasAteFim = $hoje->diffInDays($fim, false);
                             @endphp
-
                             @if ($diasAteFim > 0)
                                 {{ $diasAteFim }} dia(s)
                             @elseif ($diasAteFim === 0)
@@ -68,20 +52,17 @@
                                 {{ abs($diasAteFim) }} dia(s) em atraso
                             @endif
                         </td>
-                        <td>
-                            {{ $reserve->ciclica->dia_semana ?? '—' }}
-                        </td>
-                        <td>
-                            {{ $reserve->reserveState->description }}
-                        </td>
-                        <td>
-                            <a href="{{ route('reserves.show', $reserve->id) }}" class="btn btn-primary" style="width: 140px;">Ver reserva</a>
+                        <td data-label="Cíclica">{{ $reserve->ciclica->dia_semana ?? '—' }}</td>
+                        <td data-label="Estado">{{ $reserve->reserveState->description }}</td>
+                        <td data-label="Ação">
+                            <a href="{{ route('reserves.show', $reserve->id) }}" class="btn btn-primary">Ver reserva</a>
                         </td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
     </div>
+</div>
 @endsection
 
 @section('js')
