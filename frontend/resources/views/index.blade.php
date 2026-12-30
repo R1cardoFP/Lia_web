@@ -52,24 +52,28 @@
 @endsection
 
 @section('body')
-    @include('layouts.navbar')
-    <div class="wrapper">
-        <div class="{{ config('adminlte.classes_content') ?: 'container' }}">
-            @yield('content')
-        </div>
-
-        @if(request()->is('/'))
-            <footer class="bg-light text-center py-3 mt-auto">
-                <div class="container">
-                    <span class="text-muted">Auditoria realizada por Alunos do Curso de Engenharia de Computação Gráfica e Multimédia.</span>
+    <div class="lia-site">
+        @include('layouts.navbar')
+        @hasSection('pagina')
+            {{-- Páginas com o design novo --}}
+            <div class="lia-corpo">
+                @yield('pagina')
+            </div>
+        @else
+            {{-- Páginas que ainda têm o aspeto antigo --}}
+            <div class="lia-antiga" id="conteudo">
+                <div class="{{ config('adminlte.classes_content') ?: 'container' }}">
+                    @yield('content')
                 </div>
-            </footer>
+            </div>
         @endif
+        @include('layouts.rodape')
     </div>
     <div id="lia-toast-container" class="lia-toast-container"></div>
 @endsection
 
 @section('adminlte_js')
+    <script src="{{ url('/js/lia.js') }}"></script>
     <script>
         window.liaShowToast = function (message, type, showCartLink) {
             var container = document.getElementById('lia-toast-container');

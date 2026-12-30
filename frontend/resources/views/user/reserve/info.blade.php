@@ -68,7 +68,7 @@
                             </p>
                             <div class="d-flex justify-content-center flex-wrap" style="gap: 10px;">
                                 <a href="{{ url('/kits') }}" class="btn btn-dark">Explorar Kits</a>
-                                <a href="{{ url('/') }}" class="btn btn-outline-dark">Ver Categorias de Itens</a>
+                                <a href="{{ route('catalogo') }}" class="btn btn-outline-dark">Ver Categorias de Itens</a>
                             </div>
                         </div>
                     @else
@@ -167,7 +167,7 @@
 
                 @if (!$isEmptyCart)
                     <div class="card-footer bg-white d-flex justify-content-between align-items-center flex-wrap" style="gap: 8px;">
-                        <a href="{{ url('/') }}" class="btn btn-outline-secondary btn-sm">
+                        <a href="{{ route('catalogo') }}" class="btn btn-outline-secondary btn-sm">
                             <i class="bi bi-arrow-left mr-1"></i> Continuar a adicionar equipamentos
                         </a>
                         <span class="text-muted small">

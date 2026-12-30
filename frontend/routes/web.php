@@ -37,6 +37,7 @@ use Illuminate\Http\Request;
  * @description Mostra o ecra inicial
  */
 Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/catalogo', [HomeController::class, 'catalogo'])->name('catalogo');
 
 Auth::routes();
 

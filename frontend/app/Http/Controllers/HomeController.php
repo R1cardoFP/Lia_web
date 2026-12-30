@@ -24,6 +24,13 @@ class HomeController extends Controller
     {
         $categories = app(NodeApiClient::class)->getCategories();
         session()->put('categories', $categories);
+        return view('layouts.inicio');
+    }
+
+    public function catalogo()
+    {
+        $categories = app(NodeApiClient::class)->getCategories();
+        session()->put('categories', $categories);
         return view('layouts.menu', ['categories' => $categories]);
     }
 
