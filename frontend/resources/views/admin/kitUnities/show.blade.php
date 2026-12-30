@@ -3,32 +3,47 @@
 @section('title', 'Kit')
 
 @section('content')
-<br>
-<div class="container-fluid">
-    
+<div class="lia-admin-kit-detail">
+    <ol class="lia-admin-breadcrumb" aria-label="Navegação estrutural">
+        <li><a href="{{ route('admin.home') }}">Painel</a></li>
+        <li><a href="{{ route('kits.index') }}">Kits</a></li>
+        <li aria-current="page">{{ $unidade->lia_code }}</li>
+    </ol>
     <div class="row mb-4">
         <div class="col-12">
-            <h1 class="font-weight-bold text-dark">{{ $kit->name }}</h1>
+            <header class="lia-admin-equipment-heading lia-admin-kit-detail-heading">
+                <div>
+                    <h1>{{ $kit->name }}</h1>
+                    <p>Unidade {{ $unidade->lia_code }}</p>
+                </div>
+            </header>
         </div>
     </div>
 
-    <div class="row">
+    <div class="row lia-admin-kit-detail-grid">
        
-          <div class="col-md-4 col-sm-12 mb-4">
-    <div class="text-center text-md-left">
-        <img id="img" 
-             src="../../{{ $kit->image }}" 
-             class="img-fluid rounded shadow-sm" 
-             style="max-width: 400px; width: 100%; height: 300px; object-fit: contain;">
+          <div class="col-md-4 col-sm-12 mb-4 lia-admin-kit-detail-aside">
+    <div class="lia-admin-kit-image">
+        @php
+            $kitImagePath = ltrim((string) ($kit->image ?? ''), '/');
+            $kitImageUrl = $kitImagePath !== ''
+                ? (is_file(public_path($kitImagePath)) ? asset($kitImagePath) : asset('storage/' . $kitImagePath))
+                : null;
+        @endphp
+        @if($kitImageUrl)
+            <img id="img" src="{{ $kitImageUrl }}" class="img-fluid" alt="{{ $kit->name }}">
+        @else
+            <span class="text-muted">Sem fotografia</span>
+        @endif
     </div>
 </div>
 
        
-        <div class="col-md-8 col-sm-12">
+        <div class="col-md-8 col-sm-12 lia-admin-kit-detail-main">
             
             
-            <div class="mb-4">
-                <h6 class="text-dark font-weight-bold mb-3">Informações da Unidade Atual</h6>
+            <div class="mb-4 lia-admin-kit-detail-section lia-admin-kit-unit-info">
+                <h2 class="text-dark font-weight-bold mb-3">Informações da unidade atual</h2>
                 
                 <form id="form-unidade" action="{{ route('kits.updateUnity', $unidade->id) }}" method="POST">
                     @csrf
@@ -36,13 +51,13 @@
                     
                     <ul class="list-group shadow-sm">
                         <li class="list-group-item d-flex align-items-center">
-                            <span class="mr-2">Código LIA: </span>
-                            <input type="text" id="lia_code" name="lia_code" class="form-control form-control-sm" value="{{ $unidade->lia_code }}" style="width: 180px; display: inline-block;">
+                            <label class="mr-2" for="lia_code">Código LIA</label>
+                            <input type="text" id="lia_code" name="lia_code" class="form-control form-control-sm" value="{{ $unidade->lia_code }}">
                         </li>
                         
                         <li class="list-group-item d-flex align-items-center">
-                            <span class="mr-2">Estado: </span>
-                            <select id="kit_unity_state_id" name="kit_unity_state_id" class="form-control form-control-sm mr-2" style="width: 180px; display: inline-block;">
+                            <label class="mr-2" for="kit_unity_state_id">Estado</label>
+                            <select id="kit_unity_state_id" name="kit_unity_state_id" class="form-control form-control-sm mr-2">
                                 <option value="1" {{ $unidade->kit_unity_state_id == 1 ? 'selected' : '' }}>Ativo (Visível)</option>
                                 <option value="2" {{ $unidade->kit_unity_state_id == 2 ? 'selected' : '' }}>Oculto</option>
                                 <option value="4" {{ $unidade->kit_unity_state_id == 4 ? 'selected' : '' }}>Manutenção</option>
@@ -50,8 +65,8 @@
                         </li>
 
                         <li class="list-group-item d-flex align-items-center">
-                            <span class="mr-2">Referência IPVC: </span>
-                            <input type="text" id="ipvc_ref" name="ipvc_ref" class="form-control form-control-sm" value="{{ $unidade->ipvc_ref }}" placeholder="Ex: IPVC-XXXX" style="width: 180px; display: inline-block;">
+                            <label class="mr-2" for="ipvc_ref">Referência IPVC</label>
+                            <input type="text" id="ipvc_ref" name="ipvc_ref" class="form-control form-control-sm" value="{{ $unidade->ipvc_ref }}" placeholder="Ex: IPVC-XXXX">
                         </li>
 
                        {{-- O bloco fica visível se o estado for 2 (Oculto) ou 4 (Manutenção) --}}
@@ -70,11 +85,11 @@
             </div>
 
             
-<div class="mb-4 pt-3">
+<div class="mb-4 pt-3 lia-admin-kit-components lia-admin-kit-detail-section">
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h6 class="text-dark font-weight-bold m-0">Itens Incluídos no Conjunto</h6>
-        <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#modalGerarItens" style="width: 140px;">
-            Gerir Itens
+        <h2 class="text-dark font-weight-bold m-0">Equipamentos incluídos no kit</h2>
+        <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#modalGerarItens">
+            Gerir equipamentos
         </button>
     </div>
 
@@ -83,7 +98,7 @@
             <table class="table table-striped table-hover bg-white m-0">
                 <thead class="thead-light">
                     <tr>
-                        <th>Nome</th>
+                        <th>Equipamento</th>
                         <th>Modelo</th>
                         <th>Preço / dia</th>
                         <th>Código LIA</th>  
@@ -120,16 +135,16 @@
         </div>
     @else
         <div class="alert alert-light border text-muted italic small shadow-sm">
-            Nenhum item associado a esta unidade de kit. Clique em "Gerir Itens" para adicionar.
+            Nenhum equipamento associado a esta unidade de kit. Clique em "Gerir equipamentos" para adicionar.
         </div>
     @endif
 </div>
 
             
-            <div class="mb-4 pt-3">
+            <div class="mb-4 pt-3 lia-admin-kit-detail-section">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h6 class="text-dark font-weight-bold m-0">Informações do Kit</h6>
-                    <a href="{{ route('kits.edit', $kit->id) }}" class="btn btn-primary" style="width: 140px;">Editar Kit</a>
+                    <h2 class="text-dark font-weight-bold m-0">Informações do kit</h2>
+                    <a href="{{ route('kits.edit', $kit->id) }}" class="btn btn-primary">Editar kit</a>
                 </div>
                 
                 <ul class="list-group shadow-sm">
@@ -139,7 +154,7 @@
                     
 
                     <li class="list-group-item text-muted italic small">
-                        Mais unidades do mesmo kit registadas: 
+                        Mais unidades do mesmo kit registadas
                     </li>
 
                     <li class="list-group-item bg-light">Quantidade Total: {{ $kit->quantity }}</li>
@@ -197,10 +212,10 @@
 
                 
                 <div class="mt-3 pt-4 mb-5">
-                    <form action="{{ route('kitUnity.destroy', $unidade->id) }}" method="POST" class="form-inline" onsubmit="return confirm('Tem a certeza que deseja anular esta unidade de kit? Os itens associados serão libertados.');">
+                    <form action="{{ route('kitUnity.destroy', $unidade->id) }}" method="POST" class="form-inline" onsubmit="return confirm('Tem a certeza que deseja anular esta unidade de kit? Os equipamentos associados serão libertados.');">
                         @csrf
                         @method('DELETE')
-                        <button class="btn btn-danger" style="width: 150px;">Eliminar Unidade</button>
+                        <button class="btn btn-danger">Anular unidade</button>
                     </form>
                 </div>
             </div>
@@ -210,11 +225,11 @@
 </div>
 
 
-<div class="modal fade" id="modalGerarItens" tabindex="-1" role="dialog" aria-labelledby="modalGerarItensLabel" aria-hidden="true">
+<div class="modal fade lia-admin-kit-manage-modal" id="modalGerarItens" tabindex="-1" role="dialog" aria-labelledby="modalGerarItensLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
         <div class="modal-content">
             <div class="modal-header bg-dark text-white">
-                <h5 class="modal-title" id="modalGerarItensLabel">Gerir Itens do Conjunto</h5>
+                <h5 class="modal-title" id="modalGerarItensLabel">Gerir equipamentos do kit</h5>
                 <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
@@ -231,10 +246,10 @@
                 <div class="modal-body">
                     {{-- Espaço de Alerta Dinâmico para Itens Ocultos --}}
                     <div id="aviso-item-oculto" class="alert alert-danger">
-                        Existem itens com o estados Oculto/Manutenção selecionados. Ao gravar, esta unidade de Kit passará automaticamente para o estado Oculto.
+                        Existem equipamentos ocultos ou em manutenção selecionados. Ao guardar, esta unidade de kit passará automaticamente para oculto.
                     </div>
 
-                    <p class="text-muted mb-3">Selecione os itens que farão parte desta unidade de kit. Desmarque para remover.</p>
+                    <p class="text-muted mb-3">Selecione os equipamentos desta unidade de kit. Desmarque para remover.</p>
                     
                     {{-- Barra de Pesquisa Geral dentro do Modal --}}
                     <div class="mb-3">
@@ -242,19 +257,20 @@
                             <div class="input-group-prepend">
                                 <span class="input-group-text"><i class="fas fa-search"></i></span>
                             </div>
-                            <input type="text" class="form-control" id="search-items-modal" placeholder="Pesquise componentes por nome ou código LIA..." autocomplete="off">
+                            <label class="sr-only" for="search-items-modal">Pesquisar equipamentos por nome ou código LIA</label>
+                            <input type="text" class="form-control" id="search-items-modal" placeholder="Pesquisar por nome ou código LIA..." autocomplete="off">
                         </div>
                     </div>
 
-                    {{-- Lista 1: Itens que já estão associados atualmente --}}
-                    <h6 class="font-weight-bold text-secondary mb-2">Itens Atuais do Kit</h6>
+                    {{-- Lista 1: Equipamentos já associados --}}
+                    <h6 class="font-weight-bold text-secondary mb-2">Equipamentos atuais do kit</h6>
                     <div class="available-items-container border p-2 rounded bg-white mb-4" style="max-height: 200px; overflow-y: auto;">
                         @foreach($unidade->itemUnities as $itemUnity)
                             <div class="item-row d-flex justify-content-between align-items-center mb-2 p-2 bg-light border rounded"
                                  data-nome="{{ $itemUnity->item->nome ?? 'Sem Nome' }}" 
                                  data-code="{{ $itemUnity->lia_code }}">
                                 <span>
-                                    <input type="checkbox" name="items_kept[]" value="{{ $itemUnity->id }}" class="check-item mr-2" data-state="{{ $itemUnity->item_unity_state_id }}" checked style="transform: scale(1.2);">
+                                    <input type="checkbox" name="items_kept[]" value="{{ $itemUnity->id }}" class="check-item mr-2" data-state="{{ $itemUnity->item_unity_state_id }}" aria-label="Manter {{ $itemUnity->item->nome ?? 'equipamento' }} {{ $itemUnity->lia_code }}" checked>
                                     <strong>{{ $itemUnity->item->nome ?? 'Sem Nome' }}</strong>
                                     <span class="ml-3 text-secondary small">{{ $itemUnity->lia_code }}</span>
                                     @if($itemUnity->item_unity_state_id == 2)
@@ -267,8 +283,8 @@
                         @endforeach
                     </div>
 
-                    {{-- Lista 2: Novos Itens Livres (Apenas Ativos/Ocultos sem Kit) --}}
-                    <h6 class="font-weight-bold text-secondary mb-2">Adicionar Novos Itens</h6>
+                    {{-- Lista 2: Equipamentos livres elegíveis --}}
+                    <h6 class="font-weight-bold text-secondary mb-2">Adicionar equipamentos</h6>
                     <div class="available-items-container border p-2 rounded bg-white" style="max-height: 200px; overflow-y: auto;">
                         @if($itensLivres->count() > 0)
                             @foreach($itensLivres as $itemLivre)
@@ -276,7 +292,7 @@
                                      data-nome="{{ $itemLivre->item->nome ?? 'Sem Nome' }}" 
                                      data-code="{{ $itemLivre->lia_code }}">
                                     <span>
-                                        <input type="checkbox" name="items_kept[]" value="{{ $itemLivre->id }}" class="check-item mr-2" data-state="{{ $itemLivre->item_unity_state_id }}" style="transform: scale(1.2);">
+                                        <input type="checkbox" name="items_kept[]" value="{{ $itemLivre->id }}" class="check-item mr-2" data-state="{{ $itemLivre->item_unity_state_id }}" aria-label="Adicionar {{ $itemLivre->item->nome ?? 'equipamento' }} {{ $itemLivre->lia_code }}">
                                         <strong>{{ $itemLivre->item->nome ?? 'Sem Nome' }}</strong>
                                         <span class="ml-3 text-secondary small">{{ $itemLivre->lia_code }}</span>
                                         @if($itemLivre->item_unity_state_id == 2)
@@ -288,14 +304,14 @@
                                 </div>
                             @endforeach
                         @else
-                            <div class="text-center text-muted p-3 small">Nenhum item livre e elegível no sistema neste momento.</div>
+                            <div class="text-center text-muted p-3 small">Nenhum equipamento livre e elegível neste momento.</div>
                         @endif
                     </div>
                 </div>
 
                 <div class="modal-footer bg-light">
                     <button type="button" class="btn btn-secondary" data-dismiss="modal">Fechar</button>
-                    <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+                    <button type="submit" class="btn btn-primary">Guardar alterações</button>
                 </div>
             </form>
         </div>
@@ -420,7 +436,7 @@
                 Swal.fire({
                     icon: 'warning',
                     title: 'Ação bloqueada',
-                    text: 'O kit não pode ficar sem nenhum item associado. Selecione pelo menos um componente.'
+                    text: 'O kit não pode ficar sem equipamentos associados. Selecione pelo menos um equipamento.'
                 });
                 return false;
             }

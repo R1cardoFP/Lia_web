@@ -101,26 +101,34 @@ class ItemController extends Controller
         });
 
         if ($request->ajax()) {
-            $output = '';
-            foreach ($unidades as $unidade) {
-                if (!$unidade->item) {
-                    continue;
-                }
-                $output .= '<div class="col-sm-3 mb-4"><div class="card h-100"><div class="card-body d-flex flex-column justify-content-center text-center">'
-                    . '<h1 class="card-title">' . e($unidade->item->nome) . '</h1>'
-                    . '<small class="text-muted mb-2">Ref: ' . e($unidade->ipvc_ref) . '</small>'
-                    . '<p class="text-muted mb-2">LIA: ' . e($unidade->lia_code) . '</p>'
-                    . '<p class="card-text card-text-preco">' . number_format((float) ($unidade->item->price_day ?? 0), 2, ',', '.') . ' € / dia</p>'
-                    . '<a class="btn btn-primary mx-auto" style="width: 140px;" href="' . route('itens.show', ['id' => $unidade->id]) . '">VER DETALHES</a>'
-                    . '</div></div></div>';
-            }
-            if ($unidades->isEmpty()) {
-                $output = '<div class="col-12"><p class="text-muted text-center">' . e($emptyMessage) . '</p></div>';
-            }
-            return response()->json($output);
+            $results = $unidades->filter(function ($unidade) {
+                return $unidade->item;
+            })->map(function ($unidade) {
+                return [
+                    'id' => $unidade->id,
+                    'liaCode' => $unidade->lia_code,
+                    'ipvcReference' => $unidade->ipvc_ref,
+                    'stateId' => (int) $unidade->item_unity_state_id,
+                    'stateDescription' => optional($unidade->itemUnityState)->description,
+                    'item' => [
+                        'id' => $unidade->item->id,
+                        'name' => $unidade->item->nome,
+                        'model' => $unidade->item->model,
+                        'image' => $unidade->item->image,
+                        'priceDay' => $unidade->item->price_day,
+                        'category' => optional($unidade->item->itemCategorie)->description,
+                    ],
+                ];
+            })->values();
+
+            return response()->json($results);
         }
 
-        return view($view, ['unidades' => $unidades]);
+        return view($view, [
+            'unidades' => $unidades,
+            'stateId' => (int) $state,
+            'emptyMessage' => $emptyMessage,
+        ]);
     }
 
     public function index(Request $request)

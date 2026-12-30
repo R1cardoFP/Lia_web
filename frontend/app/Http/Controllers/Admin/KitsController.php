@@ -71,6 +71,17 @@ class KitsController extends Controller
         );
     }
 
+    private function kitImageUrl($path)
+    {
+        $imagePath = ltrim((string) $path, '/');
+        if ($imagePath === '') {
+            return null;
+        }
+        return is_file(public_path($imagePath))
+            ? asset($imagePath)
+            : asset('storage/' . $imagePath);
+    }
+
     private function listing(Request $request, $state, $view, $emptyMessage)
     {
         if (!$this->allowed()) {
@@ -89,22 +100,29 @@ class KitsController extends Controller
             return $this->unit($row);
         });
         if ($request->ajax()) {
-            $html = '';
-            foreach ($unidades as $unidade) {
-                $html .= '<div class="col-sm-3 mb-4"><div class="card h-100"><div class="card-body d-flex flex-column justify-content-center text-center">'
-                    . '<h5 class="card-title">' . e($unidade->kit->name ?? '') . '</h5>'
-                    . '<small class="text-muted mb-2">Ref: ' . e($unidade->ipvc_ref ?? 'N/A') . '</small>'
-                    . '<p class="text-muted mb-2">LIA: ' . e($unidade->lia_code) . '</p>'
-                    . '<p class="card-text card-text-preco">' . number_format((float) ($unidade->kit->price_day ?? 0), 2, ',', '.') . ' € / dia</p>'
-                    . '<a class="btn btn-primary mx-auto" style="width: 140px;" href="' . route('kits.show', ['id' => $unidade->id]) . '">VER DETALHES</a>'
-                    . '</div></div></div>';
-            }
-            if ($unidades->isEmpty()) {
-                $html = '<div class="col-12"><p class="text-muted text-center">' . e($emptyMessage) . '</p></div>';
-            }
-            return response()->json($html);
+            $results = $unidades->map(function ($unidade) {
+                return [
+                    'id' => $unidade->id,
+                    'liaCode' => $unidade->lia_code,
+                    'ipvcReference' => $unidade->ipvc_ref,
+                    'stateId' => (int) $unidade->kit_unity_state_id,
+                    'kit' => [
+                        'id' => $unidade->kit->id,
+                        'name' => $unidade->kit->name,
+                        'description' => $unidade->kit->description,
+                        'imageUrl' => $this->kitImageUrl($unidade->kit->image),
+                        'priceDay' => $unidade->kit->price_day,
+                    ],
+                ];
+            })->values();
+
+            return response()->json($results);
         }
-        return view($view, ['unidades' => $unidades]);
+        return view($view, [
+            'unidades' => $unidades,
+            'stateId' => (int) $state,
+            'emptyMessage' => $emptyMessage,
+        ]);
     }
 
     public function index(Request $request)

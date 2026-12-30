@@ -1,88 +1,90 @@
 @extends('adminlte::page')
 
-@section('title', 'Novo Item')
+@section('title', 'Criar equipamento')
 
 @section('content')
-<br>
-    <div class="d-flex flex-column">
-        <form action="{{ route('itens.store') }}" enctype="multipart/form-data" method="POST">
-            @csrf
-            <div class="form-group">
-                <label for="nome">Nome</label>
-                <input type="text" name="nome" class="form-control" value="{{ old('nome') }}">
-                <span style="color:red">{{$errors->first('nome')}}</span>
-            </div>
-            <div class="form-group">
-                <label for="model">Modelo</label>
-                <input type="text" name="model" class="form-control" value="{{ old('model') }}">
-                <span style="color:red">{{$errors->first('model')}}</span>
-            </div>
+<div class="lia-admin-equipment lia-admin-equipment-form-page">
+    <ol class="lia-admin-breadcrumb" aria-label="Navegação estrutural">
+        <li><a href="{{ route('admin.home') }}">Painel</a></li>
+        <li><a href="{{ route('itens.index') }}">Equipamentos</a></li>
+        <li aria-current="page">Criar equipamento</li>
+    </ol>
 
-            <div class="form-group">
-                <label for="categoria_id">Categoria</label>
-                <select id="categoria_id" name="categoria_id" class="form-control">
-                    @foreach ($categorias as $cat)
-                        <option value="{{ $cat->id }}" {{ old('categoria_id') == $cat->id ? 'selected' : '' }}>
-                            {{ $cat->description }}
-                        </option>
-                    @endforeach
-                </select>
-                <span style="color:red">{{$errors->first('categoria_id')}}</span>
-            </div>
-            <!--<div class="form-group">
-                <label for="lia_code">Código LIA</label>
-                <input type="text" name="lia_code" class="form-control" value="{{ old('lia_code') }}">
-                <span style="color:red">{{$errors->first('lia_code')}}</span>
-            </div>
--->
-            
-             <div class="form-group">
-                <label for="preco">Preço do Item</label>
-                <input type="number" name="preco" id="preco" class="form-control" step="0.01" value="{{ old('preco') }}">
-                <span style="color:red">{{$errors->first('preco')}}</span>
-            </div>
-            <div class="form-group">
-                <label for="price_day">Preço por Dia (Aluguer/Requisição)</label>
-                <input type="number" name="price_day" id="price_day" class="form-control" step="0.01" value="{{ old('price_day') }}">
-                <span style="color:red">{{$errors->first('price_day')}}</span>
-            </div>
-            
+    <header class="lia-admin-equipment-heading lia-admin-equipment-form-heading">
+        <h1>Criar equipamento</h1>
+        <p>Passo 1 de 2</p>
+    </header>
 
-             <div class="form-group">
-                <label for="acessorio">Acessórios</label>
-                <input type="text" name="acessorio" id="acessorio" class="form-control" value="{{ old('acessorio') }}">
-                <span style="color:red">{{$errors->first('acessorio')}}</span>
-            </div>
-            
-            <div class="form-group">
-                <label for="observation">Observações</label>
-                <input type="text" name="observation" id="observation" class="form-control" value="{{ old('observation') }}">
-                <span style="color:red">{{$errors->first('observation')}}</span>
-            </div>
-            
-             <div class="form-group">
-                <label for="quantity">Quantidade Total</label>
-                <input type="number" name="quantity" id="quantity" class="form-control" value="{{ old('quantity') }}">
-                <span style="color:red">{{$errors->first('quantity')}}</span>
-            </div>
-            <!--
-            <div class="form-group">
-                <label for="item_state_id">Estado</label>
-                <br>
-                <select id="item_state_id" name="item_state_id">
-                    <option value=1>Visível</option>
-                    <option value=2>Oculto</option>
-                    <option value=3>Anulado</option>
-                </select>
-            </div>
-            -->
-            <div class="form-group">
-                <label for="">Imagem para Item</label>
-                <input type="file" class="form-control-file" name="image" id="image">
-                <span style="color:red">{{$errors->first('image')}}</span> 
-            </div>
-            <button type="submit" class="btn btn-primary" style="width: 140px;">Seguinte</button>
-        </form>
-        <br>
-    </div>
+    <section class="card lia-admin-equipment-form-card">
+        <div class="card-body">
+            <form action="{{ route('itens.store') }}" enctype="multipart/form-data" method="POST">
+                @csrf
+                <div class="lia-admin-item-fields">
+                    <div class="form-group">
+                        <label for="nome">Nome</label>
+                        <input type="text" id="nome" name="nome" class="form-control" value="{{ old('nome') }}">
+                        <span class="text-danger">{{ $errors->first('nome') }}</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="model">Modelo</label>
+                        <input type="text" id="model" name="model" class="form-control" value="{{ old('model') }}">
+                        <span class="text-danger">{{ $errors->first('model') }}</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="categoria_id">Categoria</label>
+                        <select id="categoria_id" name="categoria_id" class="form-control">
+                            @foreach ($categorias as $cat)
+                                <option value="{{ $cat->id }}" {{ old('categoria_id') == $cat->id ? 'selected' : '' }}>
+                                    {{ $cat->description }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <span class="text-danger">{{ $errors->first('categoria_id') }}</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="quantity">Quantidade total</label>
+                        <input type="number" id="quantity" name="quantity" class="form-control" value="{{ old('quantity') }}">
+                        <span class="text-danger">{{ $errors->first('quantity') }}</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="preco">Preço do equipamento (€)</label>
+                        <input type="number" id="preco" name="preco" class="form-control" step="0.01" value="{{ old('preco') }}">
+                        <span class="text-danger">{{ $errors->first('preco') }}</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="price_day">Preço por dia (€)</label>
+                        <input type="number" id="price_day" name="price_day" class="form-control" step="0.01" value="{{ old('price_day') }}">
+                        <span class="text-danger">{{ $errors->first('price_day') }}</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="acessorio">Acessórios</label>
+                        <input type="text" id="acessorio" name="acessorio" class="form-control" value="{{ old('acessorio') }}">
+                        <span class="text-danger">{{ $errors->first('acessorio') }}</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="observation">Observações</label>
+                        <input type="text" id="observation" name="observation" class="form-control" value="{{ old('observation') }}">
+                        <span class="text-danger">{{ $errors->first('observation') }}</span>
+                    </div>
+
+                    <div class="form-group lia-admin-item-image-field">
+                        <label for="image">Imagem do equipamento</label>
+                        <input type="file" id="image" name="image" class="form-control-file">
+                        <small>JPEG, PNG ou WebP, até 2 MB</small>
+                        <span class="text-danger">{{ $errors->first('image') }}</span>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Seguinte</button>
+            </form>
+        </div>
+    </section>
+</div>
 @endsection

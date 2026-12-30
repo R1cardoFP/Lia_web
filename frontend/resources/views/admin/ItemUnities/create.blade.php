@@ -1,63 +1,85 @@
 @extends('adminlte::page')
 
-@section('title', 'Definir Unidades')
+@section('title', 'Unidades do equipamento')
 
 @section('content')
-<br>
-    <div class="d-flex flex-column">
-        <p class="text-dark list-group-item-text" style="font-size: 1.2rem;">Códigos LIA para as {{ $quantity }} Unidades de "{{ $item_nome }}" </p> 
-            <!--<h3 class="mb-4"> Códigos LIA para as {{ $quantity }} Unidades de "{{ $item_nome }}"</h3> -->
-            <form action="{{ route('itens.storeUnities') }}" method="POST">
-                @csrf
-                @if($errors->has('inventory'))
-                    <div class="alert alert-danger">{{ $errors->first('inventory') }}</div>
-                @endif
-                @if($errors->has('lia_codes'))
-                    <div class="alert alert-danger">{{ $errors->first('lia_codes') }}</div>
-                @endif
+<div class="lia-admin-equipment lia-admin-equipment-form-page">
+    <ol class="lia-admin-breadcrumb" aria-label="Navegação estrutural">
+        <li><a href="{{ route('admin.home') }}">Painel</a></li>
+        <li><a href="{{ route('itens.index') }}">Equipamentos</a></li>
+        <li><a href="{{ route('itens.create') }}">Criar equipamento</a></li>
+        <li aria-current="page">Unidades</li>
+    </ol>
 
-                @for ($i = 1; $i <= $quantity; $i++)
-                <div class="mb-5 pb-3">
-                    <div class="form-group">
-                        <label>Código LIA da Unidade #{{ $i }}</label>
-                        <input type="text" name="lia_codes[]" class="form-control" value="{{ old('lia_codes.'.($i-1)) }}" >
-                        @if($errors->has("lia_codes.".($i-1)))
-                            <span style="color:red">{{ $errors->first("lia_codes.".($i-1)) }}</span>
-                        @endif
-                    </div>
+    <header class="lia-admin-equipment-heading lia-admin-equipment-form-heading">
+        <h1>Unidades do equipamento</h1>
+        <p>Passo 2 de 2</p>
+    </header>
 
-                    <div class="form-group">
-                        <label for="serial_number">Número de série</label>
-                        <input type="text" name="serial_number[]" class="form-control" value="{{ old('serial_number.'.($i-1)) }}">
-                        @if($errors->has("serial_number.".($i-1)))
-                            <span style="color:red">{{ $errors->first("serial_number.".($i-1)) }}</span>
-                        @endif
-                    </div>
+    <p class="lia-admin-equipment-intro">
+        Códigos LIA para as {{ $quantity }} unidades de "{{ $item_nome }}"
+    </p>
 
-                    <div class="form-group">
-                        <label for="ipvc_ref">Referência IPVC</label>
-                        <input type="text" name="ipvc_ref[]" class="form-control" value="{{ old('ipvc_ref.'.($i-1)) }}">
-                        @if($errors->has("ipvc_ref.".($i-1)))
-                            <span style="color:red">{{ $errors->first("ipvc_ref.".($i-1)) }}</span>
-                        @endif
-                    </div>
+    <form action="{{ route('itens.storeUnities') }}" method="POST">
+        @csrf
 
-                    <div class="form-group">
-                        <label>Data de Aquisição</label>
-                        <input type="date" name="data_aquisicao[]" class="form-control" value="{{ old('data_aquisicao.'.($i-1)) }}" max="{{ date('Y-m-d') }}" >
-                        @if($errors->has("data_aquisicao.".($i-1)))
-                            <span style="color:red">{{ $errors->first("data_aquisicao.".($i-1)) }}</span>
-                        @endif
+        @if($errors->has('inventory'))
+            <div class="alert alert-danger">{{ $errors->first('inventory') }}</div>
+        @endif
+        @if($errors->has('lia_codes'))
+            <div class="alert alert-danger">{{ $errors->first('lia_codes') }}</div>
+        @endif
+
+        @for ($i = 1; $i <= $quantity; $i++)
+            <section class="card lia-admin-equipment-form-card lia-admin-unit-entry">
+                <div class="card-body">
+                    <h2>Unidade {{ $i }}</h2>
+                    <div class="lia-admin-unit-fields">
+                        <div class="form-group">
+                            <label for="lia-code-{{ $i }}">Código LIA</label>
+                            <input type="text" id="lia-code-{{ $i }}" name="lia_codes[]" class="form-control" value="{{ old('lia_codes.'.($i-1)) }}">
+                            @if($errors->has("lia_codes.".($i-1)))
+                                <span class="text-danger">{{ $errors->first("lia_codes.".($i-1)) }}</span>
+                            @endif
+                        </div>
+
+                        <div class="form-group">
+                            <label for="ipvc-ref-{{ $i }}">Referência IPVC</label>
+                            <input type="text" id="ipvc-ref-{{ $i }}" name="ipvc_ref[]" class="form-control" value="{{ old('ipvc_ref.'.($i-1)) }}">
+                            @if($errors->has("ipvc_ref.".($i-1)))
+                                <span class="text-danger">{{ $errors->first("ipvc_ref.".($i-1)) }}</span>
+                            @endif
+                        </div>
+
+                        <div class="form-group">
+                            <label for="serial-number-{{ $i }}">Número de série</label>
+                            <input type="text" id="serial-number-{{ $i }}" name="serial_number[]" class="form-control" value="{{ old('serial_number.'.($i-1)) }}">
+                            @if($errors->has("serial_number.".($i-1)))
+                                <span class="text-danger">{{ $errors->first("serial_number.".($i-1)) }}</span>
+                            @endif
+                        </div>
+
+                        <div class="form-group">
+                            <label for="acquisition-date-{{ $i }}">Data de aquisição</label>
+                            <input type="date"
+                                   id="acquisition-date-{{ $i }}"
+                                   name="data_aquisicao[]"
+                                   class="form-control"
+                                   value="{{ old('data_aquisicao.'.($i-1)) }}"
+                                   max="{{ date('Y-m-d') }}">
+                            @if($errors->has("data_aquisicao.".($i-1)))
+                                <span class="text-danger">{{ $errors->first("data_aquisicao.".($i-1)) }}</span>
+                            @endif
+                        </div>
                     </div>
                 </div>
-                @endfor
-                
-                <div class="mt-4">
-                 <button type="button" onclick="window.history.back();" class="btn btn-secondary mr-2" style="width: 140px;">
-                        Voltar
-                    </button>
-                <button type="submit" class="btn btn-primary" style="width: 150px;">Criar item</button>
-                </div>
-            </form>
-    </div>
+            </section>
+        @endfor
+
+        <div class="lia-admin-equipment-actions">
+            <button type="button" onclick="window.history.back();" class="btn btn-outline-dark">Voltar</button>
+            <button type="submit" class="btn btn-primary">Criar equipamento</button>
+        </div>
+    </form>
+</div>
 @endsection
