@@ -95,3 +95,36 @@ test('devolve dados do painel com as relações das reservas preenchidas', async
   assert.ok(queries.filter((q) => q.includes('reserve_state_id NOT IN (3, 10)')).length >= 3);
   assert.equal(queries.length, 7);
 });
+
+test('a receita do painel ignora reservas pendentes mas mantém-nas nas contagens', async (t) => {
+  const originalQuery = pool.query;
+  let revenueSql = '';
+  pool.query = async (sql) => {
+    if (sql.includes('SUM(total_cost)')) return [[{ total_cost: '0', total_debt: '0' }]];
+    if (sql.includes('COUNT(*) AS total FROM users')) return [[{ total: 1 }]];
+    if (sql.includes('COALESCE(ir.price_day, i.price_day)')) {
+      revenueSql = sql;
+      const line = {
+        price_day: '10.00', quantity: 1, start_date: '2026-11-01', end_date: '2026-11-02',
+        ciclica_id: 1, cost_center_name: 'ECGM',
+      };
+      return [[
+        { ...line, name: 'Câmara', reserve_state_id: 2 },
+        { ...line, name: 'Câmara', quantity: 3, reserve_state_id: 1 },
+        { ...line, name: 'Tripé', reserve_state_id: 1 },
+      ]];
+    }
+    return [[]];
+  };
+  t.after(() => { pool.query = originalQuery; });
+
+  const response = createResponse();
+  await dashboard({ user: { user_type_id: 1 } }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(revenueSql.match(/r\.reserve_state_id,/g).length, 2);
+  assert.deepEqual(response.body.data.top_revenue, [{ nome: 'Câmara', dinheiro_gerado: 20 }]);
+  assert.deepEqual(response.body.data.top_by_cost_center, [
+    { centro: 'ECGM', material: 'Câmara', total: 4 },
+  ]);
+});

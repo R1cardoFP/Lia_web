@@ -272,9 +272,12 @@ async function liaOccupancy(request, response) {
   }
 }
 
-function reservationDays(reservation) {
-  const start = String(reservation.start_date).slice(0, 10);
-  const end = String(reservation.end_date).slice(0, 10);
+// Conta só os dias da reserva que caem dentro do período pedido
+function reservationDays(reservation, startDate, endDate) {
+  const rStart = String(reservation.start_date).slice(0, 10);
+  const rEnd = String(reservation.end_date).slice(0, 10);
+  const start = rStart < startDate ? startDate : rStart;
+  const end = rEnd > endDate ? endDate : rEnd;
   const cyclicId = reservation.ciclica_id == null ? 1 : Number(reservation.ciclica_id);
   let count = 0;
   for (let d = new Date(`${start}T00:00:00Z`), last = new Date(`${end}T00:00:00Z`); d <= last; d.setUTCDate(d.getUTCDate() + 1)) {
@@ -310,7 +313,7 @@ async function statistics(request, response) {
 
     const [lines] = await pool.query(
       `SELECT i.nome AS name, COALESCE(ir.price_day, i.price_day) AS price_day,
-              ir.quantity, r.start_date, r.end_date, r.ciclica_id,
+              ir.quantity, r.start_date, r.end_date, r.ciclica_id, r.reserve_state_id,
               COALESCE(c.name, 'Sem Centro') AS cost_center_name
          FROM item_reserve ir
          INNER JOIN item i ON i.id = ir.item_id
@@ -320,7 +323,7 @@ async function statistics(request, response) {
           AND DATE(r.end_date) >= ? AND DATE(r.start_date) <= ?
         UNION ALL
        SELECT CONCAT(k.name, ' (Kit)') AS name, COALESCE(kr.price_day, k.price_day) AS price_day,
-              kr.quantity, r.start_date, r.end_date, r.ciclica_id,
+              kr.quantity, r.start_date, r.end_date, r.ciclica_id, r.reserve_state_id,
               COALESCE(c.name, 'Sem Centro') AS cost_center_name
          FROM kit_reserve kr
          INNER JOIN kits k ON k.id = kr.kit_id
@@ -336,9 +339,12 @@ async function statistics(request, response) {
     const byCenter = new Map();
     for (const line of lines) {
       const qty = Number(line.quantity || 1);
-      const cents = Math.round(Number(line.price_day || 0) * 100) * reservationDays(line) * qty;
       qtyByMaterial.set(line.name, (qtyByMaterial.get(line.name) || 0) + qty);
-      revByMaterial.set(line.name, (revByMaterial.get(line.name) || 0) + cents);
+      // As pendentes (1) contam para o material requisitado, mas não para a receita
+      if (Number(line.reserve_state_id) !== 1) {
+        const cents = Math.round(Number(line.price_day || 0) * 100) * reservationDays(line, startDate, endDate) * qty;
+        revByMaterial.set(line.name, (revByMaterial.get(line.name) || 0) + cents);
+      }
       const center = line.cost_center_name || 'Sem Centro';
       const map = byCenter.get(center) || new Map();
       map.set(line.name, (map.get(line.name) || 0) + qty);

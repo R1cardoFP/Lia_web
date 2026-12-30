@@ -333,6 +333,93 @@ test('atualiza peças do kit e oculta a mala quando contém itens indisponíveis
   assert.ok(connection.statements.some((sql) => sql.includes('UPDATE item_unity SET kit_unity_id = NULL')));
 });
 
+async function updateKitWithUnavailableItem(t, requestedState) {
+  const original = pool.getConnection;
+  const connection = transactionConnection((sql) => {
+    if (sql.includes('SELECT id, kit_id FROM kit_unity')) return [[{ id: 4, kit_id: 9 }]];
+    if (sql.includes('SELECT id FROM kit_unity')) return [[]];
+    if (sql.includes('SELECT id, item_unity_state_id, kit_unity_id')) {
+      return [[{ id: 8, item_unity_state_id: 4, kit_unity_id: 4 }]];
+    }
+    return [{ affectedRows: 1 }];
+  });
+  pool.getConnection = async () => connection;
+  t.after(() => { pool.getConnection = original; });
+
+  const response = createResponse();
+  await updateKitUnit({
+    user: { user_type_id: 1 },
+    params: { id: 4 },
+    body: { lia_code: 'KIT-4', ipvc_ref: null, kit_unity_state_id: requestedState, items_kept: [8] },
+  }, response);
+
+  assert.equal(response.body.status, 'success');
+  assert.equal(connection.statements.at(-1), 'COMMIT');
+  const update = connection.queries.find(({ sql }) => sql.includes('UPDATE kit_unity SET lia_code'));
+  return { savedState: update.values[3], forcedHidden: response.body.data.forced_hidden };
+}
+
+test('kit pedido como manutenção com itens indisponíveis fica em manutenção e sem aviso', async (t) => {
+  const result = await updateKitWithUnavailableItem(t, 4);
+  assert.deepEqual(result, { savedState: 4, forcedHidden: false });
+});
+
+test('kit pedido como ativo com itens indisponíveis passa a oculto com aviso', async (t) => {
+  const result = await updateKitWithUnavailableItem(t, 1);
+  assert.deepEqual(result, { savedState: 2, forcedHidden: true });
+});
+
+// Grava um item de um kit e devolve o estado em que o kit fica
+async function kitStateAfterItemUpdate(t, { kitState, itemState }) {
+  const originalConnection = pool.getConnection;
+  const originalQuery = pool.query;
+  let currentKitState = kitState;
+  const connection = transactionConnection((sql, values) => {
+    if (sql.includes('UPDATE kit_unity SET kit_unity_state_id')) {
+      const blocked = sql.includes('kit_unity_state_id <> 4') && currentKitState === 4;
+      if (!blocked) [currentKitState] = values;
+      return [{ affectedRows: blocked ? 0 : 1 }];
+    }
+    if (sql.includes('SELECT iu.*')) {
+      return [[{ id: 8, item_id: 31, kit_unity_id: 4, item_unity_state_id: 1 }]];
+    }
+    if (sql.includes('item_unity_state_id <> 1')) return [itemState === 1 ? [] : [{ id: 8 }]];
+    return [[]];
+  });
+  pool.query = async (sql) => (sql.startsWith('SELECT id FROM item_unity WHERE id') ? [[{ id: 8 }]] : [[]]);
+  pool.getConnection = async () => connection;
+  t.after(() => {
+    pool.getConnection = originalConnection;
+    pool.query = originalQuery;
+  });
+
+  const response = createResponse();
+  await updateItemUnit({
+    params: { id: 8 },
+    body: { lia_code: 'LIA-8', item_unity_state_id: itemState },
+  }, response);
+
+  assert.equal(response.body.status, 'success');
+  assert.equal(connection.statements.at(-1), 'COMMIT');
+  return currentKitState;
+}
+
+test('gravar um item ativo não tira o kit da manutenção', async (t) => {
+  assert.equal(await kitStateAfterItemUpdate(t, { kitState: 4, itemState: 1 }), 4);
+});
+
+test('gravar um item indisponível não passa a oculto um kit em manutenção', async (t) => {
+  assert.equal(await kitStateAfterItemUpdate(t, { kitState: 4, itemState: 4 }), 4);
+});
+
+test('gravar um item ativo volta a ativar um kit oculto sem itens indisponíveis', async (t) => {
+  assert.equal(await kitStateAfterItemUpdate(t, { kitState: 2, itemState: 1 }), 1);
+});
+
+test('gravar um item indisponível passa a oculto um kit ativo', async (t) => {
+  assert.equal(await kitStateAfterItemUpdate(t, { kitState: 1, itemState: 4 }), 2);
+});
+
 test('anula unidade de kit e liberta os seus componentes para o stock livre', async (t) => {
   const original = pool.getConnection;
   const connection = transactionConnection((sql) => {

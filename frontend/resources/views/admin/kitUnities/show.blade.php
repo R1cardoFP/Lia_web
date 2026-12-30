@@ -379,7 +379,8 @@
                 }
             });
 
-            if (itemOcultoMarcado) {
+            // Em manutenção (4) o kit mantém o estado, por isso não há aviso
+            if (itemOcultoMarcado && $('#modal_kit_state_id').val() != 4) {
                 $('#aviso-item-oculto').removeClass('d-none');
             } else {
                 $('#aviso-item-oculto').addClass('d-none');

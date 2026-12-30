@@ -233,6 +233,35 @@
                             </div>
                         </div>
                         <hr>
+                        <div class="relatoriospdf row align-items-center">
+                            <div class="col">
+                                <div class="d-flex justify-content-center">
+                                    <form action="{{ route('pdfstats-download') }}" method="POST">
+                                        @csrf
+                                        @method('POST')
+                                        <div class="d-flex justify-content-center align-items-center text-center flex-column">
+                                            <div class="d-flex align-items-center">
+                                                <button type="submit" class="btn btn-link" style="color: white;">
+                                                    <span>Relatório de Estatísticas</span>
+                                                    <i class="fa fa-file-pdf ml-1" style="font-size: 1.5rem;"></i>
+                                                </button>
+                                            </div>
+                                            <div class="row mt-3">
+                                                <div class="form-group col">
+                                                    <label for="dataInicioStats">De:</label>
+                                                    <input type="date" id="dataInicioStats" name="dataInicioStats" class="form-control">
+                                                </div>
+                                                <div class="form-group col">
+                                                    <label for="dataFimStats">Até:</label>
+                                                    <input type="date" id="dataFimStats" name="dataFimStats" class="form-control">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
                     </div>
                 </div>
             </div>

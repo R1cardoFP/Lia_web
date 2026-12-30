@@ -99,6 +99,10 @@ class HomeController extends Controller
             return redirect()->back()->with('toast_error', 'Por favor, selecione as datas de início e fim!');
         }
 
+        if ($dataInicio > $dataFim) {
+            return redirect()->back()->with('toast_error', 'A data de início não pode ser posterior à data de fim!');
+        }
+
         $response = app(NodeApiClient::class)->getAsUser('admin/reports/statistics', [
             'start_date' => $dataInicio,
             'end_date' => $dataFim,
@@ -121,6 +125,10 @@ class HomeController extends Controller
         // Verificar se as datas foram fornecidas
         if ($dataInicio == null || $dataFim == null) {
             return redirect()->back()->with('toast_error', 'Por favor, selecione as datas de início e fim!');
+        }
+
+        if ($dataInicio > $dataFim) {
+            return redirect()->back()->with('toast_error', 'A data de início não pode ser posterior à data de fim!');
         }
 
         $response = app(NodeApiClient::class)->getAsUser('admin/reports/reservations', [
@@ -163,6 +171,10 @@ class HomeController extends Controller
         // Verificar se as datas foram fornecidas
         if ($dataInicio == null || $dataFim == null) {
             return redirect()->back()->with('toast_error', 'Por favor, selecione as datas de início e fim!');
+        }
+
+        if ($dataInicio > $dataFim) {
+            return redirect()->back()->with('toast_error', 'A data de início não pode ser posterior à data de fim!');
         }
 
         $response = app(NodeApiClient::class)->getAsUser('admin/reports/lia-reservations', [

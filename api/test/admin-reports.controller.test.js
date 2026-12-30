@@ -254,3 +254,71 @@ test('statistics devolve estatísticas AC2 filtradas por período para exportaç
   assert.equal(response.body.data.top_by_cost_center[0].material, 'Câmara');
   assert.equal(response.body.data.lia_occupancy[0].taxa_ocupacao, 50);
 });
+
+async function statisticsWithLines(t, lines) {
+  const originalQuery = pool.query;
+  const queries = [];
+  pool.query = async (sql) => {
+    queries.push(sql);
+    return sql.includes('COALESCE(ir.price_day, i.price_day)') ? [lines] : [[]];
+  };
+  t.after(() => { pool.query = originalQuery; });
+
+  const response = createResponse();
+  await statistics({
+    user: { user_type_id: 1 },
+    query: { start_date: '2026-11-01', end_date: '2026-11-10' },
+  }, response);
+  assert.equal(response.statusCode, 200);
+  return { data: response.body.data, queries };
+}
+
+test('statistics não conta reservas pendentes na receita mas mantém-nas nas contagens', async (t) => {
+  const line = {
+    name: 'Câmara', price_day: '10.00', start_date: '2026-11-01', end_date: '2026-11-02',
+    ciclica_id: 1, cost_center_name: 'ECGM',
+  };
+  const { data, queries } = await statisticsWithLines(t, [
+    { ...line, quantity: 1, reserve_state_id: 2 },
+    { ...line, quantity: 3, reserve_state_id: 1 },
+  ]);
+
+  const linesSql = queries.find((sql) => sql.includes('COALESCE(ir.price_day, i.price_day)'));
+  assert.equal(linesSql.match(/r\.reserve_state_id,/g).length, 2);
+  assert.deepEqual(data.top_revenue, [{ nome: 'Câmara', dinheiro_gerado: 20 }]);
+  assert.deepEqual(data.top_materials, [{ nome: 'Câmara', total: 4 }]);
+  assert.deepEqual(data.top_by_cost_center, [{ centro: 'ECGM', material: 'Câmara', total: 4 }]);
+});
+
+test('statistics conta na receita só os dias da reserva dentro do período', async (t) => {
+  const line = { price_day: '10.00', quantity: 1, ciclica_id: null, reserve_state_id: 5 };
+  const { data } = await statisticsWithLines(t, [
+    { ...line, name: 'Começa antes', start_date: '2026-10-25', end_date: '2026-11-03' },
+    { ...line, name: 'Acaba depois', start_date: '2026-11-09', end_date: '2026-11-20' },
+    { ...line, name: 'Cobre tudo', start_date: '2026-10-01', end_date: '2026-12-31' },
+  ]);
+
+  assert.deepEqual(data.top_revenue, [
+    { nome: 'Cobre tudo', dinheiro_gerado: 100 },
+    { nome: 'Começa antes', dinheiro_gerado: 30 },
+    { nome: 'Acaba depois', dinheiro_gerado: 20 },
+  ]);
+});
+
+test('statistics conta nas cíclicas só os dias da semana certos dentro do período', async (t) => {
+  // Entre 1 e 10 de novembro de 2026 há dois domingos (1, 8), duas segundas (2, 9) e um sábado (7)
+  const line = {
+    price_day: '10.00', quantity: 1, start_date: '2026-10-01', end_date: '2026-12-31', reserve_state_id: 2,
+  };
+  const { data } = await statisticsWithLines(t, [
+    { ...line, name: 'Domingo', ciclica_id: 2 },
+    { ...line, name: 'Segunda', ciclica_id: 3 },
+    { ...line, name: 'Sábado', ciclica_id: 8 },
+  ]);
+
+  assert.deepEqual(data.top_revenue, [
+    { nome: 'Domingo', dinheiro_gerado: 20 },
+    { nome: 'Segunda', dinheiro_gerado: 20 },
+    { nome: 'Sábado', dinheiro_gerado: 10 },
+  ]);
+});

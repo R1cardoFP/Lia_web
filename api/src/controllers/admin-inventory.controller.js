@@ -263,8 +263,9 @@ async function updateItemUnit(request, response) {
           'SELECT id FROM item_unity WHERE kit_unity_id = ? AND item_unity_state_id <> 1 LIMIT 1',
           [unit.kit_unity_id],
         );
+        // Um kit em manutenção (4) só muda de estado na página do kit
         await connection.query(
-          'UPDATE kit_unity SET kit_unity_state_id = ?, updated_at = NOW() WHERE id = ?',
+          'UPDATE kit_unity SET kit_unity_state_id = ?, updated_at = NOW() WHERE id = ? AND kit_unity_state_id <> 4',
           [Number(stateId) !== 1 || badUnits.length ? 2 : 1, unit.kit_unity_id],
         );
       }
@@ -607,7 +608,7 @@ async function kitUnitDetail(request, response) {
 async function updateKitUnit(request, response) {
   const { lia_code: code, ipvc_ref: reference, kit_unity_state_id: requestedState, observacoes: observations } = request.body;
   const itemIds = request.body.items_kept;
-  if (!validCode(code) || ![1, 2, 3].includes(Number(requestedState)) ||
+  if (!validCode(code) || ![1, 2, 3, 4].includes(Number(requestedState)) ||
       !Array.isArray(itemIds) || itemIds.length === 0 || hasDuplicates(itemIds.map(String))) {
     return respondError(response, 422, 'Código LIA, estado e pelo menos um item são obrigatórios.');
   }
@@ -649,7 +650,8 @@ async function updateKitUnit(request, response) {
         WHERE id IN (${itemIds.map(() => '?').join(',')})`,
       [request.params.id, ...itemIds],
     );
-    const state = components.some((item) => Number(item.item_unity_state_id) !== 1)
+    // Com itens indisponíveis a mala fica oculta (2), exceto se foi pedida manutenção (4)
+    const state = Number(requestedState) !== 4 && components.some((item) => Number(item.item_unity_state_id) !== 1)
       ? 2 : Number(requestedState);
     await connection.query(
       `UPDATE kit_unity SET lia_code = ?, ipvc_ref = ?, observacoes = ?,
