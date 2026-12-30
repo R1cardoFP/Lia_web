@@ -350,6 +350,87 @@ test('impede a entrega antes ou depois do período autorizado', async () => {
   }
 });
 
+// Recebe em 2026-12-28 uma reserva entregue com a peça 10 e o kit 20
+async function receiveReservation(endDate, body) {
+  const calls = [];
+  const connection = {
+    async query(sql, params = []) {
+      calls.push({ sql, params });
+      if (sql.startsWith('SELECT * FROM reserves')) {
+        return [[{ id: 8, reserve_state_id: 7, end_date: endDate }]];
+      }
+      if (sql.startsWith('SELECT iu.id')) return [[{ id: 10, kit_unity_id: null }]];
+      if (sql.startsWith('SELECT ku.id')) return [[{ id: 20 }]];
+      return [{}];
+    },
+    async beginTransaction() { calls.push({ sql: 'BEGIN' }); },
+    async commit() { calls.push({ sql: 'COMMIT' }); },
+    async rollback() { calls.push({ sql: 'ROLLBACK' }); },
+    release() {},
+  };
+  const db = { async getConnection() { return connection; } };
+  const controller = createAdminReservationController(db, () => new Date(2026, 11, 28));
+  const response = createResponse();
+  await controller.receive({ params: { id: '8' }, body }, response);
+  return { calls, response, updates: calls.filter(({ sql }) => sql.startsWith('UPDATE reserves')) };
+}
+
+test('receber sem danos devolve e finaliza a reserva na mesma transação', async () => {
+  for (const [endDate, state] of [['2026-12-28', 5], ['2026-12-27', 6]]) {
+    const { calls, response, updates } = await receiveReservation(endDate, {});
+
+    assert.equal(response.statusCode, 200);
+    assert.match(response.body.message, /fica concluída/);
+    assert.equal(updates.length, 1);
+    assert.deepEqual(updates[0].params, ['2026-12-28', null, state, 8]);
+    assert.equal(calls.filter(({ sql }) => sql === 'BEGIN').length, 1);
+    assert.equal(calls.at(-1).sql, 'COMMIT');
+    assert.ok(calls.some(({ sql, params }) => sql.startsWith('UPDATE item_unity ') && params[0] === 1 && params[2] === 10));
+    assert.ok(calls.some(({ sql, params }) => sql.startsWith('UPDATE kit_unity ') && params[0] === 1 && params[2] === 20));
+  }
+});
+
+test('receber com uma peça ou um kit danificado deixa a reserva por finalizar', async () => {
+  for (const [body, table, unitId] of [
+    [{ broken_items: ['10'] }, 'UPDATE item_unity ', 10],
+    [{ broken_kits: ['20'] }, 'UPDATE kit_unity ', 20],
+  ]) {
+    for (const [endDate, state] of [['2026-12-28', 8], ['2026-12-27', 9]]) {
+      const { calls, response, updates } = await receiveReservation(endDate, body);
+
+      assert.equal(response.statusCode, 200);
+      assert.equal(response.body.message, 'Material recebido e estados sincronizados com sucesso!');
+      assert.equal(updates.length, 1);
+      assert.deepEqual(updates[0].params, ['2026-12-28', null, state, 8]);
+      assert.ok(calls.some(({ sql, params }) => sql.startsWith(table) && params[0] === 4 && params[2] === unitId));
+    }
+  }
+});
+
+test('receber com descrição e nada marcado deixa a reserva por finalizar', async () => {
+  for (const [endDate, state] of [['2026-12-28', 8], ['2026-12-27', 9]]) {
+    const { response, updates } = await receiveReservation(endDate, { return_notes: 'A câmara caiu' });
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Material recebido e estados sincronizados com sucesso!');
+    assert.equal(updates.length, 1);
+    assert.deepEqual(updates[0].params, ['2026-12-28', 'A câmara caiu', state, 8]);
+  }
+});
+
+test('finalizar continua a fechar reservas já devolvidas', async () => {
+  for (const [currentState, endDate, state] of [[8, '2026-12-28', 5], [9, '2026-12-27', 6]]) {
+    const db = createDatabase({ id: 8, reserve_state_id: currentState, end_date: endDate });
+    const controller = createAdminReservationController(db, () => new Date(2026, 11, 28));
+    const response = createResponse();
+
+    await controller.finalize({ params: { id: '8' } }, response);
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(db.calls.find(({ sql }) => sql.startsWith('UPDATE reserves')).params, [state, 8]);
+  }
+});
+
 test('permite entregar material nos dias inicial e final do período autorizado', async () => {
   const today = '2026-12-28';
   for (const [startDate, endDate] of [

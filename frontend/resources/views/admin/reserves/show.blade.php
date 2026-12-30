@@ -303,8 +303,8 @@
             <div class="d-flex mb-3">
                 <form action="{{ route('reserve.receive', $reserve->id) }}" method="post" class="mr-2">
                     @csrf
-                    <button type="submit" class="btn btn-success">
-                        <i class="fas fa-check"></i> Receber (Tudo OK)
+                    <button type="submit" class="btn btn-success" onclick="return confirm('Confirmas que o material veio todo e sem danos? A reserva fica concluída.')">
+                        <i class="fas fa-check"></i> Receber e finalizar
                     </button>
                 </form>
                 <button type="button" class="btn btn-danger" data-toggle="modal" data-target="#modalProblema">
