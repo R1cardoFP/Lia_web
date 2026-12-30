@@ -14,7 +14,7 @@ return [
     |
     */
 
-    'title' => 'Lia',
+    'title' => 'LIA Reservas',
     'title_prefix' => '',
     'title_postfix' => '',
 
@@ -45,9 +45,9 @@ return [
     |
     */
 
-    'logo' => '<b>Lia</b>',
-    'logo_img' => 'images/default.png',
-    'logo_img_class' => 'brand-image img-square',
+    'logo' => '<b>LIA Reservas</b>',
+    'logo_img' => 'images/lia/logo.png',
+    'logo_img_class' => 'brand-image img-square lia-admin-logo',
     'logo_img_xl' => null,
     'logo_img_xl_class' => 'brand-image-xs',
     'logo_img_alt' => 'LIA',
@@ -127,7 +127,7 @@ return [
     'classes_content_wrapper' => '',
     'classes_content_header' => '',
     'classes_content' => '',
-    'classes_sidebar' => 'sidebar-light-blue elevation-4',
+    'classes_sidebar' => 'sidebar-dark-primary elevation-4',
     'classes_sidebar_nav' => '',
     'classes_topnav' => 'navbar-blue navbar-dark',
     'classes_topnav_nav' => 'navbar-expand',
@@ -188,7 +188,7 @@ return [
     */
 
     'use_route_url' => false,
-    'dashboard_url' => '/',
+    'dashboard_url' => '/admin/home',
     'logout_url' => 'logout',
     'login_url' => 'login',
     'register_url' => 'register',
@@ -224,127 +224,134 @@ return [
     |
     */
 
-    
     'menu' => [
+        [
+            'text' => 'Painel',
+            'icon' => 'fas fa-fw fa-chart-pie',
+            'url' => '/admin/home',
+        ],
         [
             'text' => 'Categorias',
             'icon' => 'fas fa-fw fa-folder',
-            'url'  => '/admin/categories',
+            'url' => '/admin/categories',
         ],
         [
-            'text'    => 'Kits',
-            'icon'    => 'fas fa-fw fa-th',
+            'text' => 'Kits',
+            'icon' => 'fas fa-fw fa-box',
             'submenu' => [
                 [
-                    'text' => 'Lista de Kits',
-                    'url'  => '/admin/kits',
-                    'active' => ['regex:@^admin/kits/[0-9]+$@']
+                    'text' => 'Todos os kits',
+                    'url' => '/admin/kits',
+                    'active' => ['regex:@^admin/kits/[0-9]+$@'],
                 ],
                 [
-                    'text' => 'Lista de Kits Ocultos',
-                    'url'  => '/admin/kit-unities/ocultos',
+                    'text' => 'Kits ocultos',
+                    'url' => '/admin/kit-unities/ocultos',
                 ],
                 [
-                    'text' => 'Criar Novo Kit',
-                    'url'  => '/admin/kits/create'
-                ]
-            ]
-        ],
-        [
-            'text'    => 'Itens',
-            'icon'    => 'fas fa-fw fa-th',
-            'submenu' => [
-                [
-                    'text' => 'Lista de Itens',
-                    'url'  => '/admin/itens',
-                    'active' => ['regex:@^admin/itens/[0-9]+$@']
-                ],
-                [
-                    'text' => 'Lista de Itens Ocultos',
-                    'url'  => '/admin/itens/lista-ocultos',
-                ],
-                [
-                    'text' => 'Itens em Manutenção',
-                    'url'  => '/admin/itens/manutencao',
-                ],
-                [
-                    'text' => 'Criar Novo Item',
-                    'url'  => '/admin/itens/create'
-                ]
-            ]
-        ],
-        [
-            'text'    => 'Reservas',
-            'icon'    => 'fas fa-fw fa-shopping-cart',
-            'submenu' => [
-                [
-                    'text' => 'Todas as Reservas',
-                    'url'  => '/admin/reserves/',
-                ],
-                [
-                    'text' => 'Reservas Pendentes',
-                    'url'  => '/admin/reserves/pending'
-                ],
-                [
-                    'text' => 'Reservas em Atraso',
-                    'url'  => '/admin/reserves/delayed',
-                ],
-                [
-                    'text' => 'Reservas em Curso',
-                    'url'  => '/admin/reserves/ongoing',
-                ],
-                [
-                    'text' => 'Reservas não Autorizadas',
-                    'url'  => '/admin/reserves/unauthorized',
-                ],
-                [
-                    'text' => 'Reservas Finalizadas',
-                    'url'  => '/admin/reserves/completed',
+                    'text' => 'Criar kit',
+                    'url' => '/admin/kits/create',
                 ],
             ],
         ],
         [
-            'text'    => 'Centros de Custo',
-            'icon'    => 'fas fa-fw fa-shopping-cart',
+            'text' => 'Equipamentos',
+            'icon' => 'fas fa-fw fa-camera',
             'submenu' => [
                 [
-                    'text' => 'Todos os Centros',
-                    'url'  => '/admin/centros/',
+                    'text' => 'Todos os equipamentos',
+                    'url' => '/admin/itens',
                 ],
                 [
-                    'text' => 'Criar Centro',
-                    'url'  => '/admin/centros/create'
+                    'text' => 'Equipamentos ocultos',
+                    'url' => '/admin/itens/lista-ocultos',
+                ],
+                [
+                    'text' => 'Equipamentos em manutenção',
+                    'url' => '/admin/itens/manutencao',
+                ],
+                [
+                    'text' => 'Criar equipamento',
+                    'url' => '/admin/itens/create',
                 ],
             ],
         ],
         [
-            'text' => 'Espaço Lia',
-            'icon' => 'fas fa-fw fa-laptop',
-            'url'  => '/admin/lia-space/',
+            'text' => 'Reservas',
+            'icon' => 'fas fa-fw fa-calendar-check',
+            'submenu' => [
+                [
+                    'text' => 'Todas as reservas',
+                    'url' => '/admin/reserves/',
+                ],
+                [
+                    'text' => 'Reservas pendentes',
+                    'url' => '/admin/reserves/pending',
+                ],
+                [
+                    'text' => 'Reservas em atraso',
+                    'url' => '/admin/reserves/delayed',
+                ],
+                [
+                    'text' => 'Reservas em curso',
+                    'url' => '/admin/reserves/ongoing',
+                ],
+                [
+                    'text' => 'Reservas não autorizadas',
+                    'url' => '/admin/reserves/unauthorized',
+                ],
+                [
+                    'text' => 'Reservas finalizadas',
+                    'url' => '/admin/reserves/completed',
+                ],
+            ],
         ],
         [
-            'text' => 'Reservas Lia',
+            'text' => 'Centros de custos',
+            'icon' => 'fas fa-fw fa-building',
+            'submenu' => [
+                [
+                    'text' => 'Todos os centros',
+                    'url' => '/admin/centros/',
+                ],
+                [
+                    'text' => 'Criar centro',
+                    'url' => '/admin/centros/create',
+                ],
+            ],
+        ],
+        [
+            'text' => 'Espaço LIA',
             'icon' => 'fas fa-fw fa-desktop',
-            'url'  => '/admin/lia-space/reservas',
-        ],
-        [
-            'text' => 'Disp. Técnico',
-            'icon' => 'fas fa-fw fa-calendar',
             'submenu' => [
                 [
-                    'text' => 'Horários',
-                    'url'  => '/admin/disponibilidade',
+                    'text' => 'Sala',
+                    'url' => '/admin/lia-space/',
                 ],
                 [
-                    'text' => 'Criar Horário',
-                    'url'  => '/admin/disponibilidade/create'
+                    'text' => 'Reservas da sala',
+                    'url' => '/admin/lia-space/reservas',
+                ],
+            ],
+        ],
+        [
+            'text' => 'Horários do técnico',
+            'icon' => 'fas fa-fw fa-clock',
+            'submenu' => [
+                [
+                    'text' => 'Todos os horários',
+                    'url' => '/admin/disponibilidade',
+                ],
+                [
+                    'text' => 'Criar horário',
+                    'url' => '/admin/disponibilidade/create',
                 ],
             ],
         ],
         [
             'text' => 'Utilizadores',
-            'icon' => 'fas fa-fw fa-user',
-            'url'  => '/admin/users',
+            'icon' => 'fas fa-fw fa-users',
+            'url' => '/admin/users',
         ],
     ],
 

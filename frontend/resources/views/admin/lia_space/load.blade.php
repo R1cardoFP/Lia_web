@@ -1,78 +1,83 @@
-@php
-@endphp
 @extends('adminlte::page')
 
-@section('title', 'Editar Reserva')
+@section('title', 'Editar atribuição')
 
 @section('content')
-<div class="d-flex flex-column">
-    <form id="confirmForm" action="{{ route('lia_space.load', $space->space_code) }}" method="POST">
+<div class="lia-admin-space-form-page lia-admin-space-assignment-page">
+    <ol class="lia-admin-breadcrumb" aria-label="Navegação estrutural">
+        <li><a href="{{ route('admin.home') }}">Painel</a></li>
+        <li><a href="{{ route('space.index') }}">Espaço LIA</a></li>
+        <li aria-current="page">Editar atribuição</li>
+    </ol>
+    <header class="lia-admin-equipment-heading lia-admin-space-form-heading">
+        <h1>Editar atribuição do posto {{ $space->space_code }}</h1>
+    </header>
+
+    <form id="confirmForm" action="{{ route('lia_space.load', $space->space_code) }}" method="POST" class="lia-admin-space-form lia-admin-space-assignment-form">
         @csrf
         @method('PUT')
-        <br>
-        <div class="card-body">
-                <div class="form-group">
-                    <label for="occupant_id">Email do Posto</label>
-                    <select class="form-control" name="occupant_id">
-                    @foreach ($users as $user)
-                        <option value="{{ $user->id }}" 
-                                @if(old('occupant_id', $space->occupant_id) == $user->id) selected @endif>
-                            {{ $user->email }}
-                        </option>
-                    @endforeach
-                    </select>
 
+        <section class="card lia-admin-equipment-form-card">
+            <div class="card-body">
+                <div class="lia-admin-space-assignment-fields lia-admin-space-load-fields">
+                    <div class="form-group lia-admin-space-user-field">
+                        <label for="occupant_id">Email do posto</label>
+                        <select class="form-control" id="occupant_id" name="occupant_id">
+                            @foreach ($users as $user)
+                                <option value="{{ $user->id }}" @if(old('occupant_id', $space->occupant_id) == $user->id) selected @endif>
+                                    {{ $user->email }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('occupant_id')
+                            <span class="text-danger error">{{ $message }}</span>
+                        @enderror
+                    </div>
+                    <div class="form-group">
+                        <label for="start_date">Data de início</label>
+                        <input id="start_date" name="start_date" type="datetime-local" class="form-control" value="{{ old('start_date', $space->start_date) }}">
+                        @error('start_date')
+                            <span class="text-danger error">{{ $message }}</span>
+                        @enderror
+                    </div>
+                    <div class="form-group">
+                        <label for="end_date">Data de fim</label>
+                        <input id="end_date" name="end_date" type="datetime-local" class="form-control" value="{{ old('end_date', $space->end_date) }}">
+                        @error('end_date')
+                            <span class="text-danger error">{{ $message }}</span>
+                        @enderror
+                    </div>
+                    <div class="form-group lia-admin-space-reason-field">
+                        <label for="description">Motivo da reserva</label>
+                        <input id="description" name="description" type="text" class="form-control" value="{{ old('description', $space->description) }}">
+                        @if($errors->has('description'))
+                            <span class="text-danger">{{ $errors->first('description') }}</span>
+                        @endif
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="startDate">Data de Início</label>
-                    <input name="start_date" type="datetime-local" class="form-control" value="{{ old('start_date', $space->start_date) }}">
-                    @error('start_date')
-                        <span style="color:red" class="error">{{ $message }}</span>
-                    @enderror
-                </div>
-                <div class="form-group">
-                    <label for="endDate">Data de Fim</label>
-                    <input name="end_date" type="datetime-local" class="form-control"value="{{ old('end_date', $space->end_date) }}">
-                    @error('end_date')
-                        <span style="color:red" class="error">{{ $message }}</span>
-                    @enderror
-                </div>
-                <div class="form-group">
-                    <label for="description">Motivo de Reserva</label>
-                    <input name="description" type="text" class="form-control" value="{{ old('description', $space->description) }}">
-                    <span style="color:red">{{$errors->first('description')}}</span>
+                <div class="lia-admin-space-form-actions">
+                    <button type="button" class="btn btn-dark" onclick="confirmReservation()">Guardar</button>
                 </div>
             </div>
-            <div class="card-footer">
-                <button type="button" class="btn btn-outline-dark mt-auto" onclick="confirmReservation()" style="width: 140px;">Atualizar Reserva</button>
-            </div>
-        </form>
-    </div>
+        </section>
+    </form>
 </div>
 @endsection
 
 @section('js')
-<script type="text/javascript">
+<script>
     function confirmReservation() {
-        console.log('confirmReservation function called'); // Verificação de chamada da função
         Swal.fire({
-            title: 'Concluir Reserva',
-            text: 'Tem a certeza que deseja concluir a reserva?',
+            title: 'Guardar atribuição',
+            text: 'Tem a certeza que deseja guardar as alterações?',
             showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Sim, Concluir',
-            cancelButtonText: 'Não'
-        }).then((result) => {
+            confirmButtonText: 'Guardar',
+            cancelButtonText: 'Cancelar'
+        }).then(function (result) {
             if (result.value) {
-                document.getElementById("confirmForm").submit(); // Submete o formulário de confirmação
+                document.getElementById('confirmForm').submit();
             }
         });
     }
-
-    $(document).ready(function() {
-        $('[data-toggle="popover"]').popover();
-    });
 </script>
-
 @endsection

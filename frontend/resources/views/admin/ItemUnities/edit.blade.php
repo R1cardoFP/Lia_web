@@ -1,111 +1,168 @@
 @extends('adminlte::page')
 
-@section('title', 'Definir Unidades')
+@section('title', 'Editar unidades')
 
 @section('content')
-<br>
-    <div class="d-flex flex-column">
-            <p class="text-dark list-group-item-text mb-4" style="font-size: 1.2rem;">
-                Códigos LIA para as {{ session('dados_item_edicao.quantity') }} Unidades de "{{ $item->nome }}"
-            </p>
-            <form action="{{ route('itens.updateUnitiesEtapa', $item->id) }}" method="POST" novalidate>
-                @csrf
+<div class="lia-admin-equipment lia-admin-equipment-form-page">
+    <ol class="lia-admin-breadcrumb" aria-label="Navegação estrutural">
+        <li><a href="{{ route('admin.home') }}">Painel</a></li>
+        <li><a href="{{ route('itens.index') }}">Equipamentos</a></li>
+        <li><a href="{{ route('itens.edit', $item->id) }}">{{ $item->nome }}</a></li>
+        <li aria-current="page">Unidades</li>
+    </ol>
 
-                <p class="text-dark list-group-item-text mt-2" style="font-size: 1.2rem;">Unidades Já Registadas</p> 
-                <p class="text-muted">Podes atualizar os códigos das unidades atuais.</p>
+    <header class="lia-admin-equipment-heading lia-admin-equipment-form-heading">
+        <h1>Editar unidades</h1>
+    </header>
 
-                @foreach($unidadesAtuais as $unidade)
-                    <div class="form-group">
-                        <label>Código LIA da Unidade #{{ $loop->iteration }}</label>
-                        <input type="text" name="lias_atuais[{{ $unidade->id }}]" class="form-control" value="{{ old('lias_atuais.'.$unidade->id, $unidade->lia_code) }}" required>
-                        @if($errors->has("lias_atuais.".$unidade->id))
-                            <span style="color:red">{{ $errors->first("lias_atuais.".$unidade->id) }}</span>
-                        @endif
-                    </div>
+    <p class="lia-admin-equipment-intro">
+        Quantidade total: {{ session('dados_item_edicao.quantity') }}
+    </p>
 
-                    <div class="form-group">
-                            <label>Referência IPVC</label>
-                            <input type="text" name="ipvc_ref_atuais[{{ $unidade->id }}]" class="form-control" value="{{ old('ipvc_ref_atuais.' . $unidade->id, $unidade->ipvc_ref) }}" placeholder="Ex: IPVC-XXXX">
+    <form action="{{ route('itens.updateUnitiesEtapa', $item->id) }}" method="POST" novalidate>
+        @csrf
+
+        <h2 class="lia-admin-unit-section-title">Unidades já registadas</h2>
+        <p class="lia-admin-equipment-intro">Podes atualizar os códigos e os dados das unidades atuais.</p>
+
+        @foreach($unidadesAtuais as $unidade)
+            <section class="card lia-admin-equipment-form-card lia-admin-unit-entry">
+                <div class="card-body">
+                    <h3>Unidade {{ $loop->iteration }}</h3>
+                    <div class="lia-admin-unit-fields">
+                        <div class="form-group">
+                            <label for="lia-current-{{ $unidade->id }}">Código LIA</label>
+                            <input type="text"
+                                   id="lia-current-{{ $unidade->id }}"
+                                   name="lias_atuais[{{ $unidade->id }}]"
+                                   class="form-control"
+                                   value="{{ old('lias_atuais.'.$unidade->id, $unidade->lia_code) }}"
+                                   required>
+                            @if($errors->has("lias_atuais.".$unidade->id))
+                                <span class="text-danger">{{ $errors->first("lias_atuais.".$unidade->id) }}</span>
+                            @endif
+                        </div>
+
+                        <div class="form-group">
+                            <label for="ipvc-current-{{ $unidade->id }}">Referência IPVC</label>
+                            <input type="text"
+                                   id="ipvc-current-{{ $unidade->id }}"
+                                   name="ipvc_ref_atuais[{{ $unidade->id }}]"
+                                   class="form-control"
+                                   value="{{ old('ipvc_ref_atuais.' . $unidade->id, $unidade->ipvc_ref) }}"
+                                   placeholder="Ex.: IPVC-XXXX">
                             @if($errors->has("ipvc_ref_atuais." . $unidade->id))
-                                <span style="color:red; display:block;">{{ $errors->first("ipvc_ref_atuais." . $unidade->id) }}</span>
+                                <span class="text-danger">{{ $errors->first("ipvc_ref_atuais." . $unidade->id) }}</span>
                             @endif
                         </div>
 
-                        {{-- Número de Série --}}
-                        <div class="form-group mb-4">
-                            <label>Número de Série (Serial Number)</label>
-                            <input type="text" name="serial_number_atuais[{{ $unidade->id }}]" class="form-control" value="{{ old('serial_number_atuais.' . $unidade->id, $unidade->serial_number) }}" placeholder="Ex: SN-XXXX">
+                        <div class="form-group">
+                            <label for="serial-current-{{ $unidade->id }}">Número de série</label>
+                            <input type="text"
+                                   id="serial-current-{{ $unidade->id }}"
+                                   name="serial_number_atuais[{{ $unidade->id }}]"
+                                   class="form-control"
+                                   value="{{ old('serial_number_atuais.' . $unidade->id, $unidade->serial_number) }}"
+                                   placeholder="Ex.: SN-XXXX">
                             @if($errors->has("serial_number_atuais." . $unidade->id))
-                                <span style="color:red; display:block;">{{ $errors->first("serial_number_atuais." . $unidade->id) }}</span>
+                                <span class="text-danger">{{ $errors->first("serial_number_atuais." . $unidade->id) }}</span>
                             @endif
                         </div>
 
-                    <div class="form-group mb-5 pb-3">
-                        <label>Data de Aquisição </label>
-                        <input type="date" name="data_aquisicao_atuais[{{ $unidade->id }}]" class="form-control" max="{{ date('Y-m-d') }}"
-       value="{{ old('data_aquisicao_atuais.' . $unidade->id, $unidade->data_aquisicao ? $unidade->data_aquisicao->format('Y-m-d') : '') }}">
-                        @if($errors->has("data_aquisicao_atuais.".$unidade->id))
-                            <span style="color:red; display:block;">{{ $errors->first("data_aquisicao_atuais.".$unidade->id) }}</span>
-                        @endif
+                        <div class="form-group">
+                            <label for="date-current-{{ $unidade->id }}">Data de aquisição</label>
+                            <input type="date"
+                                   id="date-current-{{ $unidade->id }}"
+                                   name="data_aquisicao_atuais[{{ $unidade->id }}]"
+                                   class="form-control"
+                                   max="{{ date('Y-m-d') }}"
+                                   value="{{ old('data_aquisicao_atuais.' . $unidade->id, $unidade->data_aquisicao ? $unidade->data_aquisicao->format('Y-m-d') : '') }}">
+                            @if($errors->has("data_aquisicao_atuais.".$unidade->id))
+                                <span class="text-danger">{{ $errors->first("data_aquisicao_atuais.".$unidade->id) }}</span>
+                            @endif
+                        </div>
                     </div>
-                @endforeach
-
-                @if($novasUnidadesQtd > 0)
-                    <hr>
-                     <p class="text-primary mt-4" style="font-size: 1.2rem;">Novas Unidades (+{{ $novasUnidadesQtd }})</p> 
-                    
-                    <p class="text-muted">Insere o código LIA para o novo stock adicionado.</p>
-
-                    @for ($i = 0; $i < $novasUnidadesQtd; $i++)
-                        <div class="form-group">
-                            <label class="text-dark">Novo Código LIA da Unidade #{{ $unidadesAtuais->count() + $i + 1 }}</label>
-                            <input type="text" name="novos_lias[]" class="form-control" value="{{ old('novos_lias.'.$i) }}" placeholder="Introduza o novo código LIA" required>
-                            @if($errors->has("novos_lias.".$i))
-                                <span style="color:red">{{ $errors->first("novos_lias.".$i) }}</span>
-                            @endif
-                        </div>
-
-                        <div class="form-group">
-                                <label class="text-dark">Nova Referência IPVC</label>
-                                <input type="text" name="ipvc_ref_novas[]" class="form-control" value="{{ old('ipvc_ref_novas.' . $i) }}" placeholder="Introduza a referência IPVC">
-                                @if($errors->has("ipvc_ref_novas." . $i))
-                                    <span style="color:red; display:block;">{{ $errors->first("ipvc_ref_novas." . $i) }}</span>
-                                @endif
-                            </div>
-
-                            {{-- Novo Número de Série --}}
-                            <div class="form-group mb-4">
-                                <label class="text-dark">Novo Número de Série</label>
-                                <input type="text" name="serial_number_novas[]" class="form-control" value="{{ old('serial_number_novas.' . $i) }}" placeholder="Introduza o número de série">
-                                @if($errors->has("serial_number_novas." . $i))
-                                    <span style="color:red; display:block;">{{ $errors->first("serial_number_novas." . $i) }}</span>
-                                @endif
-                            </div>
-
-                       <div class="form-group mb-5 pb-3">
-                            <label class="text-dark">Data de Aquisição</label>
-                            <input type="date" name="data_aquisicao_novas[]" class="form-control" max="{{ date('Y-m-d') }}" value="{{ old('data_aquisicao_novas.'.$i) }}">
-                            @if($errors->has("data_aquisicao_novas.".$i))
-                                <span style="color:red; display:block;">{{ $errors->first("data_aquisicao_novas.".$i) }}</span>
-                            @endif
-                        </div>
-                    @endfor
-                @endif
-
-                <div class="mt-4">
-                    <button type="button" onclick="window.history.back();" class="btn btn-secondary mr-2" style="width: 140px;">
-                        Voltar
-                    </button>
-                    <button type="submit" class="btn btn-primary" style="width: 180px;">Finalizar e Guardar</button>
                 </div>
-            </form>
-    </div>
+            </section>
+        @endforeach
 
-    @if($errors->any())
+        @if($novasUnidadesQtd > 0)
+            <h2 class="lia-admin-unit-section-title">Novas unidades (+{{ $novasUnidadesQtd }})</h2>
+            <p class="lia-admin-equipment-intro">Insere os códigos e os dados das novas unidades.</p>
+
+            @for ($i = 0; $i < $novasUnidadesQtd; $i++)
+                <section class="card lia-admin-equipment-form-card lia-admin-unit-entry">
+                    <div class="card-body">
+                        <h3>Unidade {{ $unidadesAtuais->count() + $i + 1 }} (nova)</h3>
+                        <div class="lia-admin-unit-fields">
+                            <div class="form-group">
+                                <label for="lia-new-{{ $i }}">Código LIA</label>
+                                <input type="text"
+                                       id="lia-new-{{ $i }}"
+                                       name="novos_lias[]"
+                                       class="form-control"
+                                       value="{{ old('novos_lias.'.$i) }}"
+                                       placeholder="Introduza o novo código LIA"
+                                       required>
+                                @if($errors->has("novos_lias.".$i))
+                                    <span class="text-danger">{{ $errors->first("novos_lias.".$i) }}</span>
+                                @endif
+                            </div>
+
+                            <div class="form-group">
+                                <label for="ipvc-new-{{ $i }}">Referência IPVC</label>
+                                <input type="text"
+                                       id="ipvc-new-{{ $i }}"
+                                       name="ipvc_ref_novas[]"
+                                       class="form-control"
+                                       value="{{ old('ipvc_ref_novas.' . $i) }}"
+                                       placeholder="Introduza a referência IPVC">
+                                @if($errors->has("ipvc_ref_novas." . $i))
+                                    <span class="text-danger">{{ $errors->first("ipvc_ref_novas." . $i) }}</span>
+                                @endif
+                            </div>
+
+                            <div class="form-group">
+                                <label for="serial-new-{{ $i }}">Número de série</label>
+                                <input type="text"
+                                       id="serial-new-{{ $i }}"
+                                       name="serial_number_novas[]"
+                                       class="form-control"
+                                       value="{{ old('serial_number_novas.' . $i) }}"
+                                       placeholder="Introduza o número de série">
+                                @if($errors->has("serial_number_novas." . $i))
+                                    <span class="text-danger">{{ $errors->first("serial_number_novas." . $i) }}</span>
+                                @endif
+                            </div>
+
+                            <div class="form-group">
+                                <label for="date-new-{{ $i }}">Data de aquisição</label>
+                                <input type="date"
+                                       id="date-new-{{ $i }}"
+                                       name="data_aquisicao_novas[]"
+                                       class="form-control"
+                                       max="{{ date('Y-m-d') }}"
+                                       value="{{ old('data_aquisicao_novas.'.$i) }}">
+                                @if($errors->has("data_aquisicao_novas.".$i))
+                                    <span class="text-danger">{{ $errors->first("data_aquisicao_novas.".$i) }}</span>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            @endfor
+        @endif
+
+        <div class="lia-admin-equipment-actions">
+            <button type="button" onclick="window.history.back();" class="btn btn-outline-dark">Voltar</button>
+            <button type="submit" class="btn btn-primary">Finalizar e guardar</button>
+        </div>
+    </form>
+</div>
+
+@if($errors->any())
     <script>
-        // Aguarda a página carregar totalmente
         window.addEventListener('load', function() {
-            // Aguarda o carregamento dos scripts do AdminLTE antes de mostrar o erro.
             setTimeout(function() {
                 Swal.fire({
                     icon: 'error',

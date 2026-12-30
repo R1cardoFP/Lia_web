@@ -3,48 +3,35 @@
 @section('title', 'Configurar Unidades do Kit')
 
 @section('content')
-<style>
-    
-.selected-items-list {
-    min-height: 40px;
-    border: 1px dashed #ced4da;
-    padding: 10px;
-    background: #ffffff;
-    border-radius: 4px;
-}
+<div class="lia-admin-kit-create">
+    <ol class="lia-admin-breadcrumb" aria-label="Navegação estrutural">
+        <li><a href="{{ route('admin.home') }}">Painel</a></li>
+        <li><a href="{{ route('kits.index') }}">Kits</a></li>
+        <li aria-current="page">Configurar unidades</li>
+    </ol>
+    <header class="lia-admin-equipment-heading lia-admin-kit-form-heading">
+        <div>
+            <h1>Configurar unidades do kit</h1>
+            <p>{{ $kitName }} · {{ $quantity }} {{ $quantity === 1 ? 'unidade' : 'unidades' }}</p>
+        </div>
+    </header>
 
-.available-items-container {
-    max-height: 280px;
-    overflow-y: auto;
-}
-
-.available-item {
-    cursor: pointer;
-    transition: background 0.2s;
-}
-
-.available-item:hover {
-    background: #f0f8ff;
-}
-</style>
-
-<br>
-<div class="d-flex flex-column">
-     <p class="text-dark list-group-item-text" style="font-size: 1.2rem;">Códigos LIA para as {{ $quantity }} Unidades de "{{ $kitName }}" </p> 
-    <hr class="w-100" style="margin-left: 0;">
-
-    <form action="{{ route('kits.storeUnities') }}" method="POST" class="w-100" novalidate >
+    <form action="{{ route('kits.storeUnities') }}" method="POST" class="lia-admin-kit-unit-form" novalidate>
         @csrf
         @method('POST')
 
         
         @for ($i = 0; $i < $quantity; $i++)
-            <div class="mb-5">
-                <label>Código LIA da Unidade #{{ $i + 1 }}</label>
+            <section class="card lia-admin-equipment-form-card lia-admin-kit-unit-card">
+                <div class="card-header">
+                    <h2>Unidade #{{ $i + 1 }}</h2>
+                </div>
+                <div class="card-body">
+                <div class="form-group">
+                    <label for="lia_code_{{ $i }}">Código LIA</label>
                 
                 {{-- Campo do Código LIA desta unidade específica --}}
-                <div class="form-group">
-                    <input type="text" name="lia_codes[{{ $i }}]" class="form-control" value="{{ old('lia_codes.'.$i) }}" required>
+                    <input type="text" id="lia_code_{{ $i }}" name="lia_codes[{{ $i }}]" class="form-control" value="{{ old('lia_codes.'.$i) }}" required>
                     @if($errors->has("lia_codes.$i"))
                         <span class="text-danger">{{ $errors->first("lia_codes.$i") }}</span>
                     @endif
@@ -59,20 +46,20 @@
                 </div>
                 
                 <div class="form-group">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <label class="m-0">Itens integrados nesta Unidade:</label>
+                    <div class="lia-admin-kit-selector-heading">
+                        <label class="m-0">Equipamentos integrados nesta unidade</label>
                         {{-- Botão elegante para disparar o Modal --}}
                         <button type="button" class="btn btn-sm btn-outline-primary open-selector-btn" data-unit="{{ $i }}">
-                            <i class="fas fa-plus"></i> Associar Itens
+                            <i class="fas fa-plus" aria-hidden="true"></i> Associar equipamentos
                         </button>
                     </div>
 
                     
-                    <div class="alert alert-danger py-2 px-3 mb-2 d-none hidden-item-warning" id="warning-unity-{{ $i }}">
-                         Selecionou um item oculto ou em manutenção! Esta unidade vai ficar com estado oculto automaticamente.
+                    <div class="alert alert-danger d-none hidden-item-warning" id="warning-unity-{{ $i }}">
+                         Selecionou um equipamento oculto ou em manutenção. Esta unidade ficará automaticamente oculta.
                     </div>
 
-                   <div class="selected-items-list" id="selected-container-{{ $i }}">
+                   <div class="selected-items-list lia-admin-kit-selected-items" id="selected-container-{{ $i }}">
                         @if(old("items_for_unity.$i"))
                             @foreach(old("items_for_unity.$i") as $oldItemId)
                                 @php
@@ -81,7 +68,7 @@
                                 @endphp
                                 
                                 @if($itemRecuperado)
-                                    <div class="d-flex justify-content-between align-items-center mb-2 p-2 border rounded bg-light style-row" 
+                                    <div class="lia-admin-kit-selected-row style-row"
                                         id="selected-item-{{ $itemRecuperado->id }}" data-state="{{ $itemRecuperado->item_unity_state_id }}">
                                         <input type="hidden" name="items_for_unity[{{ $i }}][]" value="{{ $itemRecuperado->id }}">
                                         <span>
@@ -94,13 +81,13 @@
                                                 <span class="badge badge-warning ml-2 text-dark">Manutenção</span>
                                             @endif
                                         </span>
-                                        <button type="button" class="btn btn-danger btn-sm remove-item-btn" data-id="{{ $itemRecuperado->id }}" data-unit="{{ $i }}">X</button>
+                                        <button type="button" class="btn btn-outline-danger btn-sm remove-item-btn" data-id="{{ $itemRecuperado->id }}" data-unit="{{ $i }}" aria-label="Remover equipamento {{ $itemRecuperado->lia_code }}">Remover</button>
                                     </div>
                                 @endif
                             @endforeach
                         @else
                             {{-- Estado inicial padrão quando a página é aberta pela primeira vez --}}
-                            <p class="text-muted m-0 small visual-placeholder">Nenhum item adicionado a esta unidade.</p>
+                            <p class="text-muted m-0 small visual-placeholder">Nenhum equipamento adicionado a esta unidade.</p>
                         @endif
                     </div>
                     @if($errors->has("items_for_unity.$i"))
@@ -109,34 +96,36 @@
                         </span>
                     @endif
                 </div>
-            </div>
+                </div>
+            </section>
             @if($i < $quantity - 1)
-                <hr class="my-4">
+                <div class="lia-admin-kit-unit-spacer" aria-hidden="true"></div>
             @endif
         @endfor
 
         
-         <div class="mt-4">
-            <button type="button" onclick="window.history.back();" class="btn btn-secondary" style="width: 140px;">Voltar</button>
-            <button type="submit" class="btn btn-primary" style="width: 150px;">Criar Kit</button>
+         <div class="lia-admin-kit-form-actions">
+            <button type="button" onclick="window.history.back();" class="btn btn-secondary">Voltar</button>
+            <button type="submit" class="btn btn-primary">Criar kit</button>
         </div>
     </form>
 </div>
 
 
-<div class="modal fade" id="itemSelectorModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade lia-admin-kit-selector-modal" id="itemSelectorModal" tabindex="-1" aria-labelledby="itemSelectorModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header bg-light">
-                <h5 class="modal-title">Adicionar Itens à <span id="modal-unit-title" class="font-weight-bold">Unidade</span></h5>
+                <h5 class="modal-title" id="itemSelectorModalLabel">Associar equipamentos à <span id="modal-unit-title" class="font-weight-bold">Unidade</span></h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
             <div class="modal-body">
-                <div class="p-1">
-                    <h6><i class="fas fa-search"></i> Procurar e Adicionar Itens Livres</h6>
-                    <input type="text" class="form-control mb-3" id="search-items-modal" placeholder="Pesquise itens por nome ou código lia..." autocomplete="off">
+                <div>
+                    <h6><i class="fas fa-search" aria-hidden="true"></i> Procurar e adicionar equipamentos livres</h6>
+                    <label class="sr-only" for="search-items-modal">Pesquisar equipamentos por nome ou código LIA</label>
+                    <input type="text" class="form-control mb-3" id="search-items-modal" placeholder="Pesquisar por nome ou código LIA..." autocomplete="off">
                     
                     <div class="available-items-container border p-2 rounded bg-white">
                         @foreach ($itensLivres as $item)
@@ -145,17 +134,17 @@
                                 data-nome="{{ $item->item->nome ?? 'Sem Nome' }}" 
                                 data-code="{{ $item->lia_code }}"
                                 data-state="{{ $item->item_unity_state_id }}">
-                                <span>
+                                <span class="lia-admin-kit-available-name">
                                     <strong>{{ $item->item->nome ?? 'Sem Nome' }}</strong> 
-                                   <span class="ml-3 text-secondary" style="font-size: 0.95rem; font-weight: 500;">
+                                   <span class="lia-admin-kit-available-code">
                                         {{ $item->lia_code }}
                                     </span>
                                     
                                    
                                     @if($item->item_unity_state_id == 2)
-                                        <span class="ml-2" style="color: red; font-size: 0.8rem; font-weight: bold;">Oculto</span>
+                                        <span class="badge badge-secondary ml-2">Oculto</span>
                                     @elseif($item->item_unity_state_id == 4)
-                                        <span class="ml-2" style="color: orange; font-size: 0.8rem; font-weight: bold;">Manutenção</span>
+                                        <span class="badge badge-warning ml-2">Manutenção</span>
                                     @endif
                                 </span>
                                 <button type="button" class="btn btn-primary btn-sm modal-add-btn" 
@@ -178,14 +167,14 @@
 </div>
 
 {{-- Teu Modal de Alerta Original adaptado --}}
-<div class="modal fade" id="itemAlreadySelectedModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="itemAlreadySelectedModal" tabindex="-1" aria-labelledby="itemAlreadySelectedModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header bg-warning">
-                <h5 class="modal-title text-white">Aviso</h5>
+                <h5 class="modal-title text-white" id="itemAlreadySelectedModalLabel">Aviso</h5>
             </div>
             <div class="modal-body text-center">
-                <p class="font-weight-bold m-0">Este item já foi adicionado nesta ou noutra unidade deste kit!</p>
+                <p class="font-weight-bold m-0">Este equipamento já foi adicionado a uma unidade deste kit.</p>
                 <p style="color:gray;" class="small mt-2 mb-0">Clique em "Ok" para prosseguir.</p>
             </div>
             <div class="modal-footer">
@@ -202,14 +191,14 @@ document.addEventListener("DOMContentLoaded", function () {
     
     let activeUnitId = null;
 
-    // Ação ao clicar no botão "+ Associar Itens" de qualquer unidade
+    // Ação ao clicar no botão para associar equipamentos a uma unidade
     $(document).on('click', '.open-selector-btn', function() {
         activeUnitId = $(this).attr('data-unit');
         
         $('#modal-unit-title').text('Unidade #' + (parseInt(activeUnitId) + 1));
         
         $('#search-items-modal').val('');
-        $('.available-item').show();
+        $('.available-item').removeClass('d-none').show();
         
         $('.modal-add-btn').each(function() {
             const itemId = $(this).attr('data-id');
@@ -223,24 +212,15 @@ document.addEventListener("DOMContentLoaded", function () {
         $('#itemSelectorModal').modal('show');
     });
 
-    // Pesquisa simplificada e funcional por atributos limpos
-$(document).on('keyup', '#search-items-modal', function() {
-    var valor = $(this).val().toLowerCase().trim();
-    
-    $('.available-items-container .item-row, .available-items-container .available-item').each(function() {
-        var nome = ($(this).data('nome') || '').toString().toLowerCase();
-        var codigo = ($(this).data('code') || '').toString().toLowerCase();
-        
-        if (nome.indexOf(valor) > -1 || codigo.indexOf(valor) > -1) {
-            // Se encontrar, garante que exibe como flex e remove o d-none
-            $(this).addClass('d-flex').removeClass('d-none');
-        } else {
-            // Se não encontrar, esconde com d-none e remove o d-flex
-            $(this).addClass('d-none').removeClass('d-flex');
-        }
+    $(document).on('input', '#search-items-modal', function() {
+        var valor = $(this).val().toLowerCase().trim();
+        $('.available-items-container .item-row, .available-items-container .available-item').each(function() {
+            var nome = ($(this).data('nome') || '').toString().toLowerCase();
+            var codigo = ($(this).data('code') || '').toString().toLowerCase();
+            $(this).toggleClass('d-none', nome.indexOf(valor) === -1 && codigo.indexOf(valor) === -1);
+        });
     });
-});
-    // Evento de adicionar item
+    // Evento de adicionar equipamento
     $(document).on('click', '.modal-add-btn', function(e) {
         e.preventDefault();
         
@@ -257,27 +237,44 @@ $(document).on('keyup', '#search-items-modal', function() {
 
         $(`#selected-container-${activeUnitId} .visual-placeholder`).remove();
 
-        let badgeHTML = '';
-        if (state == 2) {
-            badgeHTML = ' <span class="ml-2" style="color: red; font-size: 0.8rem; font-weight: bold;">Oculto</span>';
-        } else if (state == 4) {
-            badgeHTML = ' <span class="ml-2" style="color: orange; font-size: 0.8rem; font-weight: bold;">Manutenção</span>';
+        const row = document.createElement('div');
+        row.className = 'lia-admin-kit-selected-row style-row';
+        row.id = 'selected-item-' + itemId;
+        row.dataset.state = state;
+
+        const selectedInput = document.createElement('input');
+        selectedInput.type = 'hidden';
+        selectedInput.name = 'items_for_unity[' + activeUnitId + '][]';
+        selectedInput.value = itemId;
+        row.appendChild(selectedInput);
+
+        const details = document.createElement('span');
+        details.className = 'lia-admin-kit-selected-details';
+        const name = document.createElement('strong');
+        name.textContent = nome;
+        details.appendChild(name);
+        const codeElement = document.createElement('span');
+        codeElement.className = 'lia-admin-kit-available-code';
+        codeElement.textContent = '(' + code + ')';
+        details.appendChild(codeElement);
+        if (state == 2 || state == 4) {
+            const badge = document.createElement('span');
+            badge.className = 'badge ' + (state == 2 ? 'badge-secondary' : 'badge-warning');
+            badge.textContent = state == 2 ? 'Oculto' : 'Manutenção';
+            details.appendChild(badge);
         }
+        row.appendChild(details);
 
-        const itemRow = `
-            <div class="d-flex justify-content-between align-items-center mb-2 p-2 border rounded bg-light style-row" 
-                 id="selected-item-${itemId}" data-state="${state}">
-                <input type="hidden" name="items_for_unity[${activeUnitId}][]" value="${itemId}">
-                <span>
-                <strong>${nome}</strong> 
-                <span class="ml-3 text-secondary" style="font-size: 0.95rem; font-weight: 500;">(${code})</span>
-                ${badgeHTML} 
-                </span>
-                <button type="button" class="btn btn-danger btn-sm remove-item-btn" data-id="${itemId}" data-unit="${activeUnitId}">X</button>
-            </div>
-        `;
+        const removeButton = document.createElement('button');
+        removeButton.type = 'button';
+        removeButton.className = 'btn btn-outline-danger btn-sm remove-item-btn';
+        removeButton.dataset.id = itemId;
+        removeButton.dataset.unit = activeUnitId;
+        removeButton.textContent = 'Remover';
+        removeButton.setAttribute('aria-label', 'Remover equipamento ' + code);
+        row.appendChild(removeButton);
 
-        $(`#selected-container-${activeUnitId}`).append(itemRow);
+        document.getElementById('selected-container-' + activeUnitId).appendChild(row);
         btn.prop('disabled', true).text('Adicionado');
 
         
@@ -289,10 +286,16 @@ $(document).on('keyup', '#search-items-modal', function() {
         const itemId = $(this).attr('data-id');
         const unitId = $(this).attr('data-unit');
 
-        $(`#selected-item-${itemId}`).remove();
+        const selectedItem = document.getElementById('selected-item-' + itemId);
+        if (selectedItem) {
+            selectedItem.remove();
+        }
 
         if ($(`#selected-container-${unitId} .style-row`).length === 0) {
-            $(`#selected-container-${unitId}`).html('<p class="text-muted m-0 small visual-placeholder">Nenhum item adicionado a esta unidade.</p>');
+            const placeholder = document.createElement('p');
+            placeholder.className = 'text-muted m-0 small visual-placeholder';
+            placeholder.textContent = 'Nenhum equipamento adicionado a esta unidade.';
+            document.getElementById('selected-container-' + unitId).appendChild(placeholder);
         }
 
         

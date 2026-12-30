@@ -1,5 +1,5 @@
 <li class="nav-item">
-    <a class="nav-link" data-widget="pushmenu" href="#"
+    <a class="nav-link lia-admin-menu-toggle" data-widget="pushmenu" href="#"
         @if(config('adminlte.sidebar_collapse_remember'))
             data-enable-remember="true"
         @endif
@@ -10,6 +10,7 @@
             data-auto-collapse-size="{{ config('adminlte.sidebar_collapse_auto_size') }}"
         @endif>
         <i class="fas fa-bars"></i>
+        <span>Menu</span>
         <span class="sr-only">{{ __('adminlte::adminlte.toggle_navigation') }}</span>
     </a>
 </li>
