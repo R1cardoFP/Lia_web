@@ -8,9 +8,13 @@ use Carbon\Carbon;
 
 class DisponibilidadeController extends Controller
 {
+    private const FUSO = 'Europe/Lisbon';
+    private const SEMANA = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+    private const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
     public function index()
     {
-        $now = Carbon::now();
+        $now = Carbon::now(self::FUSO);
         return $this->renderMonth((int) $now->month, (int) $now->year);
     }
 
@@ -46,18 +50,42 @@ class DisponibilidadeController extends Controller
         ]);
         $horarios = isset($response['data']) && is_array($response['data']) ? $response['data'] : [];
 
-        $dias = [];
+        // Pode haver mais do que um horário no mesmo dia
         $descricoes = [];
         foreach ($horarios as $horario) {
-            $dias[] = (int) date('d', strtotime($horario['data']));
-            $descricoes[] = $horario['descricao'];
+            $descricoes[substr($horario['data'], 0, 10)][] = trim((string) $horario['descricao']) ?: 'Horas por indicar';
         }
 
+        $hoje = Carbon::now(self::FUSO)->format('Y-m-d');
+        $primeiro = Carbon::create($year, $month, 1);
+        $dias = [];
+        for ($data = $primeiro->copy(); $data->month === $primeiro->month; $data->addDay()) {
+            $iso = $data->format('Y-m-d');
+            $dias[] = (object) [
+                'data' => $iso,
+                'numero' => $data->day,
+                'nome' => self::SEMANA[$data->dayOfWeek] . ', ' . $data->day . ' de ' . mb_strtolower(self::MESES[$month - 1]),
+                'descricoes' => $descricoes[$iso] ?? [],
+                'passou' => $iso < $hoje,
+                'hoje' => $iso === $hoje,
+            ];
+        }
+
+        // Dias a que ainda se pode ir. O primeiro (hoje, se tiver horário) aparece escolhido
+        $proximos = array_values(array_filter($dias, function ($dia) {
+            return $dia->descricoes && !$dia->passou;
+        }));
+
         return view('user.disponibilidade.info', [
-            'dias' => $dias,
-            'descricoes' => $descricoes,
+            'mes' => self::MESES[$month - 1] . ' ' . $year,
             'month' => $month,
             'year' => $year,
+            'vazios' => $primeiro->dayOfWeekIso - 1, // a semana começa à segunda-feira
+            'dias' => $dias,
+            'proximos' => $proximos,
+            'escolhido' => $proximos ? $proximos[0]->data : null,
+            'mesPassou' => end($dias)->passou,
+            'tinhaHorarios' => !empty($descricoes),
         ]);
     }
 }

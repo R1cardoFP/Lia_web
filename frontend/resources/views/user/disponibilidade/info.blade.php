@@ -1,199 +1,94 @@
 @extends('index')
-@section('content')
-<link href="{{ url('/css/custom.css') }}" rel="stylesheet">
-<div class="page-title">
-    <nav class="breadcrumbs">
-        <div class="container d-flex justify-content-between align-items-center">
-            <ol class="d-flex mb-0">
-                <li><a href="{{ url('/') }}"><i class="bi bi-house"></i></a></li>
-                <li><a class="current" href="#">Disponibilidade do Técnico</a></li>
-            </ol>
-        </div>
-    </nav>
-</div>
-<br>
-<div class="container">
-    <div class="card card-solid">
-        <div class="card-body">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <a class="btn btn-outline-dark" href="../../../disponibilidade/anterior/{{ $month }}/{{ $year }}">
-                    <i class="fas fa-arrow-left"></i>
-                </a>
-                <h2 id="mesNome" class="mb-0"></h2>
-                <a class="btn btn-outline-dark" href="../../../disponibilidade/proximo/{{ $month }}/{{ $year }}">
-                    <i class="fas fa-arrow-right"></i>
-                </a>
-            </div>
-            <table id="calendar" class="table">
-                <thead>
-                    <tr class="text-center">
-                        <th style="border: none;">Dom</th>
-                        <th style="border: none;">2ª</th>
-                        <th style="border: none;">3ª</th>
-                        <th style="border: none;">4ª</th>
-                        <th style="border: none;">5ª</th>
-                        <th style="border: none;">6ª</th>
-                        <th style="border: none;">Sab</th>
-                    </tr>
-                </thead>
-                <tbody id="calendar-body"></tbody>
-            </table>
-            <h3>Horários</h3>
-            <p id="descricao"></p>
-        </div>
+
+@section('title', 'Horários do técnico · LIA Reservas')
+
+@section('pagina')
+@php
+    if ($mesPassou) {
+        $aviso = ['Este mês já passou', 'Avança para um dos próximos meses para veres os horários.'];
+    } elseif ($tinhaHorarios) {
+        $aviso = ['Sem mais horários este mês', 'Os dias com horário deste mês já passaram. Vê o mês seguinte.'];
+    } else {
+        $aviso = ['Sem horários este mês', 'Ainda não há horários do técnico para ' . mb_strtolower($mes) . '.'];
+    }
+@endphp
+<section class="lia-faixa">
+    <div class="lia-slides">
+        <img src="{{ url('/images/lia/microfone.jpg') }}" alt="" class="is-on">
     </div>
-</div>
+    <div class="lia-faixa-sombra"></div>
+    <div class="lia-faixa-dentro lia-horarios-topo">
+        <h1 class="lia-h1">Horários do técnico</h1>
+        <p>Dias em que o técnico está no LIA para entregar e receber material.</p>
+    </div>
+</section>
 
-<script>
-    var currentMonth = {{$month}} - 1;
-    const currentYear = {{$year}};
+<main id="conteudo" class="lia-largura lia-horarios" data-lia-horarios>
+    <section class="lia-horarios-mes" aria-labelledby="lia-mes">
+        <div class="lia-horarios-titulo">
+            <h2 class="lia-h2" id="lia-mes">{{ $mes }}</h2>
+            <a href="{{ route('disponibilidade.previous', [$month, $year]) }}" aria-label="Mês anterior">‹</a>
+            <a href="{{ route('disponibilidade.next', [$month, $year]) }}" aria-label="Mês seguinte">›</a>
+        </div>
+        <div class="lia-dias">
+            {{-- O nome de cada botão já diz o dia da semana --}}
+            @foreach (['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'] as $nome)
+                <span class="lia-dias-semana" aria-hidden="true">{{ $nome }}</span>
+            @endforeach
+            @foreach ($dias as $dia)
+                <button type="button" data-dia="{{ $dia->data }}" data-nome="{{ $dia->nome }}"
+                    class="lia-dia {{ $dia->descricoes && ! $dia->passou ? 'is-horario' : '' }}"
+                    aria-label="{{ $dia->nome }}, {{ $dia->passou ? 'já passou' : ($dia->descricoes ? 'com horário' : 'sem horário') }}"
+                    @if ($loop->first) style="grid-column-start: {{ $vazios + 1 }}" @endif
+                    @if ($dia->hoje) aria-current="date" @endif
+                    @if ($dia->passou) disabled @else aria-pressed="{{ $dia->data === $escolhido ? 'true' : 'false' }}" @endif>
+                    <span>{{ $dia->numero }}</span>
+                    @if ($dia->descricoes && ! $dia->passou)
+                        <span class="lia-dia-nota">Com horário</span>
+                    @endif
+                </button>
+            @endforeach
+        </div>
+        <div class="lia-legenda">
+            <span><i></i>Com horário</span>
+            <span><i class="is-escolhido"></i>Dia escolhido</span>
+        </div>
+    </section>
 
-    const months = [
-        "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
-        "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
-    ];
-
-    const mesNome = document.getElementById("mesNome");
-    mesNome.innerHTML = months[currentMonth] + " " + currentYear;;
-
-    function getNumOfDays(month, year) {
-        return new Date(year, month, 0).getDate();
-    }
-
-    function createCalendar(month, year) {
-        const calendarBody = document.getElementById("calendar-body");
-        calendarBody.innerHTML = "";
-
-        const numOfDays = getNumOfDays(month + 1, year);
-        const firstDayOfMonth = new Date(year, month, 1);
-        const startingDay = firstDayOfMonth.getDay();
-
-        var dias = @json($dias); // Substitua por sua lógica para obter os dias
-        var descricoes = @json($descricoes); // Substitua por sua lógica para obter as descrições
-
-        const today = new Date();
-        const todayDate = today.getDate();
-        const todayMonth = today.getMonth();
-        const todayYear = today.getFullYear();
-
-        let day = 1;
-        let row;
-
-        for (let i = 0; i < 6; i++) {
-            row = document.createElement("tr");
-            for (let j = 0; j < 7; j++) {
-                let cell = document.createElement("td");
-
-                if (i === 0 && j < startingDay) {
-                    cell.textContent = "";
-                    cell.classList.add("disabled-cell");
-                } else if (day > numOfDays) {
-                    cell.textContent = "";
-                    cell.classList.add("disabled-cell");
-                } else {
-                    cell.textContent = day;
-
-                    if (year < todayYear ||
-                        (year === todayYear && month < todayMonth) ||
-                        (year === todayYear && month === todayMonth && day < todayDate)) {
-                        cell.classList.add("disabled-cell");
-                    } else {
-                        cell.addEventListener("click", function() {
-                            let found = false;
-                            for (let k = 0; k < dias.length; k++) {
-                                if (parseInt(cell.textContent) === dias[k]) {
-                                    document.getElementById("descricao").innerHTML = descricoes[k];
-                                    found = true;
-                                    break;
-                                }
-                            }
-                            if (!found) {
-                                document.getElementById("descricao").innerHTML = "Sem horário disponível...";
-                            }
-                        });
-                    }
-
-                    if (day === todayDate && month === todayMonth && year === todayYear) {
-                        cell.classList.add("today-cell");
-                    }
-
-                    for (let k = 0; k < dias.length; k++) {
-                        if (parseInt(cell.textContent) === dias[k]) {
-                            cell.classList.add("highlight-cell");
-                            break;
-                        }
-                    }
-
-                    day++;
-                }
-
-                row.appendChild(cell);
-            }
-            calendarBody.appendChild(row);
-            if (day > numOfDays) break;
-        }
-    }
-
-    createCalendar(currentMonth, currentYear);
-
-    $(document).ready(function() {
-        $('[data-toggle="popover"]').popover();
-    });
-</script>
-
-<style>
-    /* Força uma largura máxima no calendário para os quadrados não esticarem no ecrã inteiro */
-    #calendar {
-        max-width: 450px;
-        margin: 0 auto;
-        table-layout: fixed;
-        border-collapse: separate; 
-        border-spacing: 4px;
-    }
-
-    .table td {
-        border-top: none;
-        vertical-align: middle;
-        padding: 8px; /* Controla o tamanho base dos quadrados */
-    }
-
-    td {
-        text-align: center;
-        height: 45px; /* Garante que as células ficam quadradas e simétricas */
-        width: 45px;
-        cursor: pointer;
-    }
-
-    /* Efeito de hover geral para os dias comuns */
-    td:hover {
-        background-color: #343a40;
-        color: white;
-        border-radius: 8px;
-    }
-
-    /* DIAS DISPONÍVEIS: Cor alterada para o teu verde e tamanho reduzido */
-    .highlight-cell {
-        background-color: #98ff6c !important; 
-        color: #212529 !important; /* Texto escuro para haver bom contraste com o verde claro */
-        border-radius: 8px;
-        font-weight: bold;
-    }
-
-    /* Hover específico para os dias que têm o teu verde */
-    .highlight-cell:hover {
-        background-color: #7ecc53 !important; /* Um verde ligeiramente mais escuro quando passas o rato */
-        color: #212529 !important;
-        border-radius: 8px;
-    }
-
-    .today-cell {
-        color: deepskyblue;
-        font-weight: bold;
-    }
-
-    .disabled-cell {
-        color: #ccc;
-        pointer-events: none;
-    }
-</style>
+    <div class="lia-horarios-lado">
+        {{-- Tudo escrito aqui, com escape. O lia.js só mostra e esconde --}}
+        <div class="lia-ficha" aria-live="polite">
+            @foreach ($proximos as $dia)
+                <div data-painel="{{ $dia->data }}" {{ $dia->data === $escolhido ? '' : 'hidden' }}>
+                    <h2 class="lia-h2">{{ $dia->nome }}</h2>
+                    <span class="lia-estado is-concluida">Com horário</span>
+                    @foreach ($dia->descricoes as $descricao)
+                        <p class="lia-horas">{{ $descricao }}</p>
+                    @endforeach
+                </div>
+            @endforeach
+            <div data-painel="sem" hidden>
+                <h2 class="lia-h2" data-titulo></h2>
+                <span class="lia-estado">Sem horário</span>
+                <p>O técnico não tem horário marcado neste dia.</p>
+            </div>
+            @if (! $escolhido)
+                <div data-painel="aviso">
+                    <h2 class="lia-h2">{{ $aviso[0] }}</h2>
+                    <p>{{ $aviso[1] }}</p>
+                </div>
+            @endif
+        </div>
+        @if ($proximos)
+            <section class="lia-horarios-lista">
+                <h2 class="lia-h2">Dias com horário</h2>
+                <ul>
+                    @foreach ($proximos as $dia)
+                        <li><button type="button" data-dia="{{ $dia->data }}" data-nome="{{ $dia->nome }}" aria-pressed="{{ $dia->data === $escolhido ? 'true' : 'false' }}">{{ $dia->nome }}</button></li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+    </div>
+</main>
 @endsection

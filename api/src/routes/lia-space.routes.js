@@ -17,7 +17,9 @@ const {
 
 const router = express.Router();
 
-router.get('/lia-space/meu-posto', requireSanctumToken, requireUserTypes(1, 2, 3, 5), meuPosto);
+// Qualquer utilizador com sessão: um posto pode ser reservado para quem não é bolseiro.
+// O controlador só devolve as atribuições da própria pessoa
+router.get('/lia-space/meu-posto', requireSanctumToken, meuPosto);
 router.get('/lia-space/postos', requireSanctumToken, requireUserTypes(1, 2, 3), listarPostos);
 router.get('/lia-space/reservas', requireSanctumToken, requireUserTypes(1, 2, 3), listarReservasEspaco);
 router.get('/lia-space/pesquisa-equipamentos', requireSanctumToken, requireUserTypes(1, 2), pesquisarEquipamentos);

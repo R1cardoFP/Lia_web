@@ -40,7 +40,7 @@ class ReserveRedirectTest extends TestCase
         );
     }
 
-    public function test_completing_a_reservation_redirects_to_the_prefixed_homepage()
+    public function test_completing_a_reservation_redirects_to_the_prefixed_sent_page()
     {
         $user = new User();
         $user->phone = '912345678';
@@ -71,7 +71,7 @@ class ReserveRedirectTest extends TestCase
         $response = app(ReserveController::class)->confirmReserve();
 
         $this->assertSame(302, $response->getStatusCode());
-        $this->assertSame('http://localhost/lia/frontend/public', $response->getTargetUrl());
+        $this->assertSame('http://localhost/lia/frontend/public/reserve/enviado', $response->getTargetUrl());
     }
 
     public function test_user_with_complete_profile_can_confirm_a_reservation()
@@ -88,7 +88,7 @@ class ReserveRedirectTest extends TestCase
         $client = Mockery::mock(NodeApiClient::class);
         $client->shouldReceive('postAsUser')
             ->once()
-            ->with('reservas/criar', Mockery::type('array'))
+            ->with('reservas/criar', Mockery::type('array'), 60)
             ->andReturn(['message' => 'Reserva efetuada.']);
         $this->app->instance(NodeApiClient::class, $client);
 
@@ -109,7 +109,7 @@ class ReserveRedirectTest extends TestCase
         );
 
         $this->assertSame(302, $response->getStatusCode());
-        $this->assertSame('http://localhost/lia/frontend/public', $response->getTargetUrl());
+        $this->assertSame('http://localhost/lia/frontend/public/reserve/enviado', $response->getTargetUrl());
     }
 
     public function test_teacher_without_course_or_student_number_can_confirm_a_reservation()
@@ -124,7 +124,7 @@ class ReserveRedirectTest extends TestCase
         $client = Mockery::mock(NodeApiClient::class);
         $client->shouldReceive('postAsUser')
             ->once()
-            ->with('reservas/criar', Mockery::type('array'))
+            ->with('reservas/criar', Mockery::type('array'), 60)
             ->andReturn(['message' => 'Reserva efetuada.']);
         $this->app->instance(NodeApiClient::class, $client);
 
@@ -145,7 +145,7 @@ class ReserveRedirectTest extends TestCase
         );
 
         $this->assertSame(302, $response->getStatusCode());
-        $this->assertSame('http://localhost/lia/frontend/public', $response->getTargetUrl());
+        $this->assertSame('http://localhost/lia/frontend/public/reserve/enviado', $response->getTargetUrl());
     }
 
     public function test_user_without_valid_phone_cannot_confirm_a_reservation()
@@ -207,9 +207,6 @@ class ReserveRedirectTest extends TestCase
             ->with('centros-custo')
             ->once()
             ->andReturn(['data' => []]);
-        $client->shouldReceive('getCategories')
-            ->once()
-            ->andReturn(collect());
         $this->app->instance(NodeApiClient::class, $client);
 
         session()->put('reserve.items', [
@@ -220,12 +217,11 @@ class ReserveRedirectTest extends TestCase
 
         $html = app(ReserveController::class)->index()->render();
 
-        $this->assertStringContainsString('Atualize o seu perfil', $html);
+        $this->assertStringContainsString('Atualiza o teu perfil', $html);
         $this->assertStringContainsString('curso, número de aluno/docente', $html);
-        $this->assertStringContainsString('Confirmar Reserva', $html);
-        $this->assertStringContainsString('disabled', $html);
+        $this->assertRegExp('/id="confirm-reservation"[^>]*disabled>Confirmar reserva</', $html);
         $this->assertStringContainsString('Carrinho - Etapa 1/7', $html);
         $this->assertStringContainsString('Continuar - Etapa 7/7', $html);
-        $this->assertStringContainsString('complete o seu perfil através do aviso apresentado', $html);
+        $this->assertStringContainsString('completa o teu perfil através do aviso apresentado', $html);
     }
 }

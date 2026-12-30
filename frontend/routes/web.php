@@ -37,6 +37,7 @@ use Illuminate\Http\Request;
  * @description Mostra o ecra inicial
  */
 Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/catalogo', [HomeController::class, 'catalogo'])->name('catalogo');
 
 Auth::routes();
 
@@ -199,6 +200,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/remove-item/{id}', [ReserveController::class, 'removeItem'])->name('item.remove');
         Route::post('/reserve-cancel', [ReserveController::class, 'cancelReserve'])->name('reserve.cancel');
         Route::post('/reserve-confirm', [ReserveController::class, 'confirmReserve'])->name('reserve.confirm');
+        Route::get('/enviado', [ReserveController::class, 'enviado'])->name('reserve.enviado');
         Route::post('/minhas-reservas/{id}/cancelar', [App\Http\Controllers\User\ReserveController::class, 'cancelarMinhaReserva'])->name('reserve.usercancel');
     });
 
@@ -218,6 +220,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [PerfilController::class, 'index'])->name('perfil.index');
         Route::get('/edit', [PerfilController::class, 'edit'])->name('perfil.edit');
         Route::get('/reserves', [PerfilController::class, 'reserves'])->name('perfil.reserves');
+        Route::get('/reserves/{id}', [PerfilController::class, 'reserve'])->where('id', '[0-9]+')->name('perfil.reserve');
         Route::put('/update', [PerfilController::class, 'update'])->name('perfil.update');
     });
 
@@ -238,6 +241,9 @@ Route::get('/categoria/{id}', [UserItemController::class, 'index'])->name('user.
 Route::get('/categoria/disponivel/{id}', [UserItemController::class, 'disponivel'])->name('user.categoria.disponivel');
 Route::get('/categoria/indisponivel/{id}', [UserItemController::class, 'indisponivel'])->name('user.categoria.indisponivel');
 Route::get('/categoria/all/{id}', [UserItemController::class, 'all'])->name('user.categoria.all');
+Route::get('/equipamentos', [UserItemController::class, 'all'])->name('user.equipamentos.all');
+Route::get('/equipamentos/disponivel', [UserItemController::class, 'disponivel'])->name('user.equipamentos.disponivel');
+Route::get('/equipamentos/indisponivel', [UserItemController::class, 'indisponivel'])->name('user.equipamentos.indisponivel');
 Route::get('/item/{id}', [UserItemController::class, 'show']);
 
 Route::get('/download-pdf', function () {

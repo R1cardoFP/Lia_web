@@ -89,7 +89,7 @@ async function dashboard(request, response) {
     // Exclui recusas (3) e cancelamentos (10) e inclui centro de custo para estatísticas AC2
     const [revenueLines] = await pool.query(
       `SELECT i.nome AS name, COALESCE(ir.price_day, i.price_day) AS price_day,
-              ir.quantity, r.start_date, r.end_date, r.ciclica_id,
+              ir.quantity, r.start_date, r.end_date, r.ciclica_id, r.reserve_state_id,
               COALESCE(c.name, 'Sem Centro') AS cost_center_name
          FROM item_reserve ir
          INNER JOIN item i ON i.id = ir.item_id
@@ -98,7 +98,7 @@ async function dashboard(request, response) {
         WHERE r.reserve_state_id NOT IN (3, 10)
         UNION ALL
        SELECT CONCAT(k.name, ' (Kit)') AS name, COALESCE(kr.price_day, k.price_day) AS price_day,
-              kr.quantity, r.start_date, r.end_date, r.ciclica_id,
+              kr.quantity, r.start_date, r.end_date, r.ciclica_id, r.reserve_state_id,
               COALESCE(c.name, 'Sem Centro') AS cost_center_name
          FROM kit_reserve kr
          INNER JOIN kits k ON k.id = kr.kit_id
@@ -110,12 +110,15 @@ async function dashboard(request, response) {
     const materialByCenter = new Map();
     revenueLines.forEach((line) => {
       const qty = Number(line.quantity || 1);
-      const dailyPriceCents = Math.round(Number(line.price_day || 0) * 100);
-      const amountCents = dailyPriceCents * reservationDays(line) * qty;
-      revenueByMaterial.set(
-        line.name,
-        (revenueByMaterial.get(line.name) || 0) + amountCents,
-      );
+      // As pendentes (1) contam para o material requisitado, mas não para a receita
+      if (Number(line.reserve_state_id) !== 1) {
+        const dailyPriceCents = Math.round(Number(line.price_day || 0) * 100);
+        const amountCents = dailyPriceCents * reservationDays(line) * qty;
+        revenueByMaterial.set(
+          line.name,
+          (revenueByMaterial.get(line.name) || 0) + amountCents,
+        );
+      }
       const centerName = line.cost_center_name || 'Sem Centro';
       const centerMap = materialByCenter.get(centerName) || new Map();
       centerMap.set(line.name, (centerMap.get(line.name) || 0) + qty);

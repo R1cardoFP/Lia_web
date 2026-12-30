@@ -52,24 +52,28 @@
 @endsection
 
 @section('body')
-    @include('layouts.navbar')
-    <div class="wrapper">
-        <div class="{{ config('adminlte.classes_content') ?: 'container' }}">
-            @yield('content')
-        </div>
-
-        @if(request()->is('/'))
-            <footer class="bg-light text-center py-3 mt-auto">
-                <div class="container">
-                    <span class="text-muted">Auditoria realizada por Alunos do Curso de Engenharia de Computação Gráfica e Multimédia.</span>
+    <div class="lia-site">
+        @include('layouts.navbar')
+        @hasSection('pagina')
+            {{-- Páginas com o design novo --}}
+            <div class="lia-corpo">
+                @yield('pagina')
+            </div>
+        @else
+            {{-- Páginas que ainda têm o aspeto antigo --}}
+            <div class="lia-antiga" id="conteudo">
+                <div class="{{ config('adminlte.classes_content') ?: 'container' }}">
+                    @yield('content')
                 </div>
-            </footer>
+            </div>
         @endif
+        @include('layouts.rodape')
     </div>
     <div id="lia-toast-container" class="lia-toast-container"></div>
 @endsection
 
 @section('adminlte_js')
+    <script src="{{ url('/js/lia.js') }}"></script>
     <script>
         window.liaShowToast = function (message, type, showCartLink) {
             var container = document.getElementById('lia-toast-container');
@@ -140,18 +144,21 @@
                     var counterSelector = $form.data('counter');
                     var qtySelector = $form.data('qty-input');
                     if (counterSelector && typeof response.remaining === 'number') {
-                        var suffix = $form.data('has-dates') ? ' Unid. (Nestas datas)' : ' Unid. Disponíveis';
-                        $(counterSelector).text(response.remaining + suffix);
+                        var livres = response.remaining;
+                        var unidades = livres + (livres === 1 ? ' unidade' : ' unidades');
+                        var texto = livres <= 0 ? 'Já tens todas no carrinho'
+                            : ($form.data('has-dates') ? unidades + (livres === 1 ? ' disponível' : ' disponíveis') : 'Podes adicionar ' + unidades);
+                        $(counterSelector).text(texto).toggleClass('is-esgotado', livres <= 0);
                         if (qtySelector) {
                             var $qty = $(qtySelector);
                             $qty.attr('max', response.remaining);
                             if (response.remaining <= 0) {
-                                $qty.val(0).prop('disabled', true);
+                                $qty.val(0).prop('disabled', true).trigger('lia:quantidade');
                                 $btn.html(originalHtml).prop('disabled', true);
                                 window.liaShowToast(response.message || 'Adicionado ao carrinho!', 'success', true);
                                 return;
                             } else {
-                                $qty.val(1);
+                                $qty.val(1).trigger('lia:quantidade');
                             }
                         }
                     }

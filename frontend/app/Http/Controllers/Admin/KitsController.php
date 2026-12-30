@@ -150,7 +150,7 @@ class KitsController extends Controller
         $request->validate([
             'lia_code' => 'required|string|max:190',
             'ipvc_ref' => 'nullable|string|max:190',
-            'kit_unity_state_id' => 'required|integer|in:1,2,3',
+            'kit_unity_state_id' => 'required|integer|in:1,2,3,4',
             'observacoes' => 'nullable|string|max:500',
             'items_kept' => 'required|array|min:1',
             'items_kept.*' => 'required|integer|distinct',

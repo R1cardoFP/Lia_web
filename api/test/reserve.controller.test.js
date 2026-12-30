@@ -119,6 +119,7 @@ test('creates a reservation and persists its estimated cost', async (t) => {
 
   assert.equal(response.statusCode, 201);
   assert.equal(response.body.status, 'success');
+  assert.equal(response.body.reserva_id, 321);
   const insert = calls.find((call) => call.sql.includes('INSERT INTO reserves'));
   assert.ok(insert);
   assert.equal(insert.params[6], 20);

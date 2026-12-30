@@ -190,49 +190,7 @@ class KitsController extends Controller
      */
     private function gerarHtmlParaPesquisa($kits)
     {
-        $output = '';
-
-        if ($kits->count() > 0) {
-            $hasDates = !empty(session('reserve.start_date')) && !empty(session('reserve.end_date'));
-            foreach ($kits as $kit) {
-                $txtDisponivel = $hasDates ? ' (Disp: ' . $kit->quantidade_disponivel . ')' : '';
-                $imageHtml = view('user.partials.catalog-image', [
-                    'image' => $kit->image,
-                    'alt' => $kit->name,
-                ])->render();
-                $actionsHtml = view('user.partials.catalog-card-actions', [
-                    'detailUrl' => url('/kit/' . $kit->id),
-                    'addUrl' => route('kit.add', ['id' => $kit->id]),
-                    'availableQty' => $kit->quantidade_disponivel ?? 0,
-                    'priceDay' => $kit->price_day ?? null,
-                ])->render();
-
-                $output .= '<div class="col mb-5">
-                    <div class="card h-100" id="kit">
-                        ' . $imageHtml . '
-                        <div class="card-body p-4">
-                            <div class="text-center">
-                                <h5 class="fw-bolder">' . htmlspecialchars($kit->name) . $txtDisponivel . '</h5>
-                                <h6>' . htmlspecialchars($kit->description) . '</h6>
-                                ' . number_format($kit->price_day, 2, ',', '.') . ' € / dia
-                            </div>
-                        </div>
-                        <div class="card-footer p-4 pt-0 border-top-0 bg-transparent">
-                            ' . $actionsHtml . '
-                        </div>
-                    </div>
-                </div>';
-            }
-        } else {
-            // Desenha aquele ecrã de aviso profissional se não encontrar nada na barra de pesquisa!
-            $output = '<div class="col-12 text-center" style="margin-top: 80px; margin-bottom: 80px;">
-                <i class="fas fa-search fa-4x text-muted mb-3"></i>
-                <h3 class="text-muted font-weight-bold">Sem Resultados</h3>
-                <p class="text-muted" style="font-size: 1.1rem;">Não encontrámos nenhum Kit com esse nome.</p>
-            </div>';
-        }
-
-        return $output;
+        return view('user.partials.catalog-cartoes', ['itens' => $kits, 'kit' => true])->render();
     }
     
     // Mostra os detalhes individuais de 1 Kit
@@ -259,7 +217,7 @@ class KitsController extends Controller
             'name' => $data['nome'] ?? '',
             'description' => $data['acessorios'] ?? '',
             'image' => $data['image'] ?? null,
-            'price_day' => $data['price_day'] ?? 0,
+            'price_day' => $data['price_day'] ?? null,
         ];
         $availability = $client->get('item/' . $id . '/datas-esgotadas', [
             'tipo' => 'kit',

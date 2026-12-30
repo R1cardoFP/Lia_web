@@ -482,7 +482,7 @@ function createAdminReservationController(
       throw apiError(422, 'Uma unidade avariada foi selecionada mais do que uma vez.');
     }
 
-    await transaction(db, async (connection) => {
+    return transaction(db, async (connection) => {
       const reserve = await lockedReservation(connection, id);
       if (![4, 7].includes(Number(reserve.reserve_state_id))) throw apiError(409, 'A reserva não está em estado de devolução.');
       const [itemUnits] = await connection.query(
@@ -530,19 +530,27 @@ function createAdminReservationController(
       }
       const today = datePart(clock());
       const returnedState = String(reserve.end_date).slice(0, 10) >= today ? 8 : 9;
+      // Sem danos marcados nem problema descrito, a reserva fica logo finalizada
+      const hasProblems = Boolean(notes || body.broken_items?.length || body.broken_kits?.length);
+      const newState = hasProblems ? returnedState : completedState(reserve);
       await connection.query(
         'UPDATE reserves SET return_date = ?, return_notes = ?, reserve_state_id = ? WHERE id = ?',
-        [today, notes || reserve.return_notes || null, returnedState, id],
+        [today, notes || reserve.return_notes || null, newState, id],
       );
+      return { reserve_state_id: newState };
     });
+  }
+
+  // Concluída (5) ou Concluída Fora de Prazo (6)
+  function completedState(reserve) {
+    return String(reserve.end_date).slice(0, 10) >= datePart(clock()) ? 5 : 6;
   }
 
   async function finalize(id) {
     await transaction(db, async (connection) => {
       const reserve = await lockedReservation(connection, id);
       if (![8, 9].includes(Number(reserve.reserve_state_id))) throw apiError(409, 'A reserva ainda não pode ser finalizada.');
-      const completedState = String(reserve.end_date).slice(0, 10) >= datePart(clock()) ? 5 : 6;
-      await connection.query('UPDATE reserves SET reserve_state_id = ? WHERE id = ?', [completedState, id]);
+      await connection.query('UPDATE reserves SET reserve_state_id = ? WHERE id = ?', [completedState(reserve), id]);
     });
   }
 
@@ -576,7 +584,8 @@ function createAdminReservationController(
     return async (request, response) => {
       try {
         const data = await callback(request);
-        return response.status(200).json({ status: 'success', message: successMessage, data: data ?? null });
+        const message = typeof successMessage === 'function' ? successMessage(data) : successMessage;
+        return response.status(200).json({ status: 'success', message, data: data ?? null });
       } catch (error) {
         if (!error.status) console.error(error);
         return response.status(error.status || 500).json({
@@ -593,7 +602,9 @@ function createAdminReservationController(
     authorize: handler(async (request) => authorize(integerId(request.params.id) || (() => { throw apiError(422, 'ID de reserva inválido.'); })()), 'Reserva autorizada com sucesso!'),
     decline: handler(async (request) => decline(integerId(request.params.id) || (() => { throw apiError(422, 'ID de reserva inválido.'); })()), 'Reserva recusada.'),
     deliver: handler(async (request) => deliver(integerId(request.params.id) || (() => { throw apiError(422, 'ID de reserva inválido.'); })(), request.body || {}), 'Equipamentos entregues e atribuídos com sucesso!'),
-    receive: handler(async (request) => receive(integerId(request.params.id) || (() => { throw apiError(422, 'ID de reserva inválido.'); })(), request.body || {}), 'Material recebido e estados sincronizados com sucesso!'),
+    receive: handler(async (request) => receive(integerId(request.params.id) || (() => { throw apiError(422, 'ID de reserva inválido.'); })(), request.body || {}), (data) => ([5, 6].includes(data.reserve_state_id)
+      ? 'Material recebido. A reserva fica concluída!'
+      : 'Material recebido e estados sincronizados com sucesso!')),
     finalize: handler(async (request) => finalize(integerId(request.params.id) || (() => { throw apiError(422, 'ID de reserva inválido.'); })()), 'Reserva finalizada com sucesso e processo fechado!'),
     pay: handler(async (request) => pay(integerId(request.params.id) || (() => { throw apiError(422, 'ID de reserva inválido.'); })()), 'Reserva marcada como paga!'),
     cancel: handler(async (request) => cancel(integerId(request.params.id) || (() => { throw apiError(422, 'ID de reserva inválido.'); })()), 'Reserva cancelada. As unidades atribuídas voltaram a ficar disponíveis.'),

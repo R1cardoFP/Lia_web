@@ -15,7 +15,7 @@ class LiaSpaceController extends Controller
     public function index()
     {
         if (Auth::user()->user_type_id == 1 || Auth::user()->user_type_id == 3) {
-            return view('user.lia_space.index');
+            return view('user.lia_space.index', ['hoje' => $this->hoje()]);
         }
         if ((int) Auth::user()->user_type_id === 5) {
             return redirect()->route('space.meu-posto');
@@ -23,31 +23,64 @@ class LiaSpaceController extends Controller
         return redirect('/');
     }
 
+    /**
+     * Para todos os tipos: um posto pode ser reservado para quem não é bolseiro.
+     */
     public function meuPosto()
     {
-        if (!in_array((int) Auth::user()->user_type_id, [1, 2, 3, 5], true)) {
-            return redirect('/');
-        }
-
         try {
             $response = app(NodeApiClient::class)->getAsUser('lia-space/meu-posto');
-        } catch (NodeApiException $exception) {
-            return redirect('/')->with('toast_error', $exception->getMessage());
         } catch (RuntimeException $exception) {
-            return redirect('/')->with('toast_error', $exception->getMessage());
+            report($exception);
+            return view('user.lia_space.meu_posto', ['falhou' => true, 'postoAtual' => null, 'historico' => collect()]);
         }
 
         $data = $response['data'] ?? [];
+        $postoAtual = !empty($data['posto_atual']) ? $this->atribuicao($data['posto_atual']) : null;
+
         return view('user.lia_space.meu_posto', [
-            'postoAtual' => !empty($data['posto_atual']) ? (object) $data['posto_atual'] : null,
-            'historico' => collect($data['historico'] ?? [])->map(fn ($row) => (object) $row),
+            'falhou' => false,
+            'postoAtual' => $postoAtual,
+            // A API também devolve o posto atual no histórico, e aqui já aparece em cima
+            'historico' => collect($data['historico'] ?? [])
+                ->map(fn ($row) => $this->atribuicao($row))
+                ->reject(fn ($row) => $postoAtual && $row->id === $postoAtual->id)
+                ->values(),
         ]);
+    }
+
+    /**
+     * Junta à atribuição as datas em dd/mm/aaaa e o estado que a página mostra.
+     */
+    private function atribuicao(array $row)
+    {
+        $atribuicao = (object) $row;
+        $atribuicao->inicio = !empty($row['start_date']) ? Carbon::parse($row['start_date'])->format('d/m/Y') : '—';
+        $atribuicao->fim = !empty($row['end_date']) ? Carbon::parse($row['end_date'])->format('d/m/Y') : '—';
+
+        if (!empty($row['ativo'])) {
+            $atribuicao->estado = 'Ativo';
+        } elseif (!empty($row['start_date']) && substr($row['start_date'], 0, 10) > $this->hoje()) {
+            $atribuicao->estado = 'Por começar';
+        } else {
+            $atribuicao->estado = 'Terminado';
+        }
+
+        return $atribuicao;
+    }
+
+    /**
+     * O dia de hoje em Lisboa. O Laravel e a API trabalham em UTC.
+     */
+    private function hoje()
+    {
+        return Carbon::now('Europe/Lisbon')->toDateString();
     }
 
     public function callendar()
     {
         if (Auth::user()->user_type_id == 1 || Auth::user()->user_type_id == 3) {
-            return view('user.lia_space.callendar');
+            return view('user.lia_space.callendar', ['hoje' => $this->hoje()]);
         }
         return redirect('/');
     }
@@ -64,6 +97,8 @@ class LiaSpaceController extends Controller
             $response = app(NodeApiClient::class)->getAsUser('lia-space/postos', $params);
         } catch (NodeApiException $exception) {
             return response()->json(['message' => $exception->getMessage()], $exception->getCode() ?: 422);
+        } catch (RuntimeException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 500);
         }
 
         return response()->json(isset($response['data']) ? $response['data'] : []);
@@ -88,6 +123,7 @@ class LiaSpaceController extends Controller
 
             return [
                 'id' => $reserva['id'],
+                'space_code' => $spaceCode,
                 'title' => !empty($reserva['description']) ? $reserva['description'] : "Posto {$spaceCode}",
                 'start' => $reserva['start_date'],
                 'end' => $reserva['end_date'],
@@ -177,35 +213,77 @@ class LiaSpaceController extends Controller
     public function reserve(Request $request)
     {
         if (Auth::user()->user_type_id == 1 || Auth::user()->user_type_id == 3) {
-            $response = app(NodeApiClient::class)->getAsUser(
-                'lia-space/detalhe/' . urlencode((string) $request->input('spaceID'))
-            );
-            $data = isset($response['data']) ? $response['data'] : [];
+            $codigo = $request->input('spaceID');
+            $data = [];
+            $falhou = false;
+            if (is_string($codigo) && ctype_digit($codigo)) {
+                try {
+                    $response = app(NodeApiClient::class)->getAsUser('lia-space/detalhe/' . $codigo);
+                    $data = $response['data'] ?? [];
+                } catch (RuntimeException $exception) {
+                    report($exception);
+                    $falhou = true;
+                }
+            }
+
+            // Datas que vêm da sala. Se faltarem ou já tiverem passado, começa hoje
+            $hoje = $this->hoje();
+            $inicio = $this->dataValida($request->input('start_date'), $hoje) ?? $hoje;
+            $fim = $this->dataValida($request->input('end_date'), $inicio) ?? $inicio;
 
             return view('user.lia_space.reserve', [
+                'falhou' => $falhou,
+                'hoje' => $hoje,
                 'space' => !empty($data['space']) ? (object) $data['space'] : null,
+                'itens' => $data['itens'] ?? [],
                 'costCenters' => collect(isset($data['costCenters']) ? $data['costCenters'] : [])->map(function ($row) {
                     return (object) $row;
                 }),
                 'users' => collect(isset($data['bolseiroUsers']) ? $data['bolseiroUsers'] : [])->map(function ($row) {
                     return (object) $row;
                 }),
-                'start_date' => $request->start_date,
-                'end_date' => $request->end_date,
+                'start_date' => $inicio,
+                'end_date' => $fim,
             ]);
         }
         return redirect('/');
     }
 
-    public function createReserve($id, Request $request)
+    /**
+     * Devolve a data se for aaaa-mm-dd e não for anterior a $minimo. Senão, null.
+     */
+    private function dataValida($data, $minimo)
+    {
+        $valida = is_string($data) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $data, $p) && checkdate((int) $p[2], (int) $p[3], (int) $p[1]);
+
+        return $valida && $data >= $minimo ? $data : null;
+    }
+
+    // O Request vem primeiro: com o $id antes, o PHP 8 com Laravel 6 dá erro ao chamar o método
+    public function createReserve(Request $request, $id)
     {
         $request->validate([
-            'description' => 'required',
+            'description' => 'required|string|max:191',
+            'start_date' => 'bail|required|date_format:Y-m-d|after_or_equal:' . $this->hoje(),
+            'end_date' => 'bail|required|date_format:Y-m-d|after_or_equal:start_date',
+            'cost_center_id' => 'required|integer',
+            // Um ou o outro. Se vierem os dois, a API usa o email
+            'occupant_id' => 'nullable|integer|required_without:occupant_email',
+            'occupant_email' => 'nullable|string|email:filter|max:191',
+        ], [
+            'description.required' => 'Escreve o motivo da reserva.',
+            'description.max' => 'O motivo não pode ter mais de 191 caracteres.',
+            'start_date.required' => 'Escolhe a data de início.',
+            'start_date.date_format' => 'A data de início não é válida.',
+            'start_date.after_or_equal' => 'A data de início não pode ser anterior a hoje.',
+            'end_date.required' => 'Escolhe a data de fim.',
+            'end_date.date_format' => 'A data de fim não é válida.',
+            'end_date.after_or_equal' => 'A data de fim não pode ser anterior à data de início.',
+            'cost_center_id.required' => 'Escolhe o centro de custos.',
+            'occupant_id.required_without' => 'Escolhe um utilizador da lista ou escreve um email.',
+            'occupant_email.email' => 'Escreve um email válido.',
+            'occupant_email.max' => 'O email não pode ter mais de 191 caracteres.',
         ]);
-
-        if ($request->exists('occupant_email')) {
-            $request->validate(['occupant_email' => 'required']);
-        }
 
         try {
             app(NodeApiClient::class)->postAsUser('lia-space/reservar/' . (int) $id, [
@@ -214,11 +292,17 @@ class LiaSpaceController extends Controller
                 'end_date' => $request->input('end_date'),
                 'cost_center_id' => $request->input('cost_center_id'),
                 'occupant_id' => $request->input('occupant_id'),
-                'occupant_email' => $request->exists('occupant_email') ? $request->input('occupant_email') : null,
+                'occupant_email' => $request->input('occupant_email'),
                 'origin' => 'user',
             ]);
         } catch (RuntimeException $exception) {
-            return redirect('/lia-space')->with('toast_error', $exception->getMessage());
+            $recusada = $exception instanceof NodeApiException && $exception->getCode() >= 400 && $exception->getCode() < 500;
+            if (!$recusada) {
+                // Sem resposta não se sabe se a reserva ficou feita
+                report($exception);
+                return back()->withInput()->withErrors(['reserva' => 'Não foi possível confirmar a reserva. Antes de tentares outra vez, vê no calendário se ficou feita.']);
+            }
+            return back()->withInput()->withErrors($exception->getErrors() ?: ['reserva' => $exception->getMessage()]);
         }
 
         return redirect('/lia-space')->with('success', 'Reserva realizada!');
