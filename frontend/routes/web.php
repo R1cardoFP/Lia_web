@@ -52,6 +52,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/downloadind', [HomeController::class, 'PDFItensInd'])->name('pdfitensind-download');
         Route::post('/downloadres', [HomeController::class, 'ExcelRes'])->name('excelres-download');
         Route::post('/downloadreslia', [HomeController::class, 'ExcelResLia'])->name('excelreslia-download');
+        Route::post('/downloadstats', [HomeController::class, 'PDFEstatisticas'])->name('pdfstats-download');
 
 
         Route::prefix('kits')->group(function () {

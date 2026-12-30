@@ -89,5 +89,9 @@ test('devolve dados do painel com as relações das reservas preenchidas', async
     { nome: 'Kit vídeo (Kit)', dinheiro_gerado: 40 },
     { nome: 'Câmara', dinheiro_gerado: 19.96 },
   ]);
+  assert.deepEqual(response.body.data.top_by_cost_center, [
+    { centro: 'Sem Centro', material: 'Câmara', total: 2 },
+  ]);
+  assert.ok(queries.filter((q) => q.includes('reserve_state_id NOT IN (3, 10)')).length >= 3);
   assert.equal(queries.length, 7);
 });

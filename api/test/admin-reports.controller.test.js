@@ -4,6 +4,9 @@ const pool = require('../src/config/database.config');
 const {
   units,
   reservations,
+  liaReservations,
+  liaOccupancy,
+  statistics,
 } = require('../src/controllers/admin-reports.controller');
 
 function createResponse() {
@@ -167,4 +170,87 @@ test('preenche as relações das reservas no relatório a partir da BD', async (
     ['LIA-81', 'LIA-82'],
   );
   assert.equal(calls[0].params[0], '2026-11-01');
+});
+
+test('relatórios de reservas e Espaço LIA incluem reservas com sobreposição parcial no período', async (t) => {
+  const originalQuery = pool.query;
+  const calls = [];
+  pool.query = async (sql, params) => {
+    calls.push({ sql, params });
+    return [[]];
+  };
+  t.after(() => { pool.query = originalQuery; });
+
+  const resMat = createResponse();
+  await reservations({ user: { user_type_id: 1 }, query: { start_date: '2026-11-01', end_date: '2026-11-30' } }, resMat);
+  assert.equal(resMat.statusCode, 200);
+  assert.ok(calls[0].sql.includes('DATE(r.end_date) >= ?') && calls[0].sql.includes('DATE(r.start_date) <= ?'));
+  assert.deepEqual(calls[0].params, ['2026-11-01', '2026-11-30']);
+
+  const resLia = createResponse();
+  await liaReservations({ user: { user_type_id: 1 }, query: { start_date: '2026-11-01', end_date: '2026-11-30' } }, resLia);
+  assert.equal(resLia.statusCode, 200);
+  assert.ok(calls[1].sql.includes('DATE(end_date) >= ?') && calls[1].sql.includes('DATE(start_date) <= ?'));
+  assert.deepEqual(calls[1].params, ['2026-11-01', '2026-11-30']);
+});
+
+test('liaOccupancy calcula dias ocupados e taxa de ocupação por posto no período', async (t) => {
+  const originalQuery = pool.query;
+  pool.query = async (sql) => {
+    if (sql.includes('FROM lia_spaces')) {
+      return [[
+        { id: 13, space_code: 3, description: 'Posto 3' },
+        { id: 17, space_code: 4, description: 'Posto 4' },
+      ]];
+    }
+    if (sql.includes('FROM lia_space_space_reserve')) {
+      return [[{ lia_space_id: 13, start_date: '2026-11-01', end_date: '2026-11-05' }]];
+    }
+    return [[]];
+  };
+  t.after(() => { pool.query = originalQuery; });
+
+  const response = createResponse();
+  await liaOccupancy({
+    user: { user_type_id: 1 },
+    query: { start_date: '2026-11-01', end_date: '2026-11-10' },
+  }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.data.dias_periodo, 10);
+  assert.equal(response.body.data.postos[0].dias_ocupados, 5);
+  assert.equal(response.body.data.postos[0].taxa_ocupacao, 50);
+  assert.equal(response.body.data.postos[1].dias_ocupados, 0);
+});
+
+test('statistics devolve estatísticas AC2 filtradas por período para exportação', async (t) => {
+  const originalQuery = pool.query;
+  pool.query = async (sql) => {
+    if (sql.includes('GROUP BY r.cost_center_id')) return [[{ name: 'ECGM', total: 3 }]];
+    if (sql.includes('COALESCE(ir.price_day, i.price_day)')) {
+      return [[{
+        name: 'Câmara', price_day: '10.00', quantity: 2,
+        start_date: '2026-11-01', end_date: '2026-11-03', ciclica_id: 1, cost_center_name: 'ECGM',
+      }]];
+    }
+    if (sql.includes('FROM lia_spaces')) return [[{ id: 13, space_code: 3, description: 'Posto 3' }]];
+    if (sql.includes('FROM lia_space_space_reserve')) {
+      return [[{ lia_space_id: 13, start_date: '2026-11-01', end_date: '2026-11-05' }]];
+    }
+    return [[]];
+  };
+  t.after(() => { pool.query = originalQuery; });
+
+  const response = createResponse();
+  await statistics({
+    user: { user_type_id: 1 },
+    query: { start_date: '2026-11-01', end_date: '2026-11-10' },
+  }, response);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.data.top_cost_centers[0].name, 'ECGM');
+  assert.equal(response.body.data.top_materials[0].total, 2);
+  assert.equal(response.body.data.top_revenue[0].dinheiro_gerado, 60);
+  assert.equal(response.body.data.top_by_cost_center[0].material, 'Câmara');
+  assert.equal(response.body.data.lia_occupancy[0].taxa_ocupacao, 50);
 });

@@ -62,51 +62,73 @@ async function dashboard(request, response) {
       `SELECT COALESCE(c.name, 'Sem Centro') AS name, COUNT(*) AS total
          FROM reserves r
          LEFT JOIN cost_centers c ON c.id = r.cost_center_id
+        WHERE r.reserve_state_id NOT IN (3, 10)
         GROUP BY r.cost_center_id, c.name
         ORDER BY total DESC
         LIMIT 10`,
     );
     const [popularItems] = await pool.query(
       `SELECT name, total FROM (
-         SELECT i.nome AS name, COUNT(*) AS total
+         SELECT i.nome AS name, COALESCE(SUM(ir.quantity), 0) AS total
            FROM item_reserve ir
            INNER JOIN item i ON i.id = ir.item_id
+           INNER JOIN reserves r ON r.id = ir.reserve_id
+          WHERE r.reserve_state_id NOT IN (3, 10)
           GROUP BY ir.item_id, i.nome
          UNION ALL
-         SELECT CONCAT(k.name, ' (Kit)') AS name, COUNT(*) AS total
+         SELECT CONCAT(k.name, ' (Kit)') AS name, COALESCE(SUM(kr.quantity), 0) AS total
            FROM kit_reserve kr
            INNER JOIN kits k ON k.id = kr.kit_id
+           INNER JOIN reserves r ON r.id = kr.reserve_id
+          WHERE r.reserve_state_id NOT IN (3, 10)
           GROUP BY kr.kit_id, k.name
        ) materials
         ORDER BY total DESC
         LIMIT 10`,
     );
+    // Exclui recusas (3) e cancelamentos (10) e inclui centro de custo para estatísticas AC2
     const [revenueLines] = await pool.query(
       `SELECT i.nome AS name, COALESCE(ir.price_day, i.price_day) AS price_day,
-              ir.quantity, r.start_date, r.end_date, r.ciclica_id
+              ir.quantity, r.start_date, r.end_date, r.ciclica_id,
+              COALESCE(c.name, 'Sem Centro') AS cost_center_name
          FROM item_reserve ir
          INNER JOIN item i ON i.id = ir.item_id
          INNER JOIN reserves r ON r.id = ir.reserve_id
+         LEFT JOIN cost_centers c ON c.id = r.cost_center_id
+        WHERE r.reserve_state_id NOT IN (3, 10)
         UNION ALL
        SELECT CONCAT(k.name, ' (Kit)') AS name, COALESCE(kr.price_day, k.price_day) AS price_day,
-              kr.quantity, r.start_date, r.end_date, r.ciclica_id
+              kr.quantity, r.start_date, r.end_date, r.ciclica_id,
+              COALESCE(c.name, 'Sem Centro') AS cost_center_name
          FROM kit_reserve kr
          INNER JOIN kits k ON k.id = kr.kit_id
-         INNER JOIN reserves r ON r.id = kr.reserve_id`,
+         INNER JOIN reserves r ON r.id = kr.reserve_id
+         LEFT JOIN cost_centers c ON c.id = r.cost_center_id
+        WHERE r.reserve_state_id NOT IN (3, 10)`,
     );
     const revenueByMaterial = new Map();
+    const materialByCenter = new Map();
     revenueLines.forEach((line) => {
+      const qty = Number(line.quantity || 1);
       const dailyPriceCents = Math.round(Number(line.price_day || 0) * 100);
-      const amountCents = dailyPriceCents * reservationDays(line) * Number(line.quantity || 1);
+      const amountCents = dailyPriceCents * reservationDays(line) * qty;
       revenueByMaterial.set(
         line.name,
         (revenueByMaterial.get(line.name) || 0) + amountCents,
       );
+      const centerName = line.cost_center_name || 'Sem Centro';
+      const centerMap = materialByCenter.get(centerName) || new Map();
+      centerMap.set(line.name, (centerMap.get(line.name) || 0) + qty);
+      materialByCenter.set(centerName, centerMap);
     });
     const topRevenue = [...revenueByMaterial]
       .map(([name, amountCents]) => ({ name, dinheiro_gerado: amountCents / 100 }))
       .sort((left, right) => right.dinheiro_gerado - left.dinheiro_gerado)
       .slice(0, 5);
+    const topByCostCenter = [...materialByCenter].map(([centro, itemsMap]) => {
+      const [material, total] = [...itemsMap].sort((a, b) => b[1] - a[1])[0];
+      return { centro, material, total };
+    });
 
     return response.status(200).json({
       status: 'success',
@@ -133,6 +155,7 @@ async function dashboard(request, response) {
           nome: row.name,
           dinheiro_gerado: Number(row.dinheiro_gerado),
         })),
+        top_by_cost_center: topByCostCenter,
       },
     });
   } catch (error) {
