@@ -1,73 +1,81 @@
 @extends('index')
 
-@section('content')
-<div class="page-title">
-    <nav class="breadcrumbs">
-        <div class="container d-flex justify-content-between align-items-center">
-            <ol class="d-flex mb-0">
-                <li><a href="{{ url('/') }}"><i class="bi bi-house"></i></a></li>
-                <li><a class="current" href="#">Meu Posto LIA</a></li>
-            </ol>
-        </div>
-    </nav>
-</div>
+@section('title', 'O meu posto · LIA Reservas')
 
-<div class="container my-4">
-    <h4 class="mb-3">Posto Atual</h4>
-    @if($postoAtual)
-        <div class="card mb-4">
-            <div class="card-body">
-                <h5 class="card-title">Posto {{ $postoAtual->space_code ?? 'N/A' }}</h5>
-                <p class="mb-1"><strong>Descrição:</strong> {{ $postoAtual->description }}</p>
-                <p class="mb-1"><strong>Período:</strong> {{ $postoAtual->start_date }} a {{ $postoAtual->end_date }}</p>
-                @if(!empty($postoAtual->cost_center_name))
-                    <p class="mb-1"><strong>Centro de Custos:</strong> {{ $postoAtual->cost_center_name }}</p>
-                @endif
-                @if(!empty($postoAtual->pc) || !empty($postoAtual->teclado) || !empty($postoAtual->rato))
-                    <p class="mb-0"><strong>Equipamento:</strong> PC {{ $postoAtual->pc ?? '-' }} | Teclado {{ $postoAtual->teclado ?? '-' }} | Rato {{ $postoAtual->rato ?? '-' }}</p>
-                @endif
+@section('pagina')
+@php($cores = ['Ativo' => 'is-concluida', 'Por começar' => 'is-curso', 'Terminado' => ''])
+<section class="lia-faixa">
+    <div class="lia-faixa-lista">
+        <div class="lia-faixa-titulo">
+            <h1 class="lia-h1">O meu posto</h1>
+            <p>O posto que tens atribuído no Espaço LIA e os que já tiveste.</p>
+        </div>
+    </div>
+</section>
+
+<main id="conteudo" class="lia-largura lia-posto">
+    @if ($falhou)
+        <div class="lia-vazio" role="alert">
+            <h2 class="lia-h2">Não foi possível carregar o teu posto</h2>
+            <p>Tenta outra vez daqui a pouco. Se continuar, fala com o LIA.</p>
+            <a href="{{ route('space.meu-posto') }}" class="lia-botao">Tentar outra vez</a>
+        </div>
+    @else
+        @if ($postoAtual)
+            <div class="lia-posto-atual">
+                <section class="lia-ficha">
+                    <div class="lia-ficha-titulo">
+                        <h2 class="lia-h2">Posto {{ $postoAtual->space_code ?? 'sem número' }}</h2>
+                        <span class="lia-estado {{ $cores[$postoAtual->estado] }}">{{ $postoAtual->estado }}</span>
+                    </div>
+                    <dl class="lia-pares">
+                        <div><dt>Início</dt><dd>{{ $postoAtual->inicio }}</dd></div>
+                        <div><dt>Fim</dt><dd>{{ $postoAtual->fim }}</dd></div>
+                        <div><dt>Motivo</dt><dd>{{ $postoAtual->description ?? '—' }}</dd></div>
+                        @if (! empty($postoAtual->cost_center_name))
+                            <div><dt>Centro de custos</dt><dd>{{ $postoAtual->cost_center_name }}</dd></div>
+                        @endif
+                    </dl>
+                </section>
+                <section class="lia-ficha lia-posto-equipamento">
+                    @include('user.lia_space.equipamento', ['posto' => $postoAtual])
+                </section>
             </div>
-        </div>
-    @else
-        <div class="alert alert-info mb-4">Não tens nenhum posto atribuído atualmente.</div>
-    @endif
+        @else
+            <div class="lia-ficha">
+                <h2 class="lia-h2">Não tens nenhum posto atribuído</h2>
+                <p>Quando te atribuírem um posto, aparece aqui.</p>
+            </div>
+        @endif
 
-    <h4 class="mb-3">Histórico de Postos</h4>
-    @if($historico->isEmpty())
-        <p class="text-muted">Sem atribuições anteriores registadas.</p>
-    @else
-        <div class="table-responsive">
-            <table class="table table-bordered table-striped">
-                <thead>
-                    <tr>
-                        <th>Posto</th>
-                        <th>Descrição</th>
-                        <th>Início</th>
-                        <th>Fim</th>
-                        <th>Centro de Custos</th>
-                        <th>Estado</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($historico as $item)
+        <section class="lia-conteudo-kit lia-posto-historico">
+            {{-- A API também devolve postos que ainda não começaram --}}
+            <h2 class="lia-h2">{{ $historico->contains('estado', 'Por começar') ? 'Outros postos' : 'Postos anteriores' }}</h2>
+            @if ($historico->isEmpty())
+                <p>Ainda não tiveste outros postos.</p>
+            @else
+                <table>
+                    <thead>
                         <tr>
-                            <td>Posto {{ $item->space_code ?? 'N/A' }}</td>
-                            <td>{{ $item->description }}</td>
-                            <td>{{ $item->start_date }}</td>
-                            <td>{{ $item->end_date }}</td>
-                            <td>{{ $item->cost_center_name ?? '-' }}</td>
-                            <td>
-                                @if(!empty($item->ativo))
-                                    <span class="badge bg-success text-white">Ativo</span>
-                                @else
-                                    <span class="badge bg-secondary text-white">Terminado</span>
-                                @endif
-                            </td>
+                            <th scope="col">Posto</th><th scope="col">Motivo</th><th scope="col">Início</th>
+                            <th scope="col">Fim</th><th scope="col">Centro de custos</th><th scope="col">Estado</th>
                         </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
+                    </thead>
+                    <tbody>
+                        @foreach ($historico as $linha)
+                            <tr>
+                                <th scope="row">Posto {{ $linha->space_code ?? 'sem número' }}</th>
+                                <td data-nome="Motivo">{{ $linha->description ?? '—' }}</td>
+                                <td data-nome="Início">{{ $linha->inicio }}</td>
+                                <td data-nome="Fim">{{ $linha->fim }}</td>
+                                <td data-nome="Centro de custos">{{ $linha->cost_center_name ?? '—' }}</td>
+                                <td data-nome="Estado"><span class="lia-estado {{ $cores[$linha->estado] }}">{{ $linha->estado }}</span></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+        </section>
     @endif
-</div>
+</main>
 @endsection

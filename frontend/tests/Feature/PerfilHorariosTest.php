@@ -83,13 +83,13 @@ class PerfilHorariosTest extends TestCase
     public function test_ligacoes_do_perfil_seguem_o_tipo_de_acesso()
     {
         $this->reservas([]);
-        // [vê o posto, vê a administração]
-        $acessos = [1 => [false, true], 2 => [false, true], 3 => [false, false], 4 => [false, false], 5 => [true, false], 6 => [false, false]];
-        foreach ($acessos as $acesso => [$posto, $admin]) {
+        // Todos veem o posto. Só os acessos 1 e 2 veem a administração
+        $acessos = [1 => true, 2 => true, 3 => false, 4 => false, 5 => false, 6 => false];
+        foreach ($acessos as $acesso => $admin) {
             $this->user->user_type_id = $acesso;
             $html = $this->get(route('perfil.index'))->assertOk()->getContent();
             $lado = substr($html, strpos($html, 'lia-perfil-lado'));
-            $this->assertSame($posto, strpos($lado, 'O meu posto no LIA') !== false, "Posto, acesso $acesso");
+            $this->assertTrue(strpos($lado, 'O meu posto no LIA') !== false, "Posto, acesso $acesso");
             $this->assertSame($admin, strpos($lado, 'Administração') !== false, "Administração, acesso $acesso");
         }
     }

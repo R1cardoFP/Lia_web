@@ -27,11 +27,10 @@
     $ligacoes = [
         ['As minhas reservas', route('perfil.reserves')],
         ['Carrinho de reserva', route('reserve.index')],
+        // Para todos: um posto pode ser reservado para quem não é bolseiro. No menu só aparece aos bolseiros
+        ['O meu posto no LIA', route('space.meu-posto')],
     ];
-    // Os mesmos acessos do menu (layouts/navbar)
-    if ($acesso === 5) {
-        $ligacoes[] = ['O meu posto no LIA', route('space.meu-posto')];
-    }
+    // O mesmo acesso do menu (layouts/navbar)
     if (in_array($acesso, [1, 2], true)) {
         $ligacoes[] = ['Administração', route('admin.home')];
     }
