@@ -12,11 +12,12 @@ class NodeApiClient
 {
     protected $cachedCategories = null;
 
-    public function get($path, array $parameters = [], $token = null)
+    public function get($path, array $parameters = [], $token = null, $timeout = 15)
     {
         return $this->send('GET', $path, [
             'query' => $parameters,
             'token' => $token,
+            'timeout' => $timeout,
         ]);
     }
 
@@ -70,10 +71,10 @@ class NodeApiClient
         ]);
     }
 
-    public function getAsUser($path, array $parameters = [])
+    public function getAsUser($path, array $parameters = [], $timeout = 15)
     {
-        return $this->withUserToken(function ($token) use ($path, $parameters) {
-            return $this->get($path, $parameters, $token);
+        return $this->withUserToken(function ($token) use ($path, $parameters, $timeout) {
+            return $this->get($path, $parameters, $token, $timeout);
         });
     }
 

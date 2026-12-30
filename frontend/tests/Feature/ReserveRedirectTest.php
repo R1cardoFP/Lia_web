@@ -207,9 +207,6 @@ class ReserveRedirectTest extends TestCase
             ->with('centros-custo')
             ->once()
             ->andReturn(['data' => []]);
-        $client->shouldReceive('getCategories')
-            ->once()
-            ->andReturn(collect());
         $this->app->instance(NodeApiClient::class, $client);
 
         session()->put('reserve.items', [

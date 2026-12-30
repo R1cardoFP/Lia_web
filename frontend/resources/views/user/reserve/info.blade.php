@@ -171,7 +171,7 @@
             <span>Total estimado</span>
             <span class="lia-titulo" id="summary-total" data-dia="{{ (float) $dailySubtotal }}">{{ number_format($dailySubtotal, 2, ',', '.') }} €</span>
         </div>
-        <button id="confirm-reservation" type="submit" form="confirmForm" class="lia-botao lia-botao-claro lia-botao-cheio" autocomplete="off"
+        <button id="confirm-reservation" type="submit" form="confirmForm" class="lia-botao lia-botao-claro lia-botao-cheio" autocomplete="off" data-lia-a-enviar="A enviar…"
                 {{ $hasCompleteProfile ? '' : 'disabled' }}>Confirmar reserva</button>
         {{-- O centro 1 é o "Sem Centro de Custo". O lia.js mostra ou esconde ao trocar a opção --}}
         <p id="summary-cost-center" {{ $selectedCostCenter === 1 ? 'hidden' : '' }}>O custo é imputado ao centro de custos, não a ti.</p>

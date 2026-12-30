@@ -5,9 +5,7 @@ namespace App\Providers;
 use App\Services\NodeApiClient;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
-use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -27,14 +25,5 @@ class AppServiceProvider extends ServiceProvider
             );
             Mail::getSwiftMailer()->registerPlugin($throttlerPlugin);
         }
-
-        View::composer('layouts.navbar', function ($view) {
-            try {
-                $categories = app(NodeApiClient::class)->getCategories();
-            } catch (RuntimeException $exception) {
-                $categories = collect();
-            }
-            $view->with('navbarCategories', $categories);
-        });
     }
 }

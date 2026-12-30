@@ -1,64 +1,102 @@
 @extends('index')
 
-@section('content')
-@php
-    $profileTypeLabels = [
-        1 => 'Aluno',
-        2 => 'Docente',
-        3 => 'Funcionário',
-        4 => 'Outro',
-    ];
-    $profileTypeLabel = $profileTypeLabels[(int) Auth::user()->tipo_user] ?? null;
-@endphp
-<link href="{{ url('/css/custom.css') }}" rel="stylesheet">
-<div class="page-title">
-    <nav class="breadcrumbs">
-        <div class="container d-flex justify-content-between align-items-center">
-            <ol class="d-flex mb-0">
-                <li><a href="{{ url('/') }}"><i class="bi bi-house"></i></a></li>
-                <li><a class="current" href="#">Perfil</a></li>
-            </ol>
-        </div>
-    </nav>
-</div>
-<br>
-<div class="container">
-    <div class="card card-solid">
-        <div class="card-body">
-            <div class="row">
-                <div class="col-12 col-md-6">
-                    <h1 class="my-1">{{ Auth::user()->name }}</h1>
-                    <br>
-                    <p style="font-size:16px"><b style="font-size:18px">Email: </b>{{ Auth::user()->email }}</p>
-                    <p style="font-size:16px"><b style="font-size:18px">Telemóvel: </b>{{ Auth::user()->phone }}</p>
-                    @if ($profileTypeLabel)
-                        <p style="font-size:16px"><b style="font-size:18px">Tipo de Utilizador: </b>{{ $profileTypeLabel }}</p>
-                    @endif
-                    <div class="mt-4">
-                        <form action="{{ route('perfil.edit') }}" method="GET" class="d-inline">
-                            <button type="submit" class="btn btn-outline-dark mt-auto" style="width: 140px;">Editar Perfil</button>
-                        </form>
-                        @if (!Auth::user()->hasVerifiedEmail())
-                            <form action="{{ route('verification.resend') }}" method="POST" class="d-inline">
-                                @csrf
-                                <button type="submit" class="btn btn-outline-dark mt-auto" style="width: 140px;">Verificar Email</button>
-                            </form>
-                        @else
-                            <div class="text-success mt-2 ml-1"> Email Verificado <i class="fas fa-check-circle"></i></div>
-                        @endif
-                    </div>
-                </div>
-                <div class="col-12 col-md-6 text-md-right">
-                    <img src="{{ asset(Auth::user()->image) }}" class="img-fluid" style="max-width: 220px; border-radius:10px;" alt="Imagem de perfil">
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+@section('title', 'O meu perfil · LIA Reservas')
 
-<script>
-    $(document).ready(function() {
-        $('[data-toggle="popover"]').popover();
-    });
-</script>
+@section('pagina')
+@php
+    $user = Auth::user();
+    $acesso = (int) $user->user_type_id;
+    $tipo = \App\Services\PerfilReserva::TIPOS[(int) $user->tipo_user] ?? null;
+    $curso = trim((string) $user->curso);
+    $numero = trim((string) $user->n_aluno);
+
+    // "Aluno de ECGM · n.º 29734"
+    $resumo = $tipo === 'Aluno' && $curso !== '' ? ['Aluno de ' . $curso] : array_filter([$tipo, $curso], 'strlen');
+    if ($numero !== '') {
+        $resumo[] = 'n.º ' . $numero;
+    }
+
+    // As contas novas ficam com images/empty.png, que não é uma fotografia
+    $foto = ltrim((string) $user->image, '/');
+    $temFoto = $foto !== '' && $foto !== 'images/empty.png' && is_file(public_path($foto));
+
+    // "Ana Maria Silva" dá AS e "RicardoTeste" dá RT
+    $partes = preg_split('/\s+|(?<=\p{Ll})(?=\p{Lu})/u', trim($user->name), -1, PREG_SPLIT_NO_EMPTY) ?: ['?'];
+    $iniciais = mb_strtoupper(mb_substr($partes[0], 0, 1) . (count($partes) > 1 ? mb_substr(end($partes), 0, 1) : ''));
+
+    $ligacoes = [
+        ['As minhas reservas', route('perfil.reserves')],
+        ['Carrinho de reserva', route('reserve.index')],
+    ];
+    // Os mesmos acessos do menu (layouts/navbar)
+    if ($acesso === 5) {
+        $ligacoes[] = ['O meu posto no LIA', route('space.meu-posto')];
+    }
+    if (in_array($acesso, [1, 2], true)) {
+        $ligacoes[] = ['Administração', route('admin.home')];
+    }
+@endphp
+<section class="lia-faixa">
+    <div class="lia-faixa-lista lia-perfil-topo">
+        @if ($temFoto)
+            <img class="lia-perfil-foto" src="{{ asset($foto) }}" alt="A tua fotografia de perfil">
+        @else
+            <span class="lia-perfil-foto" aria-hidden="true">{{ $iniciais }}</span>
+        @endif
+        <div class="lia-perfil-nome">
+            <h1 class="lia-h1">{{ $user->name }}</h1>
+            @if ($resumo)
+                <p>{{ implode(' · ', $resumo) }}</p>
+            @endif
+        </div>
+        <a href="{{ route('perfil.edit') }}" class="lia-botao lia-botao-claro lia-botao-pequeno">Editar perfil</a>
+    </div>
+</section>
+
+<main id="conteudo" class="lia-largura lia-perfil">
+    <div class="lia-perfil-centro">
+        @if ($contagens)
+            <ul class="lia-numeros" aria-label="As minhas reservas">
+                @foreach (['pendentes' => 'Pendentes', 'curso' => 'Em curso', 'concluidas' => 'Concluídas', 'canceladas' => 'Canceladas'] as $grupo => $nome)
+                    <li>
+                        <a href="{{ route('perfil.reserves') }}">
+                            <span class="lia-titulo">{{ $contagens[$grupo] }}</span>
+                            <span class="lia-numeros-nome is-{{ $grupo }}">{{ $nome }}</span>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+        <section class="lia-perfil-dados">
+            <h2 class="lia-h2">Dados da conta</h2>
+            <dl class="lia-dados">
+                <div><dt>Email</dt><dd>{{ $user->email }}</dd></div>
+                <div><dt>Telemóvel</dt><dd>{{ $user->phone ?: 'Por indicar' }}</dd></div>
+                @if ($curso !== '')
+                    <div><dt>Curso</dt><dd>{{ $curso }}</dd></div>
+                @endif
+                @if ($numero !== '')
+                    <div><dt>Número</dt><dd>{{ $numero }}</dd></div>
+                @endif
+            </dl>
+            @if ($user->hasVerifiedEmail())
+                <span class="lia-stock">✓ Email verificado</span>
+            @else
+                @if (session('resent'))
+                    <div class="lia-aviso" role="status">Enviámos uma nova ligação para o teu email.</div>
+                @endif
+                <form action="{{ route('verification.resend') }}" method="POST">
+                    @csrf
+                    <button type="submit" class="lia-botao lia-botao-branco lia-botao-pequeno">Verificar email</button>
+                </form>
+            @endif
+        </section>
+    </div>
+    <nav class="lia-perfil-lado" aria-label="Conta">
+        @foreach ($ligacoes as [$texto, $endereco])
+            <a href="{{ $endereco }}">{{ $texto }}<span aria-hidden="true">›</span></a>
+        @endforeach
+        <button type="submit" form="logout-form">Sair<span aria-hidden="true">›</span></button>
+    </nav>
+</main>
 @endsection

@@ -256,21 +256,109 @@
     document.querySelectorAll('[data-lia-uma-vez]').forEach(function (form) {
         var enviado = false;
         var bloqueados = [];
+        var usado = null, texto = '';
         form.addEventListener('submit', function (e) {
             if (enviado) { e.preventDefault(); return; }
             enviado = true;
+            var botaoUsado = e.submitter || document.activeElement;
             // Só depois de o pedido seguir, para o browser não ignorar o botão usado
             setTimeout(function () {
                 bloqueados = Array.prototype.filter.call(form.elements, function (campo) { return campo.type === 'submit' && !campo.disabled; });
                 bloqueados.forEach(function (botao) { botao.disabled = true; });
+                // data-lia-a-enviar: o que o botão diz enquanto o pedido segue
+                if (botaoUsado && botaoUsado.dataset.liaAEnviar) {
+                    usado = botaoUsado;
+                    texto = usado.textContent;
+                    usado.textContent = usado.dataset.liaAEnviar;
+                }
             }, 0);
         });
-        // Ao voltar atrás no browser, os botões ficam outra vez ativos
+        // Ao voltar atrás no browser, os botões ficam outra vez ativos e com o texto normal
         window.addEventListener('pageshow', function () {
             enviado = false;
             bloqueados.forEach(function (botao) { botao.disabled = false; });
             bloqueados = [];
+            if (usado) usado.textContent = texto;
+            usado = null;
         });
+    });
+
+    // Editar perfil: a lista "Para poderes reservar" muda enquanto se escreve.
+    // As regras vêm da classe PerfilReserva, a mesma que o carrinho usa
+    document.querySelectorAll('[data-lia-perfil]').forEach(function (form) {
+        var regras = JSON.parse(form.dataset.liaPerfil);
+        var telemovel = new RegExp(regras.telemovel);
+
+        function valor(nome) { return form.elements[nome].value.trim(); }
+        function marca(id, feito, texto) {
+            var passo = document.querySelector('#lia-perfil-passos [data-passo="' + id + '"]');
+            passo.classList.toggle('is-feito', feito);
+            passo.querySelector('.lia-perfil-estado').textContent = texto;
+        }
+        function acerta() {
+            var temTipo = regras.tipos.indexOf(valor('tipo_user')) !== -1;
+            var aluno = valor('tipo_user') === regras.aluno;
+            var curso = !aluno || (valor('curso') !== '' && valor('n_aluno') !== '');
+            var numero = telemovel.test(valor('phone'));
+            marca('tipo', temTipo, temTipo ? 'Feito' : 'Falta');
+            marca('curso', temTipo && curso, !temTipo ? 'Depende do tipo' : !aluno ? 'Opcional' : curso ? 'Feito' : 'Falta');
+            marca('telemovel', numero, numero ? 'Feito' : 'Falta');
+            form.querySelector('[data-lia-nota="aluno"]').hidden = !aluno;
+            form.querySelector('[data-lia-nota="outro"]').hidden = !temTipo || aluno;
+        }
+        form.addEventListener('input', acerta);
+        form.addEventListener('change', acerta);
+        // Ao voltar atrás, o browser pode repor os campos sem avisar
+        window.addEventListener('pageshow', acerta);
+    });
+
+    // Fotografia de perfil: mostra a imagem escolhida e avisa logo se a API não a vai aceitar
+    document.querySelectorAll('[data-lia-fotografia]').forEach(function (zona) {
+        var campo = zona.querySelector('input');
+        var imagem = zona.querySelector('img');
+        var icone = zona.querySelector('svg');
+        var titulo = zona.querySelector('b');
+        var ajuda = document.getElementById('image-ajuda');
+        var erro = document.getElementById('image-nota');
+        var textos = [titulo.textContent, ajuda.textContent];
+        var endereco = null;
+
+        function mostra() {
+            var ficheiro = campo.files[0];
+            var problema = '';
+            if (ficheiro && campo.accept.split(',').indexOf(ficheiro.type) === -1) problema = 'A imagem deve ser JPEG, PNG ou WebP.';
+            else if (ficheiro && ficheiro.size > Number(zona.dataset.max)) problema = 'A fotografia não pode ter mais de 5 MB.';
+            if (problema) { campo.value = ''; ficheiro = null; }
+
+            erro.textContent = problema;
+            if (problema) campo.setAttribute('aria-invalid', 'true'); else campo.removeAttribute('aria-invalid');
+            if (endereco) URL.revokeObjectURL(endereco);
+            endereco = ficheiro ? URL.createObjectURL(ficheiro) : null;
+            if (endereco) imagem.src = endereco; else imagem.removeAttribute('src');
+            imagem.hidden = !ficheiro;
+            icone.style.display = ficheiro ? 'none' : '';
+            titulo.textContent = ficheiro ? 'Escolher outra imagem' : textos[0];
+            ajuda.textContent = ficheiro ? ficheiro.name : textos[1];
+        }
+        campo.addEventListener('change', mostra);
+        window.addEventListener('pageshow', function () { if (campo.files.length) mostra(); });
+    });
+
+    // Horários do técnico: os textos já estão na página, aqui só se escolhe o dia a mostrar
+    document.querySelectorAll('[data-lia-horarios]').forEach(function (zona) {
+        var botoes = zona.querySelectorAll('button[data-dia]:not(:disabled)');
+        var paineis = zona.querySelectorAll('[data-painel]');
+
+        function escolhe(botao) {
+            var painel = zona.querySelector('[data-painel="' + botao.dataset.dia + '"]');
+            if (!painel) {
+                painel = zona.querySelector('[data-painel="sem"]');
+                painel.querySelector('[data-titulo]').textContent = botao.dataset.nome;
+            }
+            paineis.forEach(function (p) { p.hidden = p !== painel; });
+            botoes.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.dia === botao.dataset.dia ? 'true' : 'false'); });
+        }
+        botoes.forEach(function (b) { b.addEventListener('click', function () { escolhe(b); }); });
     });
 
     // Formulários que pedem confirmação antes de seguir

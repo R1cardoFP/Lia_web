@@ -35,6 +35,31 @@ class ReservaUtilizador
         self::CANCELADA => 'is-recusada',
     ];
 
+    // Grupos dos números do perfil. O que não está aqui conta em "Em curso"
+    private const GRUPOS = [
+        self::PENDENTE => 'pendentes',
+        self::CONCLUIDA => 'concluidas',
+        self::CONCLUIDA_FORA_DE_PRAZO => 'concluidas',
+        self::DEVOLVIDA => 'concluidas',
+        self::DEVOLVIDA_FORA_DE_PRAZO => 'concluidas',
+        self::CANCELADA => 'canceladas',
+        self::NAO_AUTORIZADA => 'canceladas',
+    ];
+
+    /**
+     * Quantas reservas há em cada grupo. Espera pouco pela API, porque o perfil abre sem estes números.
+     */
+    public static function contagens()
+    {
+        $contagens = ['pendentes' => 0, 'curso' => 0, 'concluidas' => 0, 'canceladas' => 0];
+        $response = app(NodeApiClient::class)->getAsUser('reservas/historico', [], 2);
+        foreach ($response['data'] as $row) {
+            $contagens[self::GRUPOS[(int) $row['reserve_state_id']] ?? 'curso']++;
+        }
+
+        return $contagens;
+    }
+
     /**
      * Todas as reservas, da mais recente para a mais antiga.
      */

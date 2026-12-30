@@ -20,9 +20,7 @@ class ProfileTypeDisplayTest extends TestCase
         $this->actingAs($user);
 
         $client = \Mockery::mock(NodeApiClient::class);
-        $client->shouldReceive('getCategories')
-            ->once()
-            ->andReturn(collect());
+        $client->shouldReceive('getAsUser')->with('reservas/historico', [], 2)->once()->andReturn(['data' => []]);
         $this->app->instance(NodeApiClient::class, $client);
 
         $this->get(route('perfil.index'))

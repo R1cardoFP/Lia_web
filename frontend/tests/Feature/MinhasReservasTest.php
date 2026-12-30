@@ -31,7 +31,6 @@ class MinhasReservasTest extends TestCase
         $this->actingAs($user);
 
         $this->client = Mockery::mock(NodeApiClient::class);
-        $this->client->shouldReceive('getCategories')->andReturn(collect());
         $this->app->instance(NodeApiClient::class, $this->client);
     }
 

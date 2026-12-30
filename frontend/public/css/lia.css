@@ -431,3 +431,89 @@ body {
     .lia-nada { padding: 24px; }
     .lia-linha-acoes { flex-basis: 100%; }
 }
+
+/* O meu perfil e editar perfil */
+.lia-perfil-topo { padding-top: 44px; padding-bottom: 48px; justify-content: flex-start; align-items: center; gap: 24px 28px; }
+.lia-perfil-foto { flex: none; width: 96px; height: 96px; border-radius: 50%; background: #fff; color: var(--lia-preto); object-fit: cover; font-size: 32px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.lia-perfil-nome { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+.lia-perfil-nome h1 { font-size: clamp(30px, 8vw, 44px); }
+.lia-perfil { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 48px; }
+.lia-perfil h2 { font-size: 18px; line-height: 1.3; }
+.lia-perfil-centro { flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 40px; }
+.lia-numeros { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.lia-numeros a { height: 100%; padding: 22px; border-radius: 4px; background: var(--lia-fundo); color: var(--lia-preto); display: flex; flex-direction: column; gap: 8px; text-decoration: none; }
+.lia-numeros a:hover { background: #ececea; }
+.lia-numeros .lia-titulo { font-size: 44px; line-height: 1; letter-spacing: -1px; }
+.lia-numeros-nome { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.lia-numeros-nome::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 2px; background: #e0a100; }
+.lia-numeros-nome.is-curso::before { background: #2f6fb0; }
+.lia-numeros-nome.is-concluidas::before { background: #2e8b50; }
+.lia-numeros-nome.is-canceladas::before { background: #b3261e; }
+.lia-perfil-dados { display: flex; flex-direction: column; gap: 16px; }
+.lia-perfil-dados form { margin: 0; }
+.lia-perfil-lado { flex: 1 1 260px; max-width: 340px; display: flex; flex-direction: column; }
+.lia-perfil-lado a, .lia-perfil-lado button { width: 100%; padding: 17px 0; border: 0; border-bottom: 1px solid #ddd; background: transparent; color: var(--lia-preto); font: inherit; font-size: 16px; font-weight: 600; text-align: left; text-decoration: none; display: flex; justify-content: space-between; cursor: pointer; }
+.lia-perfil-lado a:hover, .lia-perfil-lado button:hover { color: var(--lia-preto); text-decoration: underline; }
+.lia-perfil-form { flex: 999 1 480px; min-width: 0; max-width: 680px; margin: 0; display: flex; flex-direction: column; gap: 18px; }
+.lia-perfil-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.lia-perfil-nota { margin: 0; font-size: 14px; line-height: 1.6; color: var(--lia-cinza); }
+.lia-campo select[aria-invalid="true"] { border: 2px solid var(--lia-erro); }
+.lia-fotografia { position: relative; min-height: 92px; padding: 18px 20px; border: 1.5px dashed #a6a6a2; border-radius: 4px; display: flex; align-items: center; gap: 18px; }
+.lia-fotografia:hover { background: var(--lia-fundo); }
+.lia-fotografia:focus-within { outline: 3px solid var(--lia-foco); outline-offset: 2px; }
+.lia-fotografia input[type="file"] { position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
+.lia-fotografia svg { flex: none; }
+.lia-fotografia img { flex: none; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+.lia-fotografia-texto { min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.lia-fotografia-texto b { font-weight: 600; text-decoration: underline; }
+.lia-fotografia-texto span { font-size: 13px; color: var(--lia-cinza); }
+.lia-perfil-falta { flex: 1 1 300px; min-width: 0; max-width: 400px; margin-left: auto; padding: 18px 22px 22px; }
+.lia-perfil-falta ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px; }
+.lia-perfil-falta li { display: flex; align-items: center; gap: 12px; }
+.lia-perfil-falta p { margin: 0; font-size: 14px; color: #444; }
+.lia-perfil-bola { flex: none; width: 24px; height: 24px; border: 2px solid #b5b5b1; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.lia-perfil-bola svg { visibility: hidden; }
+.is-feito .lia-perfil-bola { border-color: #1b6b38; background: #1b6b38; }
+.is-feito .lia-perfil-bola svg { visibility: visible; }
+.lia-perfil-estado { margin-left: auto; font-size: 14px; color: var(--lia-cinza); }
+
+/* Horários do técnico */
+.lia-horarios { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px; }
+.lia-horarios-mes { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.lia-horarios-titulo { display: flex; align-items: center; gap: 6px; }
+.lia-horarios-titulo h2 { margin-right: auto; font-size: 24px; }
+.lia-horarios-titulo a { flex: none; width: 44px; height: 44px; border-radius: 4px; background: #e9e9e6; color: var(--lia-preto); font-size: 20px; line-height: 1; text-decoration: none; display: flex; align-items: center; justify-content: center; }
+.lia-horarios-titulo a:hover { background: var(--lia-preto); color: #fff; }
+.lia-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.lia-dias-semana { padding: 0 8px 4px; font-size: 13px; font-weight: 600; color: var(--lia-cinza); }
+.lia-dia { min-width: 0; min-height: 82px; padding: 8px; border: 0; border-radius: 4px; background: var(--lia-fundo); color: #666; font: inherit; font-size: 16px; line-height: 1.1; text-align: left; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; }
+.lia-dia:hover { box-shadow: inset 0 0 0 1px var(--lia-preto); }
+.lia-dia.is-horario { background: #cdebd6; color: #14532d; font-weight: 700; }
+.lia-dia[aria-current="date"] > span:first-child { text-decoration: underline; text-underline-offset: 4px; }
+.lia-dia[aria-pressed="true"] { background: var(--lia-preto); color: #fff; font-weight: 700; }
+.lia-dia:disabled { background: transparent; box-shadow: none; color: #767676; cursor: default; }
+.lia-dia-nota { font-size: 13px; font-weight: 500; }
+.lia-horarios-lado { flex: 1 1 290px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.lia-horarios-lado h2 { font-size: 18px; line-height: 1.3; }
+.lia-horarios-lado .lia-ficha { padding: 22px; }
+.lia-horarios-lado [data-painel]:not([hidden]) { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.lia-horarios-lado p { margin: 0; color: #444; }
+.lia-horarios-lado .lia-horas { color: var(--lia-preto); font-size: 24px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; white-space: pre-line; }
+.lia-horarios-lista ul { margin: 12px 0 0; padding: 0; list-style: none; }
+.lia-horarios-lista button { width: 100%; min-height: 44px; padding: 10px 0; border: 0; border-top: 1px solid #ddd; background: transparent; color: var(--lia-preto); font: inherit; text-align: left; cursor: pointer; }
+.lia-horarios-lista button:hover { text-decoration: underline; }
+.lia-horarios-lista button[aria-pressed="true"] { font-weight: 700; }
+
+@media (max-width: 1080px) {
+    .lia-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+    .lia-perfil-centro, .lia-perfil-form, .lia-horarios-mes, .lia-horarios-lado { flex-basis: 100%; }
+    .lia-perfil-lado, .lia-perfil-falta { flex-basis: 100%; max-width: none; }
+    .lia-horarios-topo { padding-bottom: 48px; }
+}
+@media (max-width: 700px) {
+    .lia-perfil-campos { grid-template-columns: minmax(0, 1fr); }
+    .lia-dia { min-height: 52px; }
+    .lia-dia-nota { display: none; }
+}

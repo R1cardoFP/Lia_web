@@ -4,6 +4,7 @@ namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
 use App\Services\NodeApiClient;
+use App\Services\PerfilReserva;
 use App\Services\ReservaUtilizador;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -413,17 +414,7 @@ class ReserveController extends Controller
 
     private function hasCompleteProfile()
     {
-        $user = Auth::user();
-        $phone = trim((string) ($user->phone ?? ''));
-        $course = trim((string) ($user->curso ?? ''));
-        $identifier = trim((string) ($user->n_aluno ?? ''));
-        $userType = trim((string) ($user->tipo_user ?? ''));
-        $requiresStudentFields = $userType === '1';
-
-        return preg_match('/^\d{9}$/', $phone) === 1
-            && in_array($userType, ['1', '2', '3', '4'], true)
-            && (!$requiresStudentFields || ($course !== '' && $identifier !== ''))
-            && (int) $user->user_type_id !== 6;
+        return PerfilReserva::completo(Auth::user());
     }
 
     private function ensureCartInitialized()
