@@ -3,9 +3,80 @@
 @section('title', 'Reserva')
 
 @section('content')
-<br>
-<div class="container-fluid">
-    <div class="row">
+@php
+    $reserveStateId = (int) $reserve->reserveState->id;
+    $decisionComplete = $reserveStateId !== 1;
+    $deliveryComplete = in_array($reserveStateId, [4, 5, 6, 7, 8, 9], true);
+    $returnComplete = in_array($reserveStateId, [5, 6, 8, 9], true);
+    $statusBadge = 'badge-secondary';
+    if ($reserveStateId === 1) {
+        $statusBadge = 'badge-warning';
+    } elseif (in_array($reserveStateId, [2, 5, 6], true)) {
+        $statusBadge = 'badge-success';
+    } elseif (in_array($reserveStateId, [3, 4, 10], true)) {
+        $statusBadge = 'badge-danger';
+    } elseif (in_array($reserveStateId, [7, 8, 9], true)) {
+        $statusBadge = 'badge-info';
+    }
+@endphp
+<div class="container-fluid lia-reserve-detail">
+    <header class="lia-admin-page-heading">
+        <nav aria-label="Navegação estrutural">
+            <ol class="lia-admin-breadcrumb">
+                <li><a href="{{ route('admin.home') }}">Painel</a></li>
+                <li><a href="{{ route('reserves.all') }}">Reservas</a></li>
+                <li aria-current="page">N.º {{ $reserve->id }} · {{ $reserve->reserveState->description }}</li>
+            </ol>
+        </nav>
+        <h1>Reserva n.º {{ $reserve->id }}</h1>
+    </header>
+
+    <section class="card lia-reserve-status-card" aria-label="Estado da reserva">
+        <div class="card-body">
+            <div class="lia-reserve-status-heading">
+                <h2>Estado</h2>
+                <span class="badge {{ $statusBadge }}">{{ $reserve->reserveState->description }}</span>
+            </div>
+            <ol class="lia-reserve-timeline">
+                <li class="is-complete">
+                    <span class="lia-reserve-step-marker">1</span>
+                    <strong>Pedido</strong>
+                    @if ($reserve->created_at)
+                        <span>{{ \Carbon\Carbon::parse($reserve->created_at)->format('d/m/Y') }}</span>
+                    @endif
+                </li>
+                <li class="{{ $decisionComplete ? 'is-complete' : 'is-current' }}">
+                    <span class="lia-reserve-step-marker">2</span>
+                    <strong>Decisão</strong>
+                    <span>{{ $decisionComplete ? 'Decidida' : 'Por decidir' }}</span>
+                </li>
+                <li class="{{ $deliveryComplete ? 'is-complete' : ($reserveStateId === 2 ? 'is-current' : '') }}">
+                    <span class="lia-reserve-step-marker">3</span>
+                    <strong>Entrega</strong>
+                    <span>
+                        @if ($reserve->delivery_date)
+                            {{ \Carbon\Carbon::parse($reserve->delivery_date)->format('d/m/Y') }}
+                        @else
+                            Prevista: {{ \Carbon\Carbon::parse($reserve->start_date)->format('d/m') }}
+                        @endif
+                    </span>
+                </li>
+                <li class="{{ $returnComplete ? 'is-complete' : (in_array($reserveStateId, [4, 7], true) ? 'is-current' : '') }}">
+                    <span class="lia-reserve-step-marker">4</span>
+                    <strong>Devolução</strong>
+                    <span>
+                        @if ($reserve->return_date)
+                            {{ \Carbon\Carbon::parse($reserve->return_date)->format('d/m/Y') }}
+                        @else
+                            Prevista: {{ \Carbon\Carbon::parse($reserve->end_date)->format('d/m') }}
+                        @endif
+                    </span>
+                </li>
+            </ol>
+        </div>
+    </section>
+
+    <div class="row lia-reserve-metadata">
         <div class="col-md-3">
             <div class="card card-dark card-outline">
                 <div class="card-header">
@@ -149,27 +220,21 @@
     <br>
 
     {{-- AÇÕES --}}
-    <div class="row">
+    <div class="row lia-reserve-actions">
         <div class="container-fluid">
 
             {{-- Estado 1: Pendente - Autorizar / Recusar --}}
             @if ($reserve->reserveState->id == 1)
-            <table>
-                <tr>
-                    <td>
-                        <form action="{{ route('reserve.autorize', $reserve->id) }}" method="post">
-                            @csrf
-                            <button type="submit" class="btn btn-success">Autorizar</button>
-                        </form>
-                    </td>
-                    <td>
-                        <form action="{{ route('reserve.decline', $reserve->id) }}" method="post">
-                            @csrf
-                            <button type="submit" class="btn btn-danger">Recusar</button>
-                        </form>
-                    </td>
-                </tr>
-            </table>
+            <div class="lia-reserve-primary-actions">
+                <form action="{{ route('reserve.autorize', $reserve->id) }}" method="post">
+                    @csrf
+                    <button type="submit" class="btn btn-success">Autorizar</button>
+                </form>
+                <form action="{{ route('reserve.decline', $reserve->id) }}" method="post">
+                    @csrf
+                    <button type="submit" class="btn btn-danger">Recusar</button>
+                </form>
+            </div>
             @endif
 
             {{-- Marcar como Paga (exceto estados 1, 3 e 10) --}}

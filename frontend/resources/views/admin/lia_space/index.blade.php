@@ -3,850 +3,437 @@
 @section('title', 'Espaço LIA')
 
 @section('content')
-<style>
-    /* Para o modelo da sala */
-    /* body { margin: 0; overflow: hidden; } */
-    canvas {
-        /* position: block; */
-        /* top: 0;
-        left: 0; */
-        width: 100%;
-        height: 100%;
-    }
-    #threeContainer {
-        position: block;
-        width: 35vw;
-        height: 70vh;
-        overflow: hidden;
-    }
+<main class="lia-admin-space"
+      data-posts-url="{{ url('/lia-space/postos') }}"
+      data-details-url="{{ url('/admin/lia-space') }}"
+      data-bolseiro-url-template="{{ url('/admin/lia-space/bolseiro/__POST_ID__') }}"
+      data-create-url-template="{{ url('/admin/lia-space/create/__POST_ID__') }}"
+      data-edit-url-template="{{ url('/admin/lia-space/__POST_ID__/edit') }}"
+      data-assign-url-template="{{ url('/admin/lia-space/__POST_ID__/reserve') }}"
+      data-assignment-edit-url-template="{{ url('/admin/lia-space/__POST_ID__/editbolseiro') }}"
+      data-delete-url-template="{{ url('/admin/lia-space/__POST_ID__') }}">
+    <ol class="lia-admin-breadcrumb" aria-label="Navegação estrutural">
+        <li><a href="{{ route('admin.home') }}">Painel</a></li>
+        <li aria-current="page">Espaço LIA</li>
+    </ol>
+    <header class="lia-admin-equipment-heading lia-admin-space-heading">
+        <h1>Espaço LIA</h1>
+        <a href="{{ route('space.reservas') }}" class="btn btn-outline-dark">Reservas de postos</a>
+    </header>
 
-    /* Estilos básicos do modal */
-    .modal {
-    display: none; /* Oculto por padrão */
-    position: fixed;
-    z-index: 1000;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    overflow: auto;
-    background-color: rgba(0, 0, 0, 0.4); /* Fundo escurecido */
-    animation: fadeIn 0.3s; /* Animação para aparecer */
-    }
-
-    /* Conteúdo do modal */
-    .modal-content {
-    background-color: #fff;
-    margin: 10% auto;
-    padding: 20px;
-    border-radius: 8px;
-    width: 50%;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-    transform: scale(0.9); /* Efeito de "zoom out" inicial */
-    animation: zoomIn 0.3s forwards; /* Animação para aumentar */
-    }
-
-    /* Botão de fechar */
-    .fechar {
-    color: #aaa;
-    float: right;
-    font-size: 28px;
-    font-weight: bold;
-    cursor: pointer;
-    }
-
-    .fechar:hover {
-    color: #000;
-    }
-
-    /* Lista de equipamentos dentro do modal */
-    .modal-content ul {
-    list-style: none;
-    padding: 0;
-    }
-
-    .modal-content li {
-    padding: 10px;
-    border-bottom: 1px solid #ddd;
-    }
-
-    .modal-content li:last-child {
-    border-bottom: none;
-    }
-
-    .modal-content li:hover {
-    background-color: #f9f9f9;
-    }
-
-    /* Animação de fade-in para o fundo */
-    @keyframes fadeIn {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-    }
-
-    /* Animação de zoom-in para o conteúdo */
-    @keyframes zoomIn {
-    from {
-        transform: scale(0.9);
-        opacity: 0;
-    }
-    to {
-        transform: scale(1);
-        opacity: 1;
-    }
-    }
-
-    /* Animação de fade-out para fechar o modal */
-    @keyframes fadeOut {
-    from {
-        opacity: 1;
-    }
-    to {
-        opacity: 0;
-    }
-    }
-
-    /* Animação de zoom-out para fechar o conteúdo */
-    @keyframes zoomOut {
-    from {
-        transform: scale(1);
-        opacity: 1;
-    }
-    to {
-        transform: scale(0.9);
-        opacity: 0;
-    }
-    }
-
-    .button_equip{
-        width: 100%;
-        position: relative;
-        display: block;
-        padding: .75rem 1.25rem;
-        background-color: #fff;
-        border: 2px solid rgba(0,0,0,.125);
-    }
-</style>
-    <br>
-    <div class="row">
-        <div class="col-12 col-sm-5">
-            <div class="three-container" id="threeContainer">
-                <!-- O Three.js vai renderizar aqui -->
-            </div>
-        </div>
-        <div class="col-12 col-sm-7">
-            <!-- Elemento de informações do espaço -->
-            <div id="space-info" style="display: none;">
-                <div class="row">
-                    <div class="col-6">
-                        <h4 id="space_title"></h4>
-                    </div>
-                    <div class="col-6">
-                        <div class="float-sm-right">
-                            <button id="give" class="btn btn-success" style="width: 140px;" onclick="giveSpace()">Atribuição Posto</button>
-                            <button class="btn btn-primary" style="width: 140px;" onclick="editSpace()">Editar Posto</button>
-                            <button class="btn btn-danger" style="width: 140px;" onclick="deleteSpace(event)">Apagar Posto</button>
-                        </div>
-                    </div>
-                </div>
-                <br>
-                <ul class="list-group">
-                    <li class="list-group-item">
-                        <label for="description">Descrição:</label>
-                        <p id="description"></p>
-                    </li>
-                    <li class="list-group-item">
-                        <label for="bolseiro">Bolseiro:</label>
-                        <p id="bolseiro"></p>
-                        <p id="tempo"></p>
-                    </li>
-                    <li class="list-group-item">
-                        <label for="lia_code">Código LIA:</label>
-                        <p id="lia_code"></p>
-                    </li>
-                    <li class="list-group-item">
-                        <label for="price">Custo de Reserva:</label>
-                        <p id="price"></p>
-                    </li>
-                </ul>
-                <br>
-                <div>
-                    <button onclick="abrirModalSpecs()" class="button_equip">Ver Detalhes PC</button>
-                    <div id="modalSpecs" class="modal">
-                        <div class="modal-content">
-                            <span class="fechar" onclick="fecharModalSpecs()">&times;</span>
-                            <h3>Detalhes de Computador do Posto</h3>
-                            <ul class="list-group">
-                                <li id="pc" class="list-group-item"></li>
-                                <li id="teclado" class="list-group-item"></li>
-                                <li id="rato" class="list-group-item"></li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-                <br>
-                <div>
-                    <button onclick="abrirModal()" class="button_equip">Ver Equipamentos</button>
-                    <div id="modalEquipamentos" class="modal">
-                        <div class="modal-content">
-                            <span class="fechar" onclick="fecharModal()">&times;</span>
-                            <h3>Equipamento do Posto de Trabalho</h3>
-                            <ul id="itens" class="list-group">
-                        </div>
-                    </div>
+    <div class="lia-admin-space-layout">
+        <section class="lia-admin-space-map" aria-label="Mapa dos postos">
+            <div class="lia-sala-caixa lia-admin-space-canvas">
+                <canvas role="img" aria-label="Modelo 3D do Espaço LIA com os oito postos de trabalho"></canvas>
+                <p class="lia-sala-aviso lia-admin-space-map-alert" role="status" hidden></p>
+                <div class="lia-sala-zoom" aria-label="Controlos de zoom">
+                    <button type="button" aria-label="Aproximar">+</button>
+                    <button type="button" aria-label="Afastar">−</button>
                 </div>
             </div>
 
-            <!-- Elemento de inatividade do espaço -->
-            <div id="inactive-space" style="display: none;">
-                <h4>Posto de Trabalho Inativo!</h4>
-                <p>Não existem informações disponíveis para o posto selecionado.</p>
+            <div class="lia-admin-space-map-controls">
+                <div class="lia-sala-postos lia-admin-space-post-buttons" role="group" aria-label="Escolher posto">
+                    @for ($number = 1; $number <= 8; $number++)
+                        <button type="button" data-posto="{{ $number }}" aria-label="Posto {{ $number }}" aria-pressed="false" disabled>{{ $number }}</button>
+                    @endfor
+                </div>
+                <div class="lia-admin-space-legend" aria-label="Legenda">
+                    <span><i class="is-livre"></i>Livre</span>
+                    <span><i class="is-ocupado"></i>Ocupado</span>
+                    <span><i class="is-inativo"></i>Inativo</span>
+                    <span><i class="is-escolhido"></i>Escolhido</span>
+                </div>
             </div>
+            <p class="lia-admin-space-help">Arrasta para rodar a sala. Clica num posto ou no respetivo número para ver os detalhes.</p>
+            <p id="lia-space-map-error" class="lia-admin-space-error" role="status" hidden></p>
+            <button type="button" id="lia-space-retry" class="btn btn-outline-dark" hidden>Tentar novamente</button>
+        </section>
 
-            <!-- Botões de ação -->
-            <div id="space-buttons" style="display: none;">
-                <h4>Nenhuma Informação Encontrada</h4>
-                <button onclick="createSpace()" class="btn btn-primary" style="width: 140px;">Criar Posto</button>
+        <aside class="lia-admin-space-panel" aria-live="polite" aria-label="Detalhes do posto">
+            <div id="lia-space-empty" class="lia-admin-space-empty">
+                <p>Escolhe um posto para ver os detalhes.</p>
             </div>
-        </div>
+            <section id="lia-space-active" class="lia-admin-space-card" hidden>
+                <header class="lia-admin-space-card-heading">
+                    <h2 id="lia-space-title"></h2>
+                    <span id="lia-space-status" class="lia-admin-space-status"></span>
+                </header>
 
+                <dl class="lia-admin-space-data">
+                    <div><dt>Bolseiro</dt><dd id="lia-space-bolseiro"></dd></div>
+                    <div><dt>Período</dt><dd id="lia-space-period"></dd></div>
+                    <div><dt>Custo</dt><dd id="lia-space-cost"></dd></div>
+                    <div><dt>Código LIA</dt><dd id="lia-space-code"></dd></div>
+                    <div><dt>Descrição</dt><dd id="lia-space-description"></dd></div>
+                </dl>
+
+                <section class="lia-admin-space-equipment">
+                    <h3>Equipamento</h3>
+                    <ul id="lia-space-equipment-list"></ul>
+                    <button type="button" class="btn btn-link p-0" data-toggle="modal" data-target="#modalEquipamentos">Ver equipamento numa janela</button>
+                </section>
+
+                <details class="lia-admin-space-computer-details">
+                    <summary>Detalhes do computador</summary>
+                    <dl class="lia-admin-space-data">
+                        <div><dt>Computador</dt><dd id="lia-space-pc"></dd></div>
+                        <div><dt>Teclado</dt><dd id="lia-space-keyboard"></dd></div>
+                        <div><dt>Rato</dt><dd id="lia-space-mouse"></dd></div>
+                    </dl>
+                    <button type="button" class="btn btn-link p-0" data-toggle="modal" data-target="#modalSpecs">Abrir detalhes numa janela</button>
+                </details>
+
+                <div class="lia-admin-space-actions">
+                    <a id="lia-space-assignment" class="btn btn-dark lia-admin-space-assignment" href="#"></a>
+                    <div>
+                        <a id="lia-space-edit" class="btn btn-outline-dark" href="#">Editar posto</a>
+                        <button type="button" id="lia-space-delete" class="btn btn-outline-danger">Apagar</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="lia-space-inactive" class="lia-admin-space-card" hidden>
+                <header class="lia-admin-space-card-heading">
+                    <h2 id="lia-space-inactive-title"></h2>
+                    <span class="lia-admin-space-status is-inactive">Inativo</span>
+                </header>
+                <p>Este posto não está em utilização.</p>
+                <a id="lia-space-create" class="btn btn-dark" href="#">Criar posto</a>
+            </section>
+
+            <p id="lia-space-details-error" class="lia-admin-space-error" role="alert" hidden></p>
+        </aside>
     </div>
+
+    <div class="modal fade lia-admin-space-modal" id="modalSpecs" tabindex="-1" role="dialog" aria-labelledby="lia-space-modal-specs-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="lia-space-modal-specs-title">Detalhes do computador do posto</h2>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Fechar">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <dl class="lia-admin-space-data">
+                        <div><dt>Computador</dt><dd id="pc"></dd></div>
+                        <div><dt>Teclado</dt><dd id="teclado"></dd></div>
+                        <div><dt>Rato</dt><dd id="rato"></dd></div>
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade lia-admin-space-modal" id="modalEquipamentos" tabindex="-1" role="dialog" aria-labelledby="lia-space-modal-equipment-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="lia-space-modal-equipment-title">Equipamento do posto</h2>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Fechar">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <ul id="itens" class="lia-admin-space-equipment-list"></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128/examples/js/controls/OrbitControls.js"></script>
+<script src="{{ url('/js/lia-sala.js') }}"></script>
 <script>
-    const appBaseUrl = @json(url('/')).replace(/\/$/, '');
-    const appUrl = path => `${appBaseUrl}/${path.replace(/^\/+/, '')}`;
+    (function () {
+        var zone = document.querySelector('.lia-admin-space');
+        var canvasBox = zone.querySelector('.lia-sala-caixa');
+        var canvas = canvasBox.querySelector('canvas');
+        var mapAlert = zone.querySelector('.lia-sala-aviso');
+        var mapError = document.getElementById('lia-space-map-error');
+        var retryButton = document.getElementById('lia-space-retry');
+        var postButtons = Array.prototype.slice.call(zone.querySelectorAll('[data-posto]'));
+        var csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+        var selectedPost = null;
+        var postsByCode = {};
+        var sala = null;
+        var requestNumber = 0;
+        var statusUrl = zone.dataset.postsUrl;
+        var detailsUrl = zone.dataset.detailsUrl;
 
-        function abrirModal() {
-            const modal = document.getElementById("modalEquipamentos");
-            modal.style.display = "block"; // Mostra o modal
-            modal.classList.remove("fadeOut"); // Remove animação de saída, se existir
-            modal.classList.add("fadeIn"); // Adiciona animação de entrada
+        function endpoint(template, postCode) {
+            return template.replace('__POST_ID__', encodeURIComponent(String(postCode)));
         }
 
-        function fecharModal() {
-            const modal = document.getElementById("modalEquipamentos");
-            modal.classList.remove("fadeIn"); // Remove animação de entrada
-            modal.classList.add("fadeOut"); // Adiciona animação de saída
-            modal.style.display = "none";
-        }
-
-        // Fecha o modal ao clicar fora dele
-        window.onclick = function (event) {
-            const modal = document.getElementById("modalEquipamentos");
-            if (event.target === modal) {
-                fecharModal();
-            }
-        };
-
-        function abrirModalSpecs() {
-            const modal = document.getElementById("modalSpecs");
-            modal.style.display = "block"; // Mostra o modal
-            modal.classList.remove("fadeOut"); // Remove animação de saída, se existir
-            modal.classList.add("fadeIn"); // Adiciona animação de entrada
-        }
-
-        function fecharModalSpecs() {
-            const modal = document.getElementById("modalSpecs");
-            modal.classList.remove("fadeIn"); // Remove animação de entrada
-            modal.classList.add("fadeOut"); // Adiciona animação de saída
-            modal.style.display = "none";
-        }
-
-        // Fecha o modal ao clicar fora dele
-        window.onclick = function (event) {
-            const modal = document.getElementById("modalSpecs");
-            if (event.target === modal) {
-                fecharModalSpecs();
-            }
-        };
-
-        document.addEventListener("DOMContentLoaded", function() {
-            const container = document.getElementById("threeContainer");
-            let isModalOpen = false; // Estado para verificar se o modal está aberto
-            // Setup da cena
-            const scene = new THREE.Scene();
-            scene.background = new THREE.Color(0xf4f6f9);
-        
-            // Configuração da câmara
-            const camera = new THREE.PerspectiveCamera(60, $(container).width() / $(container).height(), 0.1, 1000);
-            camera.position.set(0, 12, 7); // Ajusta a posição da câmera (x, y, z)
-            camera.lookAt(new THREE.Vector3(0, 0, 0));
-        
-            // Configuração do renderizador
-            const renderer = new THREE.WebGLRenderer({ antialias: true });
-            renderer.setSize($(container).width(), $(container).height());
-            // document.body.appendChild(renderer.domElement);
-            container.appendChild(renderer.domElement);
-        
-            // Controlos de órbita
-            const controls = new THREE.OrbitControls(camera, renderer.domElement);
-            controls.enableDamping = true;
-            controls.dampingFactor = 0.1;
-            controls.enableZoom = true;
-        
-            // Limita o zoom
-            controls.minDistance = 5; // Distância mínima da câmara em relação à cena
-            controls.maxDistance = 20; // Distância máxima da câmara em relação à cena
-
-            // Limita a rotação vertical (para evitar que a câmara fique de cabeça para baixo ou esconda a sala)
-            controls.maxPolarAngle = Math.PI / 2.2; // Limite superior (90 graus = Math.PI / 2)
-            controls.minPolarAngle = 0; // Limite inferior (horizontal)
-
-            // Limita a área de rotação horizontal
-            controls.maxAzimuthAngle = Math.PI / 2;
-            controls.minAzimuthAngle = -Math.PI / 2;
-
-            // Definir os limites de pan (posição do "target")
-            const panLimits = {
-                minX: -5, // Limite esquerdo
-                maxX: 5,  // Limite direito
-                minZ: -5, // Limite traseiro
-                maxZ: 5,  // Limite frontal
-                minY: 1,  // Limite inferior no eixo Y (altura mínima)
-                maxY: 10  // Limite superior no eixo Y (altura máxima)
-            };
-
-            // Função para aplicar os limites
-            function aplicarLimitesPan() {
-                const target = controls.target;
-
-                // Limitar o movimento no eixo X
-                target.x = Math.max(panLimits.minX, Math.min(panLimits.maxX, target.x));
-
-                // Limitar o movimento no eixo Z
-                target.z = Math.max(panLimits.minZ, Math.min(panLimits.maxZ, target.z));
-
-                // Limitar o movimento no eixo Y
-                target.y = Math.max(panLimits.minY, Math.min(panLimits.maxY, target.y));
-            }
-
-            // Verificar e corrigir o movimento do "target"
-            controls.addEventListener('change', aplicarLimitesPan);
-
-            // Atualizar os controlos inicialmente
-            aplicarLimitesPan();
-        
-            // Chão da sala
-            const floorGeometry = new THREE.PlaneGeometry(10, 10);
-            const floorMaterial = new THREE.MeshBasicMaterial({ color: 0xaaaaaa, side: THREE.DoubleSide });
-            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
-            floor.rotation.x = Math.PI / 2;
-            scene.add(floor);
-        
-            // Paredes
-            const wallMaterial = new THREE.MeshBasicMaterial({ color: 0x000000 });
-            const wallThickness = 0.2;
-        
-            const walls = [
-                new THREE.BoxGeometry(10, 2, wallThickness), // Parede superior
-                new THREE.BoxGeometry(10, 2, wallThickness), // Parede inferior
-                new THREE.BoxGeometry(wallThickness, 2, 10), // Parede esquerda
-                new THREE.BoxGeometry(wallThickness, 2, 10), // Parede direita
-            ];
-        
-            walls.forEach((geometry, index) => {
-                const wall = new THREE.Mesh(geometry, wallMaterial);
-                switch (index) {
-                    case 0: wall.position.set(0, 1.01, -5); break;
-                    case 1: wall.position.set(0, 1.01, 5); break;
-                    case 2: wall.position.set(-5, 1.01, 0); break;
-                    case 3: wall.position.set(5, 1.01, 0); break;
-                }
-                scene.add(wall);
+        function jsonRequest(url, options) {
+            return fetch(url, options).then(function (response) {
+                return response.json().catch(function () {
+                    throw new Error('O servidor devolveu uma resposta inválida.');
+                }).then(function (data) {
+                    if (!response.ok) {
+                        throw new Error(data.message || 'Não foi possível concluir o pedido.');
+                    }
+                    return data;
+                });
             });
-        
-            // Porta
-            const doorGeometry = new THREE.BoxGeometry(0.21, 1.5, 1);
-            const doorMaterial = new THREE.MeshBasicMaterial({ color: 0x895129 });
-            const door = new THREE.Mesh(doorGeometry, doorMaterial);
-            door.position.set(-5, 0.78, 4);
-            scene.add(door);
-        
-            // Postos de trabalho (workstations)
-            const workstationGeometry = new THREE.BoxGeometry(1, 0.6, 1);
-            // const workstationMaterial = new THREE.MeshBasicMaterial({ color: 0x00ff00 });
-        
-            // Array para armazenar os postos de trabalho
-            const postos = [];
-            const workstationPositions = [
-                [-4.5, 0.3, 2], [-4.5, 0.3, -0.5], [-4.5, 0.3, -3], [-2, 0.3, -4.5], [1, 0.3, -4.5],
-                [4.5, 0.3, 2], [4.5, 0.3, -0.5], [4.5, 0.3, -3],
-            ];
-        
-            workstationPositions.forEach((pos, index) => {
-                const material = new THREE.MeshBasicMaterial({ color: 0x065294 }); // Material único para cada posto
-                const workstation = new THREE.Mesh(workstationGeometry, material);
-                workstation.position.set(pos[0], pos[1], pos[2]);
-                workstation.userData = { id: index + 1 };
-                scene.add(workstation);
-                postos.push(workstation);  // Adiciona ao array postos
-            });
-        
-            // Mesa central
-            function createTable(position) {
-                const tableGeometry = new THREE.BoxGeometry(3.5, 0.5, 5);
-                const tableMaterial = new THREE.MeshStandardMaterial({ color: 0x777777 });
-                const table = new THREE.Mesh(tableGeometry, tableMaterial);
-                table.position.set(position.x, 0.4, position.z);
-                scene.add(table);
+        }
 
-                // Define o ponto de rotação para coincidir com a table
-                controls.target.set(table.position.x, table.position.y, table.position.z);
-                controls.update(); // Atualiza os controlos
+        function showMapError(message) {
+            mapError.textContent = message;
+            mapError.hidden = false;
+        }
+
+        function clearDetails() {
+            document.getElementById('lia-space-active').hidden = true;
+            document.getElementById('lia-space-inactive').hidden = true;
+            document.getElementById('lia-space-empty').hidden = true;
+            document.getElementById('lia-space-details-error').hidden = true;
+        }
+
+        function appendEquipment(item, list) {
+            var row = document.createElement('li');
+            var name = document.createElement('span');
+            var code = document.createElement('strong');
+            name.textContent = item.description || 'Equipamento';
+            code.textContent = item.lia_code || 'Sem código';
+            row.appendChild(name);
+            row.appendChild(code);
+            list.appendChild(row);
+        }
+
+        function formatDate(value) {
+            var match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+            return match ? match[3] + '/' + match[2] + '/' + match[1] : (value || '—');
+        }
+
+        function showInactive(postCode) {
+            clearDetails();
+            var inactive = document.getElementById('lia-space-inactive');
+            document.getElementById('lia-space-inactive-title').textContent = 'Posto ' + postCode;
+            document.getElementById('lia-space-create').href = endpoint(zone.dataset.createUrlTemplate, postCode);
+            inactive.hidden = false;
+        }
+
+        function showActive(postCode, detail, reservation) {
+            clearDetails();
+            var space = detail.space;
+            var active = document.getElementById('lia-space-active');
+            var occupied = Boolean(postsByCode[postCode] && postsByCode[postCode].ocupado);
+            document.getElementById('lia-space-title').textContent = 'Posto ' + postCode;
+
+            var status = document.getElementById('lia-space-status');
+            status.textContent = occupied ? 'Ocupado' : 'Livre';
+            status.className = 'lia-admin-space-status ' + (occupied ? 'is-occupied' : 'is-free');
+
+            var currentReservation = reservation && Array.isArray(reservation.bolseiro) ? reservation.bolseiro[0] : null;
+            document.getElementById('lia-space-bolseiro').textContent = currentReservation
+                ? (currentReservation.bolseiro || 'Sem bolseiro atribuído.')
+                : 'Sem bolseiro atribuído.';
+            document.getElementById('lia-space-period').textContent = currentReservation
+                ? formatDate(currentReservation.data_inicio) + ' a ' + formatDate(currentReservation.data_fim)
+                : '—';
+            document.getElementById('lia-space-cost').textContent = new Intl.NumberFormat('pt-PT', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(Number(space.cost) || 0) + ' € / dia';
+            document.getElementById('lia-space-code').textContent = space.lia_code || '—';
+            document.getElementById('lia-space-description').textContent = space.description || 'Sem descrição';
+            document.getElementById('lia-space-pc').textContent = space.pc || 'Não indicado';
+            document.getElementById('lia-space-keyboard').textContent = space.teclado || 'Não indicado';
+            document.getElementById('lia-space-mouse').textContent = space.rato || 'Não indicado';
+            document.getElementById('pc').textContent = space.pc || 'Não indicado';
+            document.getElementById('teclado').textContent = space.teclado || 'Não indicado';
+            document.getElementById('rato').textContent = space.rato || 'Não indicado';
+
+            var equipmentList = document.getElementById('lia-space-equipment-list');
+            var modalEquipmentList = document.getElementById('itens');
+            [equipmentList, modalEquipmentList].forEach(function (list) {
+                while (list.firstChild) {
+                    list.removeChild(list.firstChild);
+                }
+            });
+            if (Array.isArray(detail.itens) && detail.itens.length) {
+                detail.itens.forEach(function (item) {
+                    appendEquipment(item, equipmentList);
+                    appendEquipment(item, modalEquipmentList);
+                });
+            } else {
+                appendEquipment({ description: 'Sem equipamentos associados.', lia_code: '' }, equipmentList);
+                appendEquipment({ description: 'Sem equipamentos associados.', lia_code: '' }, modalEquipmentList);
             }
 
-            // Chamando a função para criar a mesa central
-            createTable({ x: 0, z: 0 });
-        
-            // Loop de renderização
-            function animate() {
-                requestAnimationFrame(animate);
-                if (!isModalOpen) {
-                    controls.update(); // Apenas atualiza os controles se o modal estiver fechado
-                }
-                renderer.render(scene, camera);
+            var assignment = document.getElementById('lia-space-assignment');
+            assignment.href = currentReservation
+                ? endpoint(zone.dataset.assignmentEditUrlTemplate, postCode)
+                : endpoint(zone.dataset.assignUrlTemplate, postCode);
+            assignment.textContent = currentReservation ? 'Editar atribuição' : 'Atribuir posto';
+            document.getElementById('lia-space-edit').href = endpoint(zone.dataset.editUrlTemplate, postCode);
+            active.hidden = false;
+        }
+
+        function selectPost(postCode) {
+            selectedPost = Number(postCode);
+            if (sala) {
+                sala.escolher(selectedPost);
             }
-        
-            animate();
-        
-            // Ajuste para redimensionar a janela
-            window.addEventListener('resize', () => {
-                renderer.setSize($(container).width(), $(container).height());
-                camera.aspect = $(container).width() / $(container).height();
-                camera.updateProjectionMatrix();
+            postButtons.forEach(function (button) {
+                var selected = Number(button.dataset.posto) === selectedPost;
+                button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+                button.classList.toggle('is-selected', selected);
             });
-        
-            // Configuração do Raycaster
-            const raycaster = new THREE.Raycaster();
-            const mouse = new THREE.Vector2();
-        
-            // Evento de clique para mostrar informações
-            function onDocumentClick(event) {
-                event.preventDefault();
 
-                const rect = container.getBoundingClientRect();
-        
-                // Calcula a posição do mouse na tela
-                mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-                mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-        
-                // Atualiza o Raycaster com base na posição do mouse
-                raycaster.setFromCamera(mouse, camera);
-        
-                // Verifica as interseções com os objetos no array postos
-                const intersects = raycaster.intersectObjects(postos);
-        
-                if (intersects.length > 0 ) {
-                    // console.log('Posto de trabalho clicado!');
-                    mostrarInformacoes(intersects[0].object);
-                } else {
-                    // console.log('Nenhum posto clicado.');
-                }
-            }   
+            var post = postsByCode[selectedPost];
+            if (!post) {
+                showInactive(selectedPost);
+                return;
+            }
 
-            // Evento de clique para mostrar informações (apenas dentro do container Three.js)
-            container.addEventListener('click', onDocumentClick);
-            // Adiciona o evento de clique ao document
-            // document.addEventListener('click', onDocumentClick, false);
-        
-            let postoSelecionado = null; // Variável global para guardar o posto selecionado
-
-            function mostrarInformacoes(objeto) {
-                const postoID = objeto.userData.id;
-                let bolseiro = "Sem bolseiro atribuído.";
-                let startDate = "N/A";
-                let endDate = "N/A";
-
-                // Atualizar o visual do posto clicado
-                if (postoSelecionado) {
-                    postoSelecionado.material.color.set(0x065294); // Reverte a cor do posto anterior para verde
-                }
-                objeto.material.color.set(0x009885); // Altera a cor do posto clicado para vermelho
-                postoSelecionado = objeto; // Atualiza o posto selecionado
-                const give = document.getElementById('give');
-
-               // Chamada para buscar informações do bolseiro
-                fetch(appUrl(`/admin/lia-space/bolseiro/${postoID}`), {
-                    method: 'GET',
+            var thisRequest = ++requestNumber;
+            clearDetails();
+            var detailsError = document.getElementById('lia-space-details-error');
+            detailsError.textContent = 'A carregar os detalhes do posto…';
+            detailsError.hidden = false;
+            Promise.all([
+                jsonRequest(endpoint(zone.dataset.bolseiroUrlTemplate, selectedPost)),
+                jsonRequest(detailsUrl, {
+                    method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-                    }
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({ spaceID: selectedPost })
                 })
-                    .then(response => {
-                        if (!response.ok) throw new Error('Falha ao carregar dados do bolseiro.');
-                        return response.json();
-                    })
-                    .then(data => {
-                        if (data && data.bolseiro.length > 0) {
-                            const reserva = data.bolseiro[0]; // Considerando que pode haver apenas um bolseiro ativo por reserva
-                            bolseiro = reserva.bolseiro || "Sem bolseiro atribuído.";
-                            startDate = reserva.data_inicio || "N/A";
-                            endDate = reserva.data_fim || "N/A";
-                            give.innerText = "Editar Atribuição";
-                            give.onclick = function() {
-                                loadSpace(); // Chama a função quando o evento for disparado
-                            };
-                        } else {
-                            // console.log("Sem bolseiro atribuído.");
-                            give.innerText = "Atribuir Posto";
-                            give.onclick = function() {
-                                giveSpace(); // Chama a função quando o evento for disparado
-                            };
-                        }
+            ]).then(function (results) {
+                if (thisRequest !== requestNumber || selectedPost !== Number(postCode)) {
+                    return;
+                }
+                if (!results[1].space) {
+                    showInactive(selectedPost);
+                    return;
+                }
+                showActive(selectedPost, results[1], results[0]);
+            }).catch(function (error) {
+                if (thisRequest !== requestNumber) {
+                    return;
+                }
+                detailsError.textContent = 'Não foi possível carregar os detalhes do posto. ' + error.message;
+                detailsError.hidden = false;
+            });
+        }
 
-                        // Após obter o bolseiro, buscar informações do espaço
-                        return fetch(appUrl('/admin/lia-space'), {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-                            },
-                            body: JSON.stringify({ spaceID: postoID })
-                        });
-                    })
-                    .then(response => {
-                        if (!response.ok) throw new Error('Falha ao carregar dados do espaço.');
-                        return response.json();
-                    })
-                    .then(data => {
-                        if (!data || !data.space) {
-                            // Caso o espaço não exista
-                            mostrarEspacoInativo();
-                        } else {
-                            // Atualiza os campos com os dados do espaço
-                            mostrarEspacoAtivo(data, bolseiro, startDate, endDate);
-                        }
+        function loadPosts() {
+            mapError.hidden = true;
+            retryButton.hidden = true;
+            postButtons.forEach(function (button) {
+                button.disabled = true;
+            });
 
-                        // Exibir o modal de informações
-                        abrirModalInformacoes();
-                    })
-                    .catch(error => {
-                        console.error("Erro ao buscar informações:", error);
-                        mostrarModalErro(`Não foi possível carregar os detalhes do posto. ${error.message}`);
+            jsonRequest(statusUrl, { headers: { 'Accept': 'application/json' } }).then(function (posts) {
+                if (!Array.isArray(posts)) {
+                    throw new Error('A lista de postos devolvida pelo servidor não é válida.');
+                }
+
+                postsByCode = {};
+                var states = {};
+                var validPosts = [];
+                posts.forEach(function (post) {
+                    var code = Number(post.space_code);
+                    if (!Number.isInteger(code) || code < 1 || code > 8) {
+                        return;
+                    }
+                    postsByCode[code] = post;
+                    states[code] = post.ocupado ? 'ocupado' : 'livre';
+                    validPosts.push(post);
+                });
+
+                postButtons.forEach(function (button) {
+                    var post = postsByCode[Number(button.dataset.posto)];
+                    button.classList.toggle('is-inactive', !post);
+                    button.classList.toggle('is-occupied', Boolean(post && post.ocupado));
+                    button.classList.toggle('is-free', Boolean(post && !post.ocupado));
+                    button.disabled = false;
+                });
+
+                if (window.LiaSala) {
+                    sala = new window.LiaSala(canvasBox, {
+                        estados: states,
+                        aoEscolher: selectPost,
+                        aoFalhar: function () {
+                            sala = null;
+                            canvasBox.classList.add('is-sem3d');
+                            mapAlert.textContent = 'O modelo 3D não abriu neste browser. Escolhe o posto nos botões.';
+                            mapAlert.hidden = false;
+                        }
                     });
-            }
-
-            // Função para exibir espaços inativos
-            function mostrarEspacoInativo() {
-                document.getElementById('space-info').style.display = 'none';
-                document.getElementById('inactive-space').style.display = 'block';
-            }
-
-            // Função para exibir espaços ativos com dados
-            function mostrarEspacoAtivo(data, bolseiro, startDate, endDate) {
-                const spaceInfo = document.getElementById('space-info');
-                const spaceButtons = document.getElementById('space-buttons');
-
-                if (spaceInfo && spaceButtons) {
-                    spaceButtons.style.display = 'none';
-                    spaceInfo.style.display = 'block';
-
-                    // Atualizar campos com os dados do espaço
-                    document.getElementById('space_title').innerText = `Posto de Trabalho ${data.space.space_code}`;
-                    document.getElementById('description').innerText = data.space.description || 'Sem descrição';
-                    document.getElementById('pc').innerText = data.space.pc || 'Sem pc';
-                    document.getElementById('teclado').innerText = data.space.teclado || 'Sem teclado';
-                    document.getElementById('rato').innerText = data.space.rato || 'Sem rato';
-                    document.getElementById('lia_code').innerText = data.space.lia_code || 'Sem código de LIA';
-                    document.getElementById('price').innerText = `${numberFormat(data.space.cost, 2, ',', '.')} € / dia`;
-
-                    // Atualizar campos adicionais
-                    const bolseiroElement = document.getElementById('bolseiro'); // Evitar confusão de nomes
-                    const tempo = document.getElementById('tempo');
-                    if (bolseiroElement) bolseiroElement.innerText = bolseiro;
-                    if (tempo) tempo.innerText = `Tempo de Uso: ${startDate} - ${endDate}`;
-
-                    // Exibindo equipamentos
-                    const itensList = document.getElementById('itens');
-                    itensList.innerHTML = '';
-                    if (data.itens && data.itens.length > 0) {
-                        data.itens.forEach(item => {
-                            const markup = `<li class="list-group-item">${item.description} <span style="color:gray; font-size:0.8em;">${item.lia_code}</span></li>`;
-                            itensList.insertAdjacentHTML('beforeend', markup);
-                        });
-                    } else {
-                        itensList.innerHTML = '<li class="list-group-item">Sem equipamentos associados.</li>';
+                    if (canvasBox.classList.contains('is-sem3d')) {
+                        sala = null;
                     }
+                } else {
+                    canvasBox.classList.add('is-sem3d');
+                    mapAlert.textContent = 'O modelo 3D não está disponível. Escolhe o posto nos botões.';
+                    mapAlert.hidden = false;
                 }
-            }
 
-            function mostrarEspacoInativo() {
-                const spaceInfo = document.getElementById('space-info');
-                const spaceButtons = document.getElementById('space-buttons');
+                var firstPost = validPosts.find(function (post) { return Boolean(post.ocupado); }) || validPosts[0];
+                selectPost(firstPost ? Number(firstPost.space_code) : 1);
+            }).catch(function (error) {
+                showMapError('Não foi possível carregar os postos. ' + error.message);
+                retryButton.hidden = false;
+            });
+        }
 
-                if (spaceInfo && spaceButtons) {
-                    spaceInfo.style.display = 'none';
-                    spaceButtons.style.display = 'block';
-                }
-            }
-
-            // Função para abrir o modal de informações
-            function abrirModalInformacoes() {
-                isModalOpen = true; // Define o modal como aberto
-            }
-
-            // Função para exibir mensagens de erro no modal
-            function mostrarModalErro(mensagem) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Ocorreu um erro',
-                    text: mensagem
-                });
-            }
-
-            window.createSpace = createSpace;
-            function createSpace(){
-                window.location.replace(appUrl('/admin/lia-space/create/' + postoSelecionado.userData.id));
-            }
-            
-            window.editSpace = editSpace;
-            function editSpace(){
-                window.location.replace(appUrl('/admin/lia-space/' + postoSelecionado.userData.id + '/edit'));
-            }
-            
-            window.giveSpace = giveSpace;
-            function giveSpace(){
-                window.location.replace(appUrl('/admin/lia-space/' + postoSelecionado.userData.id + '/reserve'));
-            }
-
-            window.loadSpace = loadSpace;
-            function loadSpace(){
-                window.location.replace(appUrl('/admin/lia-space/' + postoSelecionado.userData.id + '/editbolseiro'));
-            }
-
-            window.deleteSpace = deleteSpace;
-            function deleteSpace(){
-                Swal.fire({
-                    title: 'Apagar posto ' + postoSelecionado.userData.id + '?',
-                    showCancelButton: true,
-                    confirmButtonColor: '#3085d6',
-                    cancelButtonColor: '#d33',
-                    confirmButtonText: 'Sim',
-                    cancelButtonText: 'Não'
-                }).then((result) => {
-                    if(result.value)  {
-                        $.ajax({
-                            url: appUrl('/admin/lia-space/' + postoSelecionado.userData.id),
-                            type: 'DELETE',
-                            data:{
-                                "_token": "{{ csrf_token() }}",
-                                "_method": 'DELETE'
-                            },
-                            success: function(){
-                            const Toast = Swal.mixin({
-                                    toast: true,
-                                    position: 'top-end',
-                                    showConfirmButton: false,
-                                    timer: 3000,
-                                    timerProgressBar: true
-                                })
-                                Toast.fire({
-                                    icon: 'success',
-                                    title: 'Apagar posto...'
-                                });
-                                setTimeout(() => window.location.reload(), 1500); // Recarrega após 1,5s
-
-                                $('#space-buttons').hide();
-                                $('#space-info').hide();
-                            }
-                        });
-                    }
-                });
+        zone.querySelectorAll('.lia-sala-zoom button')[0].addEventListener('click', function () {
+            if (sala) {
+                sala.aproximar();
             }
         });
-</script>
-    <script>
-        var spaceID;
-        var imgWidth;
-
-        function numberFormat(number, decimals, decPoint, thousandsSep) {
-        number = number.toFixed(decimals);
-
-        var nstr = number.toString();
-        var x = nstr.split('.');
-        var x1 = x[0];
-        var x2 = x.length > 1 ? decPoint + x[1] : '';
-
-        var rgx = /(\d+)(\d{3})/;
-
-        while (rgx.test(x1)) {
-            x1 = x1.replace(rgx, '$1' + thousandsSep + '$2');
-        }
-
-        return x1 + x2;
-    }
-
-    function highlightArea(id) {
-        // Encontra a área correspondente ao ID recebido
-        var area = document.querySelector('area[onclick="showModal(' + id + ')"]');
-
-        if (!area) {
-            console.error("Área com ID " + id + " não encontrada.");
-            return;
-        }
-
-        // Oculta todas as camadas de destaque existentes
-        var highlightLayers = document.getElementsByClassName('highlight-layer');
-        for (var i = 0; i < highlightLayers.length; i++) {
-            highlightLayers[i].style.display = 'none';
-        }
-
-        // Obtém as coordenadas da área clicada
-        var coords = area.coords.split(',');
-        var left = parseInt(coords[0]);
-        var top = parseInt(coords[1]);
-        var right = parseInt(coords[2]);
-        var bottom = parseInt(coords[3]);
-
-        // Calcula o tamanho personalizado do bloco de destaque
-        var width = right - left;
-        var height = bottom - top;
-        
-        // Ajuste para personalizar o tamanho do bloco de destaque como desejado
-        width *= 1.5; // Exemplo: aumentar a largura em 50%
-        height *= 1.5; // Exemplo: aumentar a altura em 50%
-
-        // Define as dimensões e posição da camada de destaque
-        var highlightLayer = document.getElementById('highlight-layer');
-        highlightLayer.style.display = 'block';
-        highlightLayer.style.top = (top - 10) + 'px';
-        highlightLayer.style.left = (left - 9) + 'px';
-        highlightLayer.style.width = width + 'px';
-        highlightLayer.style.height = height + 'px';
-    }
-
-        function showModal(id){
-            spaceID = id;
-            highlightArea(id); // Chama a função highlightArea com o ID recebido
-            $.ajax({
-                url: appUrl('/admin/lia-space'),
-                type: "POST",
-                data: {
-                    "_token": "{{ csrf_token() }}",
-                    spaceID: id,
-                    start_date: $('#start_date').val(),
-                    end_date: $('#end_date').val()
-                },
-                success: function(data){
-                    if(data.space == null){
-                        $('#space-buttons').show();
-                        $('#space-info').hide();
-                    } else {
-                        $('#space-buttons').hide();
-                        $('#space-info').show();
-                        $('#space_title').text('Posto de Trabalho ' + data.space.space_code)
-                        $('#description').text(data.space.description)
-                        $('#lia_code').text(data.space.lia_code)
-                        $('#price').text(numberFormat(data.space.cost, 2, ',', '.') + ' € / dia')
-                        $('#itens').empty();
-                        data.itens.forEach(item => {
-                            var markup = 
-                                '<li class="list-group-item">' +   
-                                    item.description
-                                '</li>' ;
-                            $('#itens').append(markup);
-                        });
-                    }
+        zone.querySelectorAll('.lia-sala-zoom button')[1].addEventListener('click', function () {
+            if (sala) {
+                sala.afastar();
+            }
+        });
+        postButtons.forEach(function (button) {
+            button.addEventListener('click', function () {
+                selectPost(button.dataset.posto);
+            });
+        });
+        document.getElementById('lia-space-delete').addEventListener('click', function () {
+            var postCode = selectedPost;
+            Swal.fire({
+                title: 'Apagar posto ' + postCode + '?',
+                text: 'Esta ação não pode ser anulada.',
+                showCancelButton: true,
+                confirmButtonText: 'Apagar posto',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: '#a3231a'
+            }).then(function (result) {
+                if (!result.value) {
+                    return;
                 }
-            })
-        }
-
-        // function createSpace(){
-        //     window.location.replace('/admin/lia-space/create/' + spaceID)
-        // }
-
-        // function editSpace(){
-        //     window.location.replace('/admin/lia-space/' + spaceID + '/edit');
-        // }
-
-        // function deleteSpace(){
-        //     Swal.fire({
-        //         title: 'Apagar posto ' + spaceID + '?',
-        //         showCancelButton: true,
-        //         confirmButtonColor: '#3085d6',
-        //         cancelButtonColor: '#d33',
-        //         confirmButtonText: 'Sim',
-        //         cancelButtonText: 'Não'
-        //     }).then((result) => {
-        //         if(result.value)  {
-        //             $.ajax({
-        //                 url: '/admin/lia-space/' + spaceID,
-        //                 type: 'DELETE',
-        //                 data:{
-        //                     "_token": "{{ csrf_token() }}",
-        //                     "_method": 'DELETE'
-        //                 },
-        //                 success: function(){
-        //                 const Toast = Swal.mixin({
-        //                         toast: true,
-        //                         position: 'top-end',
-        //                         showConfirmButton: false,
-        //                         timer: 3000,
-        //                         timerProgressBar: true
-        //                     })
-        //                     Toast.fire({
-        //                         icon: 'success',
-        //                         title: 'Posto apagado'
-        //                     });
-
-        //                     $('#space-buttons').hide();
-        //                     $('#space-info').hide();
-        //                 }
-        //             });
-        //         }
-        //     });
-        // }
-
-        // window.onload = function () {
-        //     var ImageMap = function (map, img) {
-        //             var n,
-        //                 areas = map.getElementsByTagName('area'),
-        //                 len = areas.length,
-        //                 coords = [],
-        //                 previousWidth = 561;
-        //             for (n = 0; n < len; n++) {
-        //                 coords[n] = areas[n].coords.split(',');
-        //             }
-        //             this.resize = function () {
-        //                 var n, m, clen,
-        //                     x = img.offsetWidth / previousWidth;
-        //                 for (n = 0; n < len; n++) {
-        //                     clen = coords[n].length;
-        //                     for (m = 0; m < clen; m++) {
-        //                         coords[n][m] *= x;
-        //                     }
-        //                     areas[n].coords = coords[n].join(',');
-        //                 }
-        //                 previousWidth = document.body.clientWidth;
-        //                 return true;
-        //             };
-        //             window.onresize = this.resize;
-        //         },
-        //         imageMap = new ImageMap(document.getElementById('map'), document.getElementById('img'));
-        //     imageMap.resize();
-        //     return;
-        // }
-    </script>
-
-    <style>
-        /* Estilo para a camada de destaque */
-        .highlight-layer {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: black;
-            opacity: 50%;
-            border-radius: 10px;
-            pointer-events: none; /* Garante que a camada não intercepte eventos de clique */
-            display: none; /* Inicialmente oculta */
-        }
-    </style>
+                fetch(endpoint(zone.dataset.deleteUrlTemplate, postCode), {
+                    method: 'DELETE',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
+                    }
+                }).then(function (response) {
+                    if (!response.ok) {
+                        throw new Error('Não foi possível apagar o posto.');
+                    }
+                    window.location.reload();
+                }).catch(function (error) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Não foi possível apagar o posto',
+                        text: error.message
+                    });
+                });
+            });
+        });
+        retryButton.addEventListener('click', loadPosts);
+        loadPosts();
+    }());
+</script>
 @endsection

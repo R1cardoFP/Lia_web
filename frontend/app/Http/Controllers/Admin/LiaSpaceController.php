@@ -165,26 +165,14 @@ class LiaSpaceController extends Controller
         ]);
         $results = isset($response['data']) && is_array($response['data']) ? $response['data'] : [];
 
-        if (empty($results)) {
-            return response()->json('<p>Nenhum item encontrado.</p>');
-        }
-
-        $output = '';
-        foreach ($results as $entry) {
-            $liaCode = isset($entry['lia_code']) ? $entry['lia_code'] : '';
-            $liaCodeHtml = $liaCode !== ''
-                ? '<span style="color:gray; font-size:0.8em; display:block;">' . htmlspecialchars($liaCode, ENT_QUOTES, 'UTF-8') . '</span>'
-                : '';
-            $label = (isset($entry['type']) && $entry['type'] === 'kit') ? 'Kit: ' : 'Item: ';
-            $name = isset($entry['name']) ? $entry['name'] : '';
-
-            $output .= '<div class="dropdown-item" data-id="' . (int) $entry['id'] . '" data-lia_code="' . htmlspecialchars($liaCode, ENT_QUOTES, 'UTF-8') . '">'
-                . '<strong>' . $label . '</strong>' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8')
-                . ' | ' . $liaCodeHtml
-                . '</div>';
-        }
-
-        return response()->json($output);
+        return response()->json(array_values(array_map(function ($entry) {
+            return [
+                'id' => (int) $entry['id'],
+                'name' => (string) $entry['name'],
+                'lia_code' => (string) ($entry['lia_code'] ?? ''),
+                'type' => (string) $entry['type'],
+            ];
+        }, $results)));
     }
 
     public function getBolseiro(Request $request, $postoID = null)
@@ -253,8 +241,8 @@ class LiaSpaceController extends Controller
                 'rato.required' => 'Insira o rato do espaço',
                 'lia_code.required' => 'Insira um código do Lia para este espaço',
                 'price.required' => 'O espaço deve ter um preço associado',
-                'itens.*.required' => 'Tentou adicionar itens sem descrição',
-                'lia_codes.*.required' => 'Tentou adicionar itens sem referência',
+                'itens.*.required' => 'Tentou adicionar equipamentos sem descrição',
+                'lia_codes.*.required' => 'Tentou adicionar equipamentos sem referência',
             ]
         );
 
@@ -297,9 +285,9 @@ class LiaSpaceController extends Controller
                 'rato.required' => 'Insira o rato do espaço',
                 'lia_code.required' => 'Insira um código do Lia para este espaço',
                 'cost.required' => 'O espaço deve ter um preço associado',
-                'itens.*.required' => 'Tentou adicionar itens sem descrição',
+                'itens.*.required' => 'Tentou adicionar equipamentos sem descrição',
                 'kits.*.required' => 'Tentou adicionar kits sem descrição',
-                'lia_codes.*.required' => 'Tentou adicionar itens sem referência',
+                'lia_codes.*.required' => 'Tentou adicionar equipamentos sem referência',
             ]
         );
 

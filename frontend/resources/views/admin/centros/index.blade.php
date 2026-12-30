@@ -1,111 +1,126 @@
 @extends('adminlte::page')
 
-@section('title', 'Centros de Custo')
+@section('title', 'Centros de custos')
 
 @section('content')
-<br>
+@php
+    $totalCost = $centros->sum('total_cost');
+    $totalDebt = $centros->sum('total_debt');
+@endphp
+<main class="lia-admin-cost-centers">
+    <ol class="lia-admin-breadcrumb" aria-label="Navegação estrutural">
+        <li><a href="{{ route('admin.home') }}">Painel</a></li>
+        <li aria-current="page">Centros de custos</li>
+    </ol>
 
-    <div class="container-fluid">
-        <table id="reserves" class="table table-hover">
+    <header class="lia-admin-page-heading lia-admin-cost-centers-heading">
+        <h1>Centros de custos</h1>
+        <a href="{{ route('centro.create') }}" class="btn btn-dark">Criar centro</a>
+    </header>
+
+    <div class="lia-admin-cost-centers-table-wrap">
+        <table id="centros" class="table lia-admin-cost-centers-table">
             <thead>
                 <tr>
-                    <th>
-                        Nome
-                    </th>
-                    <th>
-                        Custo Total
-                    </th>
-                    <th>
-                        Em Débito
-                    </th>
-                    <th>
-                        Utilizadores autorizados
-                    </th>
-                    <th>
-                        Estado
-                    </th>
-                    <th class="no-sort"></th>
-                    <th class="no-sort"></th>
-                    <th class="no-sort"></th>
-                    <th class="no-sort"></th>
+                    <th>Nome</th>
+                    <th>Utilizadores autorizados</th>
+                    <th>Custo total</th>
+                    <th>Por pagar</th>
+                    <th>Estado</th>
+                    <th class="no-sort">Ações</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach ($centros as $centro)
+                    @php
+                        $authorizedNames = [];
+                        if ((int) $centro->id === 1) {
+                            $authorizedNames[] = 'Todos';
+                        } else {
+                            foreach ($cost_center_user as $centerUser) {
+                                if ((int) $centerUser->cost_center_id !== (int) $centro->id) {
+                                    continue;
+                                }
+                                foreach ($users as $user) {
+                                    if ((int) $centerUser->user_id === (int) $user->id) {
+                                        $authorizedNames[] = $user->name;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        $authorizedUsers = implode(', ', $authorizedNames);
+                        $centroAtivo = (int) ($centro->active ?? 1) === 1;
+                    @endphp
                     <tr>
-                        <td>
-                            {{ $centro->name }}
-                        </td>
-                        <td>
+                        <td data-label="Nome" class="lia-admin-cost-center-name">{{ $centro->name }}</td>
+                        <td data-label="Utilizadores autorizados">{{ $authorizedUsers !== '' ? $authorizedUsers : '—' }}</td>
+                        <td data-label="Custo total" data-order="{{ $centro->total_cost }}">
                             {{ number_format($centro->total_cost, 2, ',', '.') }} €
                         </td>
-                        <td>
+                        <td data-label="Por pagar" data-order="{{ $centro->total_debt }}"
+                            @if ((float) $centro->total_debt > 0) class="lia-admin-cost-debt" @endif>
                             {{ number_format($centro->total_debt, 2, ',', '.') }} €
                         </td>
-                        <td>
-                        @php($firstAuthorizedUser = true)
-                        @foreach ($cost_center_user as $center_user)
-                            @foreach ($users as $user)
-                                @if ($center_user->user_id == $user->id && $centro->id == $center_user->cost_center_id)
-                                    @if (!$firstAuthorizedUser), @endif{{ $user->name }}
-                                    @php($firstAuthorizedUser = false)
+                        <td data-label="Estado">
+                            <span class="lia-admin-cost-status {{ $centroAtivo ? 'is-active' : 'is-inactive' }}">
+                                {{ $centroAtivo ? 'Ativo' : 'Inativo' }}
+                            </span>
+                        </td>
+                        <td data-label="Ações" class="lia-admin-cost-center-actions">
+                            <a href="{{ route('centro.pagar', $centro->id) }}">Pagar</a>
+                            <a href="{{ route('centro.reservas', $centro->id) }}">Reservas</a>
+                            <a href="{{ route('centro.edit', $centro->id) }}">Editar</a>
+                            @if ((int) $centro->id !== 1)
+                                @if ($centroAtivo)
+                                    <form action="{{ route('centro.destroy', $centro->id) }}" method="POST"
+                                        onsubmit="return confirm('Desativar este centro? Deixa de poder ser escolhido em novas reservas, mas as reservas e os valores mantêm-se.');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="lia-admin-cost-action-danger">Desativar</button>
+                                    </form>
+                                @else
+                                    <form action="{{ route('centro.activate', $centro->id) }}" method="POST">
+                                        @csrf
+                                        @method('PUT')
+                                        <button type="submit" class="lia-admin-cost-action-success">Reativar</button>
+                                    </form>
                                 @endif
-                            @endforeach
-                        @endforeach
-                        </td>
-                        @php($centroAtivo = (int) ($centro->active ?? 1) === 1)
-                        <td>
-                            @if ($centroAtivo)
-                                <span class="badge badge-success">Ativo</span>
-                            @else
-                                <span class="badge badge-secondary">Inativo</span>
                             @endif
-                        </td>
-                        <td>
-                            <a href="{{ route('centro.edit', $centro->id) }}" class="btn btn-primary" style="width: 140px;">Editar</a>
-                        </td>
-                        <td>
-                            <a href="{{ route('centro.reservas', $centro->id) }}" class="btn btn-primary" style="width: 140px;">Ver reservas</a>
-                        </td>
-                        @if($centro->id == 1)
-                            <td>
-                                <a></a>
-                            </td>
-                        @elseif ($centroAtivo)
-                            <td>
-                                <form action="{{ route('centro.destroy', $centro->id) }}" method="POST"
-                                    onsubmit="return confirm('Desativar este centro? Deixa de poder ser escolhido em novas reservas, mas as reservas e os valores mantêm-se.');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-danger" style="width: 140px;">Desativar</button>
-                                </form>
-                            </td>
-                        @else
-                            <td>
-                                <form action="{{ route('centro.activate', $centro->id) }}" method="POST">
-                                    @csrf
-                                    @method('PUT')
-                                    <button type="submit" class="btn btn-warning" style="width: 140px;">Reativar</button>
-                                </form>
-                            </td>
-                        @endif
-                        <td>
-                            <a href="{{ route('centro.pagar', $centro->id) }}" class="btn btn-success" style="width: 140px;">Pagar</a>
                         </td>
                     </tr>
                 @endforeach
             </tbody>
+            <tfoot>
+                <tr>
+                    <th colspan="2">Total</th>
+                    <th data-order="{{ $totalCost }}">{{ number_format($totalCost, 2, ',', '.') }} €</th>
+                    <th data-order="{{ $totalDebt }}">{{ number_format($totalDebt, 2, ',', '.') }} €</th>
+                    <th colspan="2"></th>
+                </tr>
+            </tfoot>
         </table>
     </div>
+</main>
 @endsection
 
 @section('js')
-    <script>
-        jQuery(function($){
-            var table = 
-            $('#reserves').DataTable({
-                "columnDefs": [{ targets: 'no-sort', orderable: false }]
-            });
-        })
-    </script>
+<script>
+    jQuery(function ($) {
+        $('#centros').DataTable({
+            order: [],
+            columnDefs: [{ targets: 'no-sort', orderable: false }],
+            language: {
+                url: '//cdn.datatables.net/plug-ins/1.10.25/i18n/Portuguese.json'
+            },
+            initComplete: function () {
+                var search = document.querySelector('#centros_filter input');
+                if (search) {
+                    search.setAttribute('placeholder', 'Pesquisar');
+                    search.setAttribute('aria-label', 'Pesquisar centros de custos');
+                }
+            }
+        });
+    });
+</script>
 @endsection

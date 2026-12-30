@@ -3,7 +3,12 @@
     {{ config('adminlte.classes_topnav', 'navbar-white navbar-light') }}" style="background-color:black;">
 
     {{-- Navbar left links --}}
-    <ul class="navbar-nav">
+    <ul class="navbar-nav lia-admin-mobile-nav">
+        <li class="nav-item lia-admin-mobile-brand">
+            <a href="{{ route('admin.home') }}">
+                <img src="{{ asset('images/lia/logo.png') }}" alt="LIA Reservas">
+            </a>
+        </li>
         {{-- Left sidebar toggler link --}}
         @include('adminlte::partials.navbar.menu-item-left-sidebar-toggler')
 
