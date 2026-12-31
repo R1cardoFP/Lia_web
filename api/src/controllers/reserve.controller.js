@@ -1,5 +1,6 @@
 const pool = require('../config/database.config');
 const reservationNotificationService = require('../services/reservation-notification.service');
+const { canUseCostCenter } = require('../services/cost-center.service');
 const {
   calcularDisponibilidadeItem,
   calcularDisponibilidadeKit,
@@ -272,24 +273,7 @@ async function createReservation(request, response) {
     connection = await pool.getConnection();
     await connection.beginTransaction();
     transactionStarted = true;
-    const [costCenters] = await connection.query(
-      `SELECT cc.id
-         FROM cost_centers cc
-        WHERE cc.id = ?
-          AND cc.active = 1
-          AND (
-            cc.id = 1
-            OR EXISTS (
-              SELECT 1
-                FROM cost_center_user ccu
-               WHERE ccu.cost_center_id = cc.id
-                 AND ccu.user_id = ?
-            )
-          )
-        LIMIT 1`,
-      [validated.costCenterId, request.user.id],
-    );
-    if (!costCenters.length) {
+    if (!(await canUseCostCenter(connection, validated.costCenterId, request.user.id))) {
       return await reject(422, {
         status: 'error',
         message: 'Centro de custos inválido ou não autorizado.',
@@ -454,6 +438,16 @@ async function getReservationHistory(request, response) {
       )
       : [[]];
 
+    // O nome vem com a reserva, mesmo que o centro esteja desativado ou a pessoa já não o possa usar
+    const costCenterIds = [...new Set(reservations.map((r) => r.cost_center_id).filter((id) => id != null))];
+    const [costCenters] = costCenterIds.length > 0
+      ? await pool.query(
+        `SELECT id, name FROM cost_centers WHERE id IN (${costCenterIds.map(() => '?').join(', ')})`,
+        costCenterIds,
+      )
+      : [[]];
+
+    const costCentersById = new Map(costCenters.map((center) => [String(center.id), center]));
     const statesById = new Map(states.map((state) => [String(state.id), state]));
     const itemsById = new Map(items.map((item) => [String(item.id), item]));
     const kitsById = new Map(kits.map((kit) => [String(kit.id), kit]));
@@ -488,6 +482,7 @@ async function getReservationHistory(request, response) {
     const data = reservations.map((reservation) => ({
       ...reservation,
       reserve_state: statesById.get(String(reservation.reserve_state_id)) ?? null,
+      cost_center: costCentersById.get(String(reservation.cost_center_id)) ?? null,
       item_reserves: itemReservesByReservation.get(String(reservation.id)) ?? [],
       kit_reserves: kitReservesByReservation.get(String(reservation.id)) ?? [],
     }));
@@ -507,9 +502,11 @@ async function getReservationDetails(request, response) {
     const [reservations] = await pool.query(
       `SELECT r.id, r.reserve_state_id, r.description, r.start_date, r.end_date,
               r.estimated_cost, r.is_paid, r.ciclica_id,
-              COALESCE(rs.description, 'Pendente') AS estado
+              COALESCE(rs.description, 'Pendente') AS estado,
+              cc.id AS cost_center_id, cc.name AS cost_center_name
          FROM reserves r
          LEFT JOIN reserve_states rs ON rs.id = r.reserve_state_id
+         LEFT JOIN cost_centers cc ON cc.id = r.cost_center_id
         WHERE r.id = ? AND r.user_id = ?
         LIMIT 1`,
       [request.params.id, request.user.id],
@@ -549,6 +546,9 @@ async function getReservationDetails(request, response) {
         is_paid: reservation.is_paid,
         ciclica_id: reservation.ciclica_id,
         estado: reservation.estado,
+        cost_center: reservation.cost_center_id == null
+          ? null
+          : { id: reservation.cost_center_id, name: reservation.cost_center_name },
         itens: items.filter((item) => item.id != null).map((item) => ({
           id: item.id,
           nome: item.nome ?? 'Equipamento Desconhecido',

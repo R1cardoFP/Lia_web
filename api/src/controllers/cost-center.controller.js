@@ -1,10 +1,9 @@
 const pool = require('../config/database.config');
+const { listAuthorizedCostCenters } = require('../services/cost-center.service');
 
-async function listarCentrosCusto(_request, response) {
+async function listarCentrosCusto(request, response) {
   try {
-    const [centros] = await pool.query(
-      'SELECT id, name FROM cost_centers WHERE active = 1',
-    );
+    const centros = await listAuthorizedCostCenters(pool, request.user.id);
 
     return response.status(200).json({
       status: 'success',

@@ -94,7 +94,14 @@
     padding: 1rem 1.5rem 2rem;
 }
 
-.lia-admin .main-sidebar {
+/* Fixo e com a altura do ecrã. O "body" é preciso para ganhar à regra do AdminLTE, que o estica com a página */
+body.lia-admin .main-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     background: var(--lia-admin-black);
@@ -126,10 +133,18 @@
     flex: 1 1 auto;
     overflow-x: hidden;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #666666 transparent;
 }
 
 .lia-admin .sidebar nav {
     padding: .75rem .6rem 1rem;
+}
+
+/* O AdminLTE dá às opções uma largura fixa, que passa para baixo da barra de scroll */
+.lia-admin .main-sidebar .nav-sidebar .nav-link {
+    width: 100%;
 }
 
 .lia-admin .nav-sidebar .nav-link {
@@ -542,10 +557,12 @@
 
 .lia-reserve-metadata > .col-md-9 {
     grid-column: 1;
+    grid-row: 1;
 }
 
 .lia-reserve-metadata > .col-md-3 {
     grid-column: 2;
+    grid-row: 1;
 }
 
 .lia-reserve-detail .card-header {
@@ -597,7 +614,8 @@
     overflow-wrap: anywhere;
 }
 
-@media (max-width: 767.98px) {
+/* Até aos 991 px o AdminLTE esconde o menu, por isso tem de haver o botão "Menu" */
+@media (max-width: 991.98px) {
     .lia-admin .main-header {
         position: relative;
         min-height: 56px;
@@ -653,17 +671,15 @@
     .lia-admin .main-header h4 {
         display: none;
     }
+}
 
+@media (max-width: 767.98px) {
     .lia-admin .content-header {
         padding: 1rem 1rem .35rem;
     }
 
     .lia-admin .content {
         padding: .75rem 1rem 1.5rem;
-    }
-
-    .lia-admin .main-sidebar {
-        min-height: 100vh;
     }
 
     .lia-admin .table-responsive {

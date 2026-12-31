@@ -82,13 +82,7 @@
         <div class="lia-admin-sidebar-account">
             <span class="lia-admin-sidebar-avatar">{{ strtoupper(\Illuminate\Support\Str::substr(Auth::user()->name, 0, 2)) }}</span>
             <span>
-                <div class="lia-admin-sidebar-account">
-                    <span class="lia-admin-sidebar-avatar">{{ strtoupper(\Illuminate\Support\Str::substr(Auth::user()->name, 0, 2)) }}</span>
-                    <span>
-                        <span class="lia-admin-sidebar-name">{{ Auth::user()->name }}</span>
-                        <small>{{ (int) Auth::user()->user_type_id === 1 ? 'Gestor' : 'Técnico' }}</small>
-                    </span>
-                </div>
+                <span class="lia-admin-sidebar-name">{{ Auth::user()->name }}</span>
                 <small>{{ (int) Auth::user()->user_type_id === 1 ? 'Gestor' : 'Técnico' }}</small>
             </span>
         </div>
