@@ -59,7 +59,7 @@
                     </div>
                 </div>
                 <div class="lia-admin-space-form-actions">
-                    <button type="button" class="btn btn-dark" onclick="confirmReservation()">Atribuir posto</button>
+                    <button type="button" class="btn lia-btn-principal" onclick="confirmReservation()">Atribuir posto</button>
                 </div>
             </div>
         </section>

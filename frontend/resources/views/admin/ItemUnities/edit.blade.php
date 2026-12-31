@@ -154,8 +154,8 @@
         @endif
 
         <div class="lia-admin-equipment-actions">
-            <button type="button" onclick="window.history.back();" class="btn btn-outline-dark">Voltar</button>
-            <button type="submit" class="btn btn-primary">Finalizar e guardar</button>
+            <button type="button" onclick="window.history.back();" class="btn lia-btn-neutro">Voltar</button>
+            <button type="submit" class="btn lia-btn-principal">Finalizar e guardar</button>
         </div>
     </form>
 </div>

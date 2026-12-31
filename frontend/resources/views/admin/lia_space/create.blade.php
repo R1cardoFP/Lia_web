@@ -72,7 +72,7 @@
                 <h2>Outro equipamento do posto</h2>
                 <ul class="lia-admin-space-items" id="list-item" aria-live="polite"></ul>
                 <p id="lia-admin-space-no-items" class="text-muted">Ainda não há equipamento adicionado.</p>
-                <button type="button" class="btn btn-outline-dark" data-add-equipment>Adicionar equipamento</button>
+                <button type="button" class="btn lia-btn-editar" data-add-equipment>Adicionar equipamento</button>
                 @if($errors->has('itens.*'))
                     <span class="text-danger d-block mt-2">{{ $errors->first('itens.*') }}</span>
                 @endif
@@ -80,7 +80,7 @@
         </section>
 
         <div class="lia-admin-space-form-actions">
-            <button type="submit" class="btn btn-dark">Criar posto</button>
+            <button type="submit" class="btn lia-btn-principal">Criar posto</button>
         </div>
     </form>
 </div>

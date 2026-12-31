@@ -98,8 +98,8 @@
         </div>
 
         <div class="lia-admin-schedule-form-actions">
-            <button type="submit" class="btn btn-dark">Criar horário</button>
-            <a href="{{ route('disponibilidade.info') }}" class="btn btn-outline-dark">Cancelar</a>
+            <button type="submit" class="btn lia-btn-principal">Criar horário</button>
+            <a href="{{ route('disponibilidade.info') }}" class="btn lia-btn-neutro">Cancelar</a>
         </div>
     </form>
 </main>

@@ -140,7 +140,7 @@
                             <tr>
                                 <td>{{ $index + 1 }}.º</td>
                                 <td>{{ $material['nome'] }}</td>
-                                <td>{{ number_format($material['dinheiro_gerado'], 2, ',', '.') }} €</td>
+                                <td class="lia-valor">{{ number_format($material['dinheiro_gerado'], 2, ',', '.') }} €</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -155,8 +155,8 @@
         </div>
         <div class="card-body">
             <div class="lia-admin-report-links">
-                <a class="btn btn-outline-dark" href="{{ route('pdfitensdisp-download') }}">Equipamentos disponíveis (PDF)</a>
-                <a class="btn btn-outline-dark" href="{{ route('pdfitensind-download') }}">Equipamentos indisponíveis (PDF)</a>
+                <a class="btn lia-btn-principal" href="{{ route('pdfitensdisp-download') }}">Equipamentos disponíveis (PDF)</a>
+                <a class="btn lia-btn-principal" href="{{ route('pdfitensind-download') }}">Equipamentos indisponíveis (PDF)</a>
             </div>
 
             <div class="lia-admin-report-grid">
@@ -174,7 +174,7 @@
                             <input type="date" id="dataFim" name="dataFim" class="form-control">
                         </div>
                     </div>
-                    <button type="submit" class="btn btn-primary">Exportar Excel</button>
+                    <button type="submit" class="btn lia-btn-principal">Exportar Excel</button>
                 </form>
 
                 <form action="{{ route('excelreslia-download') }}" method="POST">
@@ -191,7 +191,7 @@
                             <input type="date" id="dataFimlia" name="dataFimlia" class="form-control">
                         </div>
                     </div>
-                    <button type="submit" class="btn btn-primary">Exportar Excel</button>
+                    <button type="submit" class="btn lia-btn-principal">Exportar Excel</button>
                 </form>
 
                 <form action="{{ route('pdfstats-download') }}" method="POST">
@@ -208,7 +208,7 @@
                             <input type="date" id="dataFimStats" name="dataFimStats" class="form-control">
                         </div>
                     </div>
-                    <button type="submit" class="btn btn-primary">Exportar PDF</button>
+                    <button type="submit" class="btn lia-btn-principal">Exportar PDF</button>
                 </form>
             </div>
         </div>

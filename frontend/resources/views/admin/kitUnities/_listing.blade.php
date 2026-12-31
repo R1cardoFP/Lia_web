@@ -1,7 +1,10 @@
 @php
-    $listingUrl = $stateId === 2 ? route('kits.indexocultos') : route('kits.index');
-    $stateLabel = $stateId === 2 ? 'Oculto' : 'Ativo';
-    $stateBadgeClass = $stateId === 2 ? 'badge-secondary' : 'badge-success';
+    $listingUrl = $stateId === 2
+        ? route('kits.indexocultos')
+        : ($stateId === 4 ? route('kits.manutencao') : route('kits.index'));
+    $stateLabel = $stateId === 2 ? 'Oculto' : ($stateId === 4 ? 'Em manutenção' : 'Ativo');
+    $stateBadgeClass = $stateId === 2 ? 'badge-secondary' : ($stateId === 4 ? 'badge-warning' : 'badge-success');
+    $unitLinkText = $stateId === 4 ? 'Ver e reativar' : 'Ver unidade';
     $groups = $unidades->groupBy(function ($unidade) {
         return $unidade->kit->id;
     });
@@ -15,12 +18,13 @@
 
     <header class="lia-admin-kit-heading lia-admin-equipment-heading">
         <h1>Kits</h1>
-        <a class="btn btn-primary" href="{{ route('kits.create') }}">Criar kit</a>
+        <a class="btn lia-btn-principal" href="{{ route('kits.create') }}">Criar kit</a>
     </header>
 
     <nav class="lia-admin-kit-tabs lia-admin-equipment-tabs" aria-label="Estado dos kits">
         <a href="{{ route('kits.index') }}" class="{{ $stateId === 1 ? 'active' : '' }}" @if($stateId === 1) aria-current="page" @endif>Ativos</a>
         <a href="{{ route('kits.indexocultos') }}" class="{{ $stateId === 2 ? 'active' : '' }}" @if($stateId === 2) aria-current="page" @endif>Ocultos</a>
+        <a href="{{ route('kits.manutencao') }}" class="{{ $stateId === 4 ? 'active' : '' }}" @if($stateId === 4) aria-current="page" @endif>Em manutenção</a>
     </nav>
 
     <div class="lia-admin-kit-filters lia-admin-equipment-filters">
@@ -44,6 +48,7 @@
          data-unit-url-template="{{ route('kits.show', ['id' => '__UNIT_ID__']) }}"
          data-state-id="{{ $stateId }}"
          data-state-label="{{ $stateLabel }}"
+         data-unit-link-text="{{ $unitLinkText }}"
          data-state-badge="{{ $stateBadgeClass }}"
          data-empty-message="{{ $emptyMessage }}"
          data-error-message="Não foi possível carregar os kits. Tente novamente.">
@@ -85,7 +90,7 @@
                             <strong>{{ $unit->lia_code }}</strong>
                             <span>{{ $unit->ipvc_ref }}</span>
                             <span class="badge {{ $stateBadgeClass }}">{{ $stateLabel }}</span>
-                            <a href="{{ route('kits.show', ['id' => $unit->id]) }}">Ver unidade</a>
+                            <a href="{{ route('kits.show', ['id' => $unit->id]) }}" class="btn lia-btn-neutro lia-btn-lista">{{ $unitLinkText }}</a>
                         </div>
                     @endforeach
                 </div>

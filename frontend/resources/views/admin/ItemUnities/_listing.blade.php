@@ -2,7 +2,8 @@
     $listingUrl = $stateId === 2
         ? route('itens.ocultos')
         : ($stateId === 4 ? route('itens.manutencao') : route('itens.index'));
-    $stateLabel = $stateId === 2 ? 'Oculto' : ($stateId === 4 ? 'Manutenção' : 'Ativo');
+    $stateLabel = $stateId === 2 ? 'Oculto' : ($stateId === 4 ? 'Em manutenção' : 'Ativo');
+    $unitLinkText = $stateId === 4 ? 'Ver e reativar' : 'Ver unidade';
     $stateBadgeClass = $stateId === 2 ? 'badge-secondary' : ($stateId === 4 ? 'badge-warning' : 'badge-success');
     $groups = $unidades->filter(function ($unidade) {
         return $unidade->item;
@@ -19,7 +20,7 @@
 
     <header class="lia-admin-equipment-heading">
         <h1>Equipamentos</h1>
-        <a class="btn btn-primary" href="{{ route('itens.create') }}">Criar equipamento</a>
+        <a class="btn lia-btn-principal" href="{{ route('itens.create') }}">Criar equipamento</a>
     </header>
 
     <nav class="lia-admin-equipment-tabs" aria-label="Estado dos equipamentos">
@@ -49,6 +50,7 @@
          data-unit-url-template="{{ route('itens.show', ['id' => '__UNIT_ID__']) }}"
          data-state-id="{{ $stateId }}"
          data-state-label="{{ $stateLabel }}"
+         data-unit-link-text="{{ $unitLinkText }}"
          data-empty-message="{{ $emptyMessage }}">
         @forelse ($groups as $group)
             @php
@@ -87,8 +89,8 @@
                         <div class="lia-admin-equipment-unit">
                             <strong>{{ $unit->lia_code }}</strong>
                             <span>{{ $unit->ipvc_ref }}</span>
-                            <span class="badge {{ $stateBadgeClass }}">{{ optional($unit->itemUnityState)->description ?: $stateLabel }}</span>
-                            <a href="{{ route('itens.show', ['id' => $unit->id]) }}">Ver unidade</a>
+                            <span class="badge {{ $stateBadgeClass }}">{{ $stateId === 4 ? $stateLabel : (optional($unit->itemUnityState)->description ?: $stateLabel) }}</span>
+                            <a href="{{ route('itens.show', ['id' => $unit->id]) }}" class="btn lia-btn-neutro lia-btn-lista">{{ $unitLinkText }}</a>
                         </div>
                     @endforeach
                 </div>

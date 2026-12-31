@@ -13,14 +13,30 @@
 
     <header class="lia-admin-equipment-heading">
         <h1>{{ $item->nome }}</h1>
-        <a href="{{ route('itens.edit', $item->id) }}" class="btn btn-outline-dark">Editar equipamento</a>
+        <a href="{{ route('itens.edit', $item->id) }}" class="btn lia-btn-editar">Editar equipamento</a>
     </header>
 
     <div class="lia-admin-item-detail-grid">
         <div class="lia-admin-item-detail-main">
             <section class="card lia-admin-equipment-panel">
-                <div class="card-header">
+                @php
+                    $estadoUnidade = (int) $unidade->item_unity_state_id;
+                    $kitDaUnidade = $unidade->kitUnity;
+                    $confirmacaoAtivar = 'A unidade ' . $unidade->lia_code . ' passa a Ativo e volta a ficar visível para reserva.';
+                    if ($kitDaUnidade) {
+                        // A API volta a calcular o estado do kit, exceto se ele próprio estiver em manutenção
+                        $confirmacaoAtivar .= ' Faz parte do kit "' . (optional($kitDaUnidade->kit)->name ?: $kitDaUnidade->lia_code) . '" (' . $kitDaUnidade->lia_code . '), que '
+                            . ((int) $kitDaUnidade->kit_unity_state_id === 4
+                                ? 'continua em manutenção.'
+                                : 'fica ativo se os outros equipamentos do kit estiverem todos ativos, ou oculto se algum não estiver.');
+                    }
+                    $confirmacaoAtivar .= ' Continuar?';
+                @endphp
+                <div class="card-header lia-admin-unit-heading">
                     <h2>Unidade {{ $unidade->lia_code }}</h2>
+                    @if (in_array($estadoUnidade, [2, 4], true))
+                        <button type="button" id="ativar-unidade" class="btn lia-btn-positivo" data-confirmacao="{{ $confirmacaoAtivar }}">{{ $estadoUnidade === 4 ? 'Tirar de manutenção' : 'Tornar visível' }}</button>
+                    @endif
                 </div>
                 <div class="card-body">
                     <form id="form-unidade" action="{{ route('unidades.updateUnity', $unidade->id) }}" method="POST">
@@ -89,7 +105,7 @@
                           data-kit-lia="{{ $unidade->kitUnity ? $unidade->kitUnity->lia_code : '' }}">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="btn btn-danger">Eliminar unidade</button>
+                        <button type="submit" class="btn lia-btn-perigo">Eliminar unidade</button>
                     </form>
                 </div>
             </section>
@@ -120,7 +136,7 @@
                                         @elseif($unit->item_unity_state_id == 3)
                                             <span class="badge badge-danger">Anulado</span>
                                         @elseif($unit->item_unity_state_id == 4)
-                                            <span class="badge badge-warning">Manutenção</span>
+                                            <span class="badge badge-warning">Em manutenção</span>
                                         @endif
 
                                         @php $activeReservation = $unit->reservaAtiva(); @endphp
@@ -198,6 +214,13 @@
 
             estadoAnterior = novoEstado;
             $('#form-unidade').submit();
+        });
+
+        // Muda o Estado e deixa o campo guardar sozinho, como se fosse escolhido à mão
+        $('#ativar-unidade').on('click', function() {
+            if (confirm(this.dataset.confirmacao)) {
+                $('#item_unity_state_id').val('1').trigger('change');
+            }
         });
 
         $('#form-anular-unidade').on('submit', function(event) {

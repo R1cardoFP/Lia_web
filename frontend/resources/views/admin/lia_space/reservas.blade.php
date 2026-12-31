@@ -32,9 +32,9 @@
                     <tr>
                         <td>{{ $user ? $user->name : '—' }}</td>
                         <td>{{ $reserve->description }}</td>
-                        <td>{{ \Carbon\Carbon::parse($reserve->start_date)->format('d/m/Y') }}</td>
-                        <td>{{ \Carbon\Carbon::parse($reserve->end_date)->format('d/m/Y') }}</td>
-                        <td>{{ number_format($reserve->cost, 2, ',', '.') }} €</td>
+                        <td data-order="{{ \Carbon\Carbon::parse($reserve->start_date)->format('Y-m-d') }}">{{ \Carbon\Carbon::parse($reserve->start_date)->format('d/m/Y') }}</td>
+                        <td data-order="{{ \Carbon\Carbon::parse($reserve->end_date)->format('Y-m-d') }}">{{ \Carbon\Carbon::parse($reserve->end_date)->format('d/m/Y') }}</td>
+                        <td class="lia-valor">{{ number_format($reserve->cost, 2, ',', '.') }} €</td>
                     </tr>
                 @endforeach
             </tbody>

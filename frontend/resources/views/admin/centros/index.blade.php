@@ -15,7 +15,7 @@
 
     <header class="lia-admin-page-heading lia-admin-cost-centers-heading">
         <h1>Centros de custos</h1>
-        <a href="{{ route('centro.create') }}" class="btn btn-dark">Criar centro</a>
+        <a href="{{ route('centro.create') }}" class="btn lia-btn-principal">Criar centro</a>
     </header>
 
     <div class="lia-admin-cost-centers-table-wrap">
@@ -24,10 +24,10 @@
                 <tr>
                     <th>Nome</th>
                     <th>Utilizadores autorizados</th>
-                    <th>Custo total</th>
-                    <th>Por pagar</th>
+                    <th class="lia-valor">Custo total</th>
+                    <th class="lia-valor">Por pagar</th>
                     <th>Estado</th>
-                    <th class="no-sort">Ações</th>
+                    <th class="no-sort lia-lista-acoes-titulo">Ações</th>
                 </tr>
             </thead>
             <tbody>
@@ -49,17 +49,26 @@
                                 }
                             }
                         }
-                        $authorizedUsers = implode(', ', $authorizedNames);
+                        $firstUsers = implode(', ', array_slice($authorizedNames, 0, 3));
+                        $otherUsers = array_slice($authorizedNames, 3);
                         $centroAtivo = (int) ($centro->active ?? 1) === 1;
                     @endphp
                     <tr>
                         <td data-label="Nome" class="lia-admin-cost-center-name">{{ $centro->name }}</td>
-                        <td data-label="Utilizadores autorizados">{{ $authorizedUsers !== '' ? $authorizedUsers : '—' }}</td>
-                        <td data-label="Custo total" data-order="{{ $centro->total_cost }}">
+                        <td data-label="Utilizadores autorizados" class="lia-admin-cost-center-people">
+                            <span>{{ $firstUsers !== '' ? $firstUsers : '—' }}</span>
+                            @if (count($otherUsers) > 0)
+                                <details>
+                                    <summary><span class="lia-mais-fechado">+ {{ count($otherUsers) }}<span class="sr-only"> utilizadores</span></span><span class="lia-mais-aberto">Mostrar menos</span></summary>
+                                    {{ implode(', ', $otherUsers) }}
+                                </details>
+                            @endif
+                        </td>
+                        <td data-label="Custo total" class="lia-valor" data-order="{{ $centro->total_cost }}">
                             {{ number_format($centro->total_cost, 2, ',', '.') }} €
                         </td>
                         <td data-label="Por pagar" data-order="{{ $centro->total_debt }}"
-                            @if ((float) $centro->total_debt > 0) class="lia-admin-cost-debt" @endif>
+                            class="lia-valor{{ (float) $centro->total_debt > 0 ? ' lia-admin-cost-debt' : '' }}">
                             {{ number_format($centro->total_debt, 2, ',', '.') }} €
                         </td>
                         <td data-label="Estado">
@@ -67,26 +76,32 @@
                                 {{ $centroAtivo ? 'Ativo' : 'Inativo' }}
                             </span>
                         </td>
-                        <td data-label="Ações" class="lia-admin-cost-center-actions">
-                            <a href="{{ route('centro.pagar', $centro->id) }}">Pagar</a>
-                            <a href="{{ route('centro.reservas', $centro->id) }}">Reservas</a>
-                            <a href="{{ route('centro.edit', $centro->id) }}">Editar</a>
+                        <td data-label="Ações" class="lia-lista-acoes-celula">
+                            <div class="lia-lista-acoes">
+                            @if ((float) $centro->total_debt > 0)
+                                <a href="{{ route('centro.pagar', $centro->id) }}" class="btn lia-btn-positivo lia-btn-lista"
+                                    data-confirmacao="Marcar como pago o valor em dívida do centro &quot;{{ $centro->name }}&quot;: {{ number_format($centro->total_debt, 2, ',', '.') }} €?"
+                                    onclick="return confirm(this.dataset.confirmacao);">Pagar</a>
+                            @endif
+                            <a href="{{ route('centro.reservas', $centro->id) }}" class="btn lia-btn-neutro lia-btn-lista">Reservas</a>
+                            <a href="{{ route('centro.edit', $centro->id) }}" class="btn lia-btn-editar lia-btn-lista">Editar</a>
                             @if ((int) $centro->id !== 1)
                                 @if ($centroAtivo)
                                     <form action="{{ route('centro.destroy', $centro->id) }}" method="POST"
                                         onsubmit="return confirm('Desativar este centro? Deixa de poder ser escolhido em novas reservas, mas as reservas e os valores mantêm-se.');">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="lia-admin-cost-action-danger">Desativar</button>
+                                        <button type="submit" class="btn lia-btn-perigo lia-btn-lista">Desativar</button>
                                     </form>
                                 @else
                                     <form action="{{ route('centro.activate', $centro->id) }}" method="POST">
                                         @csrf
                                         @method('PUT')
-                                        <button type="submit" class="lia-admin-cost-action-success">Reativar</button>
+                                        <button type="submit" class="btn lia-btn-positivo lia-btn-lista">Reativar</button>
                                     </form>
                                 @endif
                             @endif
+                            </div>
                         </td>
                     </tr>
                 @endforeach
@@ -94,8 +109,8 @@
             <tfoot>
                 <tr>
                     <th colspan="2">Total</th>
-                    <th data-order="{{ $totalCost }}">{{ number_format($totalCost, 2, ',', '.') }} €</th>
-                    <th data-order="{{ $totalDebt }}">{{ number_format($totalDebt, 2, ',', '.') }} €</th>
+                    <th class="lia-valor" data-order="{{ $totalCost }}">{{ number_format($totalCost, 2, ',', '.') }} €</th>
+                    <th class="lia-valor" data-order="{{ $totalDebt }}">{{ number_format($totalDebt, 2, ',', '.') }} €</th>
                     <th colspan="2"></th>
                 </tr>
             </tfoot>
@@ -110,9 +125,7 @@
         $('#centros').DataTable({
             order: [],
             columnDefs: [{ targets: 'no-sort', orderable: false }],
-            language: {
-                url: '//cdn.datatables.net/plug-ins/1.10.25/i18n/Portuguese.json'
-            },
+            autoWidth: false,
             initComplete: function () {
                 var search = document.querySelector('#centros_filter input');
                 if (search) {

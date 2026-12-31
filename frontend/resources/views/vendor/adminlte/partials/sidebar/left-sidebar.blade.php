@@ -21,6 +21,7 @@
                     ['Kits', 'fas fa-fw fa-box', [
                         ['Todos os kits', 'kits.index'],
                         ['Kits ocultos', 'kits.indexocultos'],
+                        ['Kits em manutenção', 'kits.manutencao'],
                         ['Criar kit', 'kits.create'],
                     ]],
                     ['Equipamentos', 'fas fa-fw fa-camera', [

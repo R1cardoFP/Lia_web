@@ -12,7 +12,7 @@
 
     <header class="lia-admin-page-heading lia-admin-user-heading">
         <h1>{{ $user->name ?: 'Utilizador' }}</h1>
-        <a href="{{ route('user.edit', $user->id) }}" class="btn btn-dark">Editar permissões</a>
+        <a href="{{ route('user.edit', $user->id) }}" class="btn lia-btn-editar">Editar permissões</a>
     </header>
 
     <div class="lia-admin-user-detail-grid">
@@ -35,14 +35,14 @@
                             @if ($reserve->user_id == $user->id)
                                 <tr>
                                     <td data-label="Motivo">{{ $reserve->description }}</td>
-                                    <td data-label="Início" data-order="{{ $reserve->start_date }}">
+                                    <td data-label="Início" data-order="{{ \Carbon\Carbon::parse($reserve->start_date)->format('Y-m-d') }}">
                                         {{ \Carbon\Carbon::parse($reserve->start_date)->format('d/m/Y') }}
                                     </td>
-                                    <td data-label="Fim" data-order="{{ $reserve->end_date }}">
+                                    <td data-label="Fim" data-order="{{ \Carbon\Carbon::parse($reserve->end_date)->format('Y-m-d') }}">
                                         {{ \Carbon\Carbon::parse($reserve->end_date)->format('d/m/Y') }}
                                     </td>
                                     <td data-label="Cíclica">{{ $reserve->ciclica->dia_semana ?? '—' }}</td>
-                                    <td data-label="Custo">{{ number_format($reserve->cost, 2, ',', '.') }} €</td>
+                                    <td data-label="Custo" class="lia-valor">{{ number_format($reserve->cost, 2, ',', '.') }} €</td>
                                     <td data-label="Estado">
                                         <span class="lia-admin-user-reserve-state">{{ $reserve->reserveState->description ?? '—' }}</span>
                                     </td>
@@ -94,10 +94,7 @@
     jQuery(function ($) {
         $('#user-reserves').DataTable({
             order: [],
-            columnDefs: [{ targets: 0, orderable: false }],
-            language: {
-                url: '//cdn.datatables.net/plug-ins/1.10.25/i18n/Portuguese.json'
-            }
+            columnDefs: [{ targets: 0, orderable: false }]
         });
     });
 </script>

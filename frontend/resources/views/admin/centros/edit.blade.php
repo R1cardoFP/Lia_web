@@ -80,8 +80,8 @@
         @endif
 
         <div class="lia-admin-cost-center-form-actions">
-            <button type="submit" class="btn btn-dark">Guardar alterações</button>
-            <a href="{{ route('centro.index') }}" class="btn btn-outline-dark">Cancelar</a>
+            <button type="submit" class="btn lia-btn-principal">Guardar alterações</button>
+            <a href="{{ route('centro.index') }}" class="btn lia-btn-neutro">Cancelar</a>
         </div>
     </form>
 </main>

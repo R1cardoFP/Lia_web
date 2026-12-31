@@ -48,7 +48,7 @@
             appendText(row, 'span', '', unit.ipvcReference);
             appendText(row, 'span', 'badge ' + stateBadge, stateLabel);
 
-            var link = appendText(row, 'a', '', 'Ver unidade');
+            var link = appendText(row, 'a', 'btn lia-btn-neutro lia-btn-lista', list.dataset.unitLinkText);
             link.href = unitUrlTemplate.replace('__UNIT_ID__', encodeURIComponent(String(unit.id)));
             return row;
         }

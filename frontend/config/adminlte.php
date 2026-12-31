@@ -249,6 +249,10 @@ return [
                     'url' => '/admin/kit-unities/ocultos',
                 ],
                 [
+                    'text' => 'Kits em manutenção',
+                    'url' => '/admin/kit-unities/manutencao',
+                ],
+                [
                     'text' => 'Criar kit',
                     'url' => '/admin/kits/create',
                 ],
