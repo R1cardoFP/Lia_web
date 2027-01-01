@@ -337,6 +337,16 @@
     border-color: #e5e5e2;
 }
 
+.lia-admin .modal-header.bg-danger,
+.lia-admin .modal-header.bg-danger .modal-title,
+.lia-admin .modal-header.bg-danger .close,
+.lia-admin .modal-header.bg-dark,
+.lia-admin .modal-header.bg-dark .modal-title,
+.lia-admin .modal-header.bg-dark .close {
+    color: #ffffff;
+    opacity: 1;
+}
+
 .lia-admin .dataTables_wrapper {
     width: 100%;
     min-width: 0;
