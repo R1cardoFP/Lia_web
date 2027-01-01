@@ -526,6 +526,27 @@
     color: #ffffff;
 }
 
+.lia-reserve-timeline li.is-error .lia-reserve-step-marker {
+    border-color: #b42318;
+    background: #b42318;
+    color: #ffffff;
+}
+
+.lia-reserve-timeline li.is-error strong,
+.lia-reserve-timeline li.is-error span:last-child {
+    color: #b42318;
+}
+
+.lia-reserve-timeline li.is-cancelled {
+    opacity: .65;
+}
+
+.lia-reserve-timeline li.is-cancelled .lia-reserve-step-marker {
+    border-color: #d0d0cc;
+    background: #f3f3f1;
+    color: var(--lia-admin-gray);
+}
+
 .lia-reserve-metadata {
     margin: 0 0 1rem;
     display: grid;
