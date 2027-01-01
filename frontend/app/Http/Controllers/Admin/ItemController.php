@@ -251,7 +251,7 @@ class ItemController extends Controller
         $itemName = session('item_nome');
         $quantity = session('quantity');
         if (!$itemData || !$quantity || !$itemName) {
-            return redirect()->route('itens.create')->with('toast_error', 'Por favor, preencha os dados do item primeiro.');
+            return redirect()->route('itens.create')->with('toast_error', 'Preenche os dados do equipamento primeiro.');
         }
         session()->flash('item_data', $itemData);
         session()->flash('item_nome', $itemName);
@@ -281,7 +281,7 @@ class ItemController extends Controller
         ]);
         $item = session('item_data');
         if (!$item) {
-            return redirect()->route('itens.create')->with('toast_error', 'Sessão expirada. Volte a preencher os dados do item.');
+            return redirect()->route('itens.create')->with('toast_error', 'Sessão expirada. Volta a preencher os dados do equipamento.');
         }
         $units = [];
         foreach ($request->lia_codes as $index => $code) {
@@ -295,7 +295,7 @@ class ItemController extends Controller
         try {
             $this->requestNode('POST', 'admin/inventory/items', ['item' => $item, 'units' => $units]);
             session()->forget(['item_data', 'item_nome', 'quantity']);
-            return redirect('admin/item-unities')->with('toast_success', 'Item criado com sucesso!');
+            return redirect('admin/item-unities')->with('toast_success', 'Equipamento criado com sucesso!');
         } catch (NodeApiException $exception) {
             return $this->apiError($exception);
         }
@@ -432,7 +432,7 @@ class ItemController extends Controller
                 'new_units' => $newUnits,
             ]);
             session()->forget('dados_item_edicao');
-            return redirect()->route('itens.index')->with('toast_success', 'Item e unidades gravados com sucesso!');
+            return redirect()->route('itens.index')->with('toast_success', 'Equipamento e unidades gravados com sucesso!');
         } catch (NodeApiException $exception) {
             return $this->apiError($exception);
         }
