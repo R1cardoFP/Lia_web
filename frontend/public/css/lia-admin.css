@@ -823,6 +823,51 @@
         content: none;
     }
 
+    .lia-admin .lia-admin-mobile-table,
+    .lia-admin .lia-admin-mobile-table tbody,
+    .lia-admin .lia-admin-mobile-table tr {
+        display: block;
+        width: 100%;
+    }
+
+    .lia-admin .lia-admin-mobile-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+
+    .lia-admin .lia-admin-mobile-table tr {
+        padding: .75rem .9rem;
+        border-bottom: 1px solid #e5e5e2;
+        background: #ffffff;
+    }
+
+    .lia-admin .lia-admin-mobile-table tr:last-child {
+        border-bottom: 0;
+    }
+
+    .lia-admin .lia-admin-mobile-table td {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: .75rem;
+        padding: .3rem 0 !important;
+        border: 0 !important;
+        text-align: right;
+    }
+
+    .lia-admin .lia-admin-mobile-table td::before {
+        content: attr(data-label);
+        color: var(--lia-admin-gray);
+        font-size: .8rem;
+        font-weight: 600;
+        text-align: left;
+        flex-shrink: 0;
+    }
+
     .lia-reserve-detail .lia-admin-page-heading {
         margin-bottom: .9rem;
     }
