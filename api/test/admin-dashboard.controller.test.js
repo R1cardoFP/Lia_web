@@ -128,3 +128,51 @@ test('a receita do painel ignora reservas pendentes mas mantém-nas nas contagen
     { centro: 'ECGM', material: 'Câmara', total: 4 },
   ]);
 });
+
+test('filtra os gráficos por reservas que se sobrepõem ao período selecionado', async (t) => {
+  const originalQuery = pool.query;
+  const calls = [];
+  pool.query = async (sql, params = []) => {
+    calls.push({ sql, params });
+    if (sql.includes('SUM(total_cost)')) return [[{ total_cost: '0', total_debt: '0' }]];
+    if (sql.includes('COUNT(*) AS total FROM users')) return [[{ total: 1 }]];
+    return [[]];
+  };
+  t.after(() => { pool.query = originalQuery; });
+
+  const response = createResponse();
+  await dashboard({
+    user: { user_type_id: 1 },
+    query: { start_date: '2026-11-01', end_date: '2026-11-30' },
+  }, response);
+
+  assert.equal(response.statusCode, 200);
+  const filteredQueries = calls.filter(({ sql }) => sql.includes('r.start_date <= ? AND r.end_date >= ?'));
+  assert.equal(filteredQueries.length, 2);
+  assert.deepEqual(filteredQueries[0].params, ['2026-11-30', '2026-11-01']);
+  assert.deepEqual(filteredQueries[1].params, [
+    '2026-11-30', '2026-11-01', '2026-11-30', '2026-11-01',
+  ]);
+});
+
+test('rejeita períodos incompletos ou inválidos antes de consultar a base de dados', async (t) => {
+  const originalQuery = pool.query;
+  let queryCount = 0;
+  pool.query = async () => {
+    queryCount += 1;
+    return [[]];
+  };
+  t.after(() => { pool.query = originalQuery; });
+
+  const invalidPeriods = [
+    { start_date: '2026-02-30', end_date: '2026-03-01' },
+    { start_date: '2026-11-30', end_date: '2026-11-01' },
+    { start_date: '2026-11-01' },
+  ];
+  for (const query of invalidPeriods) {
+    const response = createResponse();
+    await dashboard({ user: { user_type_id: 1 }, query }, response);
+    assert.equal(response.statusCode, 422);
+  }
+  assert.equal(queryCount, 0);
+});
