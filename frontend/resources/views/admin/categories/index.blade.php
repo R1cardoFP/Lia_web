@@ -11,7 +11,7 @@
 
     <header class="lia-admin-page-heading lia-admin-categories-heading">
         <h1>Categorias</h1>
-        <a href="{{ route('category.create') }}" class="btn btn-dark">Nova categoria</a>
+        <a href="{{ route('category.create') }}" class="btn lia-btn-principal">Nova categoria</a>
     </header>
 
     <ul class="lia-admin-category-list">
@@ -19,13 +19,13 @@
             <li class="lia-admin-category">
                 <img src="{{ asset(ltrim($category->image, '/')) }}" alt="{{ $category->description }}">
                 <h2>{{ $category->description }}</h2>
-                <div class="lia-admin-category-actions">
-                    <a href="{{ route('category.edit', ['id' => $category->id]) }}">Editar</a>
+                <div class="lia-lista-acoes">
+                    <a href="{{ route('category.edit', ['id' => $category->id]) }}" class="btn lia-btn-editar lia-btn-lista">Editar</a>
                     <form action="{{ route('category.destroy', $category->id) }}" method="POST"
                         onsubmit="return confirm('Eliminar esta categoria?');">
                         @csrf
                         @method('DELETE')
-                        <button type="submit">Eliminar</button>
+                        <button type="submit" class="btn lia-btn-perigo lia-btn-lista">Eliminar</button>
                     </form>
                 </div>
             </li>

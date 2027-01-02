@@ -91,12 +91,12 @@
                                 <label class="sr-only" for="space-equipment-code-{{ $loop->index }}">Código LIA</label>
                                 <input type="text" id="space-equipment-code-{{ $loop->index }}" class="form-control" name="lia_codes[]" placeholder="Código LIA" value="{{ $item->lia_code }}" readonly>
                             </div>
-                            <button type="button" class="btn btn-outline-danger" data-remove-equipment>Remover</button>
+                            <button type="button" class="btn lia-btn-perigo" data-remove-equipment>Remover</button>
                         </li>
                     @endforeach
                 </ul>
                 <p id="lia-admin-space-no-items" class="text-muted" @if($itens->count() > 0) hidden @endif>Ainda não há equipamento adicionado.</p>
-                <button type="button" class="btn btn-outline-dark" data-add-equipment>Adicionar equipamento</button>
+                <button type="button" class="btn lia-btn-editar" data-add-equipment>Adicionar equipamento</button>
                 @if($errors->has('itens.*'))
                     <span class="text-danger d-block mt-2">{{ $errors->first('itens.*') }}</span>
                 @endif
@@ -104,7 +104,7 @@
         </section>
 
         <div class="lia-admin-space-form-actions">
-            <button type="submit" class="btn btn-dark">Guardar</button>
+            <button type="submit" class="btn lia-btn-principal">Guardar</button>
         </div>
     </form>
 </div>

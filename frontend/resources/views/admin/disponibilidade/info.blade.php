@@ -14,12 +14,12 @@
     <header class="lia-admin-page-heading lia-admin-schedule-heading">
         <h1>Horários do técnico</h1>
         <div>
-            <a href="{{ route('disponibilidade.create') }}" class="btn btn-dark">Criar horário</a>
+            <a href="{{ route('disponibilidade.create') }}" class="btn lia-btn-principal">Criar horário</a>
             <form action="{{ route('disponibilidade.destroyAll') }}" method="POST"
                 onsubmit="return confirm('Tem certeza que deseja eliminar todos os horários?');">
                 @csrf
                 @method('DELETE')
-                <button type="submit" class="btn btn-outline-danger">Apagar todos</button>
+                <button type="submit" class="btn lia-btn-perigo">Apagar todos</button>
             </form>
         </div>
     </header>
@@ -55,8 +55,9 @@
                 <span id="schedule-open-status" class="lia-admin-cost-status is-active" hidden>Aberto</span>
                 <p id="schedule-selected-hours"></p>
                 <div class="lia-admin-schedule-selected-actions">
-                    <a id="schedule-edit" href="#" class="btn btn-outline-dark" hidden>Editar</a>
-                    <a id="schedule-delete" href="#" class="btn btn-outline-danger" hidden>Apagar</a>
+                    <a id="schedule-edit" href="#" class="btn lia-btn-editar" hidden>Editar</a>
+                    <a id="schedule-delete" href="#" class="btn lia-btn-perigo"
+                        onclick="return confirm(this.dataset.confirmacao);" hidden>Apagar</a>
                 </div>
             </section>
 
@@ -76,27 +77,30 @@
                     <tr>
                         <th>Data</th>
                         <th>Horas</th>
-                        <th class="no-sort">Apagar</th>
-                        <th class="no-sort">Editar</th>
+                        <th class="no-sort lia-lista-acoes-titulo">Ações</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach ($horarios as $horario)
                         @php
                             $horarioData = $horario->entredatas ?: \Carbon\Carbon::parse($horario->data)->format('d/m/Y');
+                            $confirmacaoApagar = 'Apagar o horário de ' . $horarioData . ' (' . $horario->descricao . ')?';
                         @endphp
                         <tr class="lia-admin-schedule-source"
                             data-id="{{ $horario->id }}"
                             data-date="{{ $horario->data }}"
                             data-range="{{ $horario->entredatas }}"
-                            data-description="{{ $horario->descricao }}">
+                            data-description="{{ $horario->descricao }}"
+                            data-confirmacao="{{ $confirmacaoApagar }}">
                             <td data-label="Data">{{ $horarioData }}</td>
                             <td data-label="Horas">{{ $horario->descricao }}</td>
-                            <td data-label="Apagar">
-                                <a href="{{ route('disponibilidade.destroy', $horario->id) }}" class="btn btn-outline-danger btn-sm">Apagar</a>
-                            </td>
-                            <td data-label="Editar">
-                                <a href="{{ route('disponibilidade.edit', $horario->id) }}" class="btn btn-outline-dark btn-sm">Editar</a>
+                            <td data-label="Ações" class="lia-lista-acoes-celula">
+                                <div class="lia-lista-acoes">
+                                    <a href="{{ route('disponibilidade.edit', $horario->id) }}" class="btn lia-btn-editar lia-btn-lista">Editar</a>
+                                    <a href="{{ route('disponibilidade.destroy', $horario->id) }}" class="btn lia-btn-perigo lia-btn-lista"
+                                        data-confirmacao="{{ $confirmacaoApagar }}"
+                                        onclick="return confirm(this.dataset.confirmacao);">Apagar</a>
+                                </div>
                             </td>
                         </tr>
                     @endforeach
@@ -125,7 +129,8 @@
                 id: row.dataset.id,
                 date: row.dataset.date,
                 range: row.dataset.range,
-                description: row.dataset.description
+                description: row.dataset.description,
+                confirmation: row.dataset.confirmacao
             };
         });
         var eventsByDate = {};
@@ -215,6 +220,7 @@
             selectedHours.textContent = dayEvents[0].description;
             var id = encodeURIComponent(dayEvents[0].id);
             editLink.href = zone.dataset.editUrlTemplate.replace('__ID__', id);
+            deleteLink.dataset.confirmacao = dayEvents[0].confirmation;
             deleteLink.href = zone.dataset.deleteUrlTemplate.replace('__ID__', id);
         }
 
@@ -311,9 +317,6 @@
             var table = $('#disponibilidade').DataTable({
                 order: [],
                 columnDefs: [{ targets: 'no-sort', orderable: false }],
-                language: {
-                    url: '//cdn.datatables.net/plug-ins/1.10.25/i18n/Portuguese.json'
-                },
                 initComplete: function () {
                     var search = document.querySelector('#disponibilidade_filter input');
                     if (search) {

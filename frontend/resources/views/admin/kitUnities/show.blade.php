@@ -43,7 +43,30 @@
             
             
             <div class="mb-4 lia-admin-kit-detail-section lia-admin-kit-unit-info">
-                <h2 class="text-dark font-weight-bold mb-3">Informações da unidade atual</h2>
+                @php
+                    $estadoKit = (int) $unidade->kit_unity_state_id;
+                    // A API põe o kit oculto enquanto tiver algum equipamento que não esteja ativo
+                    $porReativar = $unidade->itemUnities->filter(function ($itemUnity) {
+                        return (int) $itemUnity->item_unity_state_id !== 1;
+                    })->map(function ($itemUnity) {
+                        return (optional($itemUnity->item)->nome ?: 'Equipamento') . ' (' . $itemUnity->lia_code . ')';
+                    })->implode(', ');
+                    $confirmacaoAtivar = $porReativar === ''
+                        ? 'O kit ' . $unidade->lia_code . ' passa a Ativo e volta a ficar visível para reserva. Continuar?'
+                        : 'O kit ' . $unidade->lia_code . ' sai de manutenção, mas fica Oculto, porque tem equipamentos por reativar: ' . $porReativar . '. Continuar?';
+                @endphp
+                <div class="lia-admin-unit-heading mb-3">
+                    <h2 class="text-dark font-weight-bold m-0">Informações da unidade atual</h2>
+                    @if ($estadoKit === 4 || ($estadoKit === 2 && $porReativar === ''))
+                        <button type="button" id="ativar-unidade" class="btn lia-btn-positivo" data-confirmacao="{{ $confirmacaoAtivar }}">{{ $estadoKit === 4 ? 'Tirar de manutenção' : 'Tornar visível' }}</button>
+                    @endif
+                </div>
+                @if ($porReativar !== '' && in_array($estadoKit, [2, 4], true))
+                    <p class="lia-admin-unit-note">
+                        {{ $estadoKit === 4 ? 'Ao sair de manutenção, o kit fica oculto.' : 'O kit está oculto.' }}
+                        Para ficar visível, reativa primeiro: {{ $porReativar }}.
+                    </p>
+                @endif
                 
                 <form id="form-unidade" action="{{ route('kits.updateUnity', $unidade->id) }}" method="POST">
                     @csrf
@@ -88,7 +111,7 @@
 <div class="mb-4 pt-3 lia-admin-kit-components lia-admin-kit-detail-section">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="text-dark font-weight-bold m-0">Equipamentos incluídos no kit</h2>
-        <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#modalGerarItens">
+        <button type="button" class="btn lia-btn-editar" data-toggle="modal" data-target="#modalGerarItens">
             Gerir equipamentos
         </button>
     </div>
@@ -110,7 +133,7 @@
     <tr>
         <td data-label="Equipamento"><strong>{{ $itemUnity->item->nome }}</strong></td>
         <td data-label="Modelo">{{ $itemUnity->item->model ?? 'N/A' }}</td>
-        <td data-label="Preço / dia">{{ number_format($itemUnity->item->price_day ?? 0, 2, ',', '.') }} €</td>
+        <td class="lia-valor" data-label="Preço / dia">{{ number_format($itemUnity->item->price_day ?? 0, 2, ',', '.') }} €</td>
         <td data-label="Código LIA">{{ $itemUnity->lia_code }}</td> 
         <td data-label="Estado">
             <span class="badge 
@@ -118,7 +141,7 @@
                 @elseif($itemUnity->item_unity_state_id == 2) badge-secondary 
                 @elseif($itemUnity->item_unity_state_id == 4) badge-warning 
                 @else badge-danger @endif">
-                {{ $itemUnity->itemUnityState->description ?? 'Estado ' . $itemUnity->item_unity_state_id }}
+                {{ (int) $itemUnity->item_unity_state_id === 4 ? 'Em manutenção' : ($itemUnity->itemUnityState->description ?? 'Estado ' . $itemUnity->item_unity_state_id) }}
             </span>
 
             
@@ -144,7 +167,7 @@
             <div class="mb-4 pt-3 lia-admin-kit-detail-section">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h2 class="text-dark font-weight-bold m-0">Informações do kit</h2>
-                    <a href="{{ route('kits.edit', $kit->id) }}" class="btn btn-primary">Editar kit</a>
+                    <a href="{{ route('kits.edit', $kit->id) }}" class="btn lia-btn-editar">Editar kit</a>
                 </div>
                 
                 <ul class="list-group shadow-sm">
@@ -183,7 +206,7 @@
                                         @elseif($u->kit_unity_state_id == 3)
                                             <span class="badge badge-danger">Anulado</span>
                                         @elseif($u->kit_unity_state_id == 4)
-                                            <span class="badge badge-warning">Manutenção</span>
+                                            <span class="badge badge-warning">Em manutenção</span>
                                         @endif
 
                                         @php $reservaAtual = $u->reservaAtiva(); @endphp
@@ -215,7 +238,7 @@
                     <form action="{{ route('kitUnity.destroy', $unidade->id) }}" method="POST" class="form-inline" onsubmit="return confirm('Tem a certeza que deseja anular esta unidade de kit? Os equipamentos associados serão libertados.');">
                         @csrf
                         @method('DELETE')
-                        <button class="btn btn-danger">Anular unidade</button>
+                        <button class="btn lia-btn-perigo">Anular unidade</button>
                     </form>
                 </div>
             </div>
@@ -276,7 +299,7 @@
                                     @if($itemUnity->item_unity_state_id == 2)
                                           <span class="ml-2" style="color: red; font-size: 0.8rem; font-weight: bold;">Oculto</span>
                                     @elseif($itemUnity->item_unity_state_id == 4)
-                                          <span class="ml-2 text-warning" style="font-size: 0.8rem; font-weight: bold;">Manutenção</span>
+                                          <span class="ml-2 text-warning" style="font-size: 0.8rem; font-weight: bold;">Em manutenção</span>
                                     @endif
                                 </span>
                             </div>
@@ -298,7 +321,7 @@
                                         @if($itemLivre->item_unity_state_id == 2)
                                             <span class="ml-2" style="color: red; font-size: 0.8rem; font-weight: bold;">Oculto</span>
                                         @elseif($itemLivre->item_unity_state_id == 4)
-                                            <span class="ml-2 text-warning" style="font-size: 0.8rem; font-weight: bold;">Manutenção</span>
+                                            <span class="ml-2 text-warning" style="font-size: 0.8rem; font-weight: bold;">Em manutenção</span>
                                         @endif
                                     </span>
                                 </div>
@@ -310,8 +333,8 @@
                 </div>
 
                 <div class="modal-footer bg-light">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Fechar</button>
-                    <button type="submit" class="btn btn-primary">Guardar alterações</button>
+                    <button type="button" class="btn lia-btn-neutro" data-dismiss="modal">Fechar</button>
+                    <button type="submit" class="btn lia-btn-principal">Guardar alterações</button>
                 </div>
             </form>
         </div>
@@ -341,6 +364,13 @@
         $('#kit_unity_state_id').on('change', function() {
             $('#modal_kit_state_id').val($(this).val());
             $('#form-unidade').submit();
+        });
+
+        // Muda o Estado e deixa o campo guardar sozinho, como se fosse escolhido à mão
+        $('#ativar-unidade').on('click', function() {
+            if (confirm(this.dataset.confirmacao)) {
+                $('#kit_unity_state_id').val('1').trigger('change');
+            }
         });
 
         // Auto-save do LIA Code ao clicar fora

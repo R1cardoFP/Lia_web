@@ -48,6 +48,7 @@
 @stop
 
 @section('adminlte_js')
+    <script src="{{ asset('js/lia-admin-tabelas.js') }}"></script>
     @stack('js')
     @yield('js')
 @stop

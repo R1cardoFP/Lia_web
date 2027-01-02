@@ -31,8 +31,8 @@
         </fieldset>
 
         <div class="lia-admin-user-permissions-actions">
-            <button type="submit" class="btn btn-dark">Guardar</button>
-            <a href="{{ route('user.show', $user->id) }}" class="btn btn-outline-dark">Cancelar</a>
+            <button type="submit" class="btn lia-btn-principal">Guardar</button>
+            <a href="{{ route('user.show', $user->id) }}" class="btn lia-btn-neutro">Cancelar</a>
         </div>
     </form>
 </main>

@@ -135,6 +135,11 @@ class KitsController extends Controller
         return $this->listing($request, 2, 'admin.kitunities.ocultos', 'Nenhuma unidade oculta encontrada.');
     }
 
+    public function manutencao(Request $request)
+    {
+        return $this->listing($request, 4, 'admin.kitUnities.manutencao', 'Nenhuma unidade em manutenção encontrada.');
+    }
+
     public function show($id)
     {
         if (!$this->allowed()) {

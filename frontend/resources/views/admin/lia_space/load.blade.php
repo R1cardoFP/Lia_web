@@ -56,7 +56,7 @@
                     </div>
                 </div>
                 <div class="lia-admin-space-form-actions">
-                    <button type="button" class="btn btn-dark" onclick="confirmReservation()">Guardar</button>
+                    <button type="button" class="btn lia-btn-principal" onclick="confirmReservation()">Guardar</button>
                 </div>
             </div>
         </section>

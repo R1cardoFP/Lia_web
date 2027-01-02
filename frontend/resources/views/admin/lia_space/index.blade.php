@@ -18,7 +18,7 @@
     </ol>
     <header class="lia-admin-equipment-heading lia-admin-space-heading">
         <h1>Espaço LIA</h1>
-        <a href="{{ route('space.reservas') }}" class="btn btn-outline-dark">Reservas de postos</a>
+        <a href="{{ route('space.reservas') }}" class="btn lia-btn-neutro">Reservas de postos</a>
     </header>
 
     <div class="lia-admin-space-layout">
@@ -47,7 +47,7 @@
             </div>
             <p class="lia-admin-space-help">Arrasta para rodar a sala. Clica num posto ou no respetivo número para ver os detalhes.</p>
             <p id="lia-space-map-error" class="lia-admin-space-error" role="status" hidden></p>
-            <button type="button" id="lia-space-retry" class="btn btn-outline-dark" hidden>Tentar novamente</button>
+            <button type="button" id="lia-space-retry" class="btn lia-btn-neutro" hidden>Tentar novamente</button>
         </section>
 
         <aside class="lia-admin-space-panel" aria-live="polite" aria-label="Detalhes do posto">
@@ -85,10 +85,10 @@
                 </details>
 
                 <div class="lia-admin-space-actions">
-                    <a id="lia-space-assignment" class="btn btn-dark lia-admin-space-assignment" href="#"></a>
+                    <a id="lia-space-assignment" class="btn lia-btn-principal lia-admin-space-assignment" href="#"></a>
                     <div>
-                        <a id="lia-space-edit" class="btn btn-outline-dark" href="#">Editar posto</a>
-                        <button type="button" id="lia-space-delete" class="btn btn-outline-danger">Apagar</button>
+                        <a id="lia-space-edit" class="btn lia-btn-editar" href="#">Editar posto</a>
+                        <button type="button" id="lia-space-delete" class="btn lia-btn-perigo">Apagar</button>
                     </div>
                 </div>
             </section>
@@ -99,7 +99,7 @@
                     <span class="lia-admin-space-status is-inactive">Inativo</span>
                 </header>
                 <p>Este posto não está em utilização.</p>
-                <a id="lia-space-create" class="btn btn-dark" href="#">Criar posto</a>
+                <a id="lia-space-create" class="btn lia-btn-principal" href="#">Criar posto</a>
             </section>
 
             <p id="lia-space-details-error" class="lia-admin-space-error" role="alert" hidden></p>
@@ -268,6 +268,8 @@
                 ? endpoint(zone.dataset.assignmentEditUrlTemplate, postCode)
                 : endpoint(zone.dataset.assignUrlTemplate, postCode);
             assignment.textContent = currentReservation ? 'Editar atribuição' : 'Atribuir posto';
+            assignment.classList.toggle('lia-btn-editar', Boolean(currentReservation));
+            assignment.classList.toggle('lia-btn-principal', !currentReservation);
             document.getElementById('lia-space-edit').href = endpoint(zone.dataset.editUrlTemplate, postCode);
             active.hidden = false;
         }
@@ -407,7 +409,7 @@
                 showCancelButton: true,
                 confirmButtonText: 'Apagar posto',
                 cancelButtonText: 'Cancelar',
-                confirmButtonColor: '#a3231a'
+                customClass: { confirmButton: 'lia-btn-perigo' }
             }).then(function (result) {
                 if (!result.value) {
                     return;

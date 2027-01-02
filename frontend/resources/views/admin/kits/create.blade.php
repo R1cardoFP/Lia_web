@@ -69,7 +69,7 @@
             </section>
 
             <div class="lia-admin-kit-form-actions">
-                <button type="submit" class="btn btn-primary">Seguinte</button>
+                <button type="submit" class="btn lia-btn-principal">Seguinte</button>
             </div>
         </form>
     </div>

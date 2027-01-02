@@ -32,7 +32,7 @@
             <span class="lia-admin-cost-status {{ $centroAtivo ? 'is-active' : 'is-inactive' }}">
                 {{ $centroAtivo ? 'Ativo' : 'Inativo' }}
             </span>
-            <a href="{{ route('centro.edit', $centro->id) }}" class="btn btn-outline-dark">Editar centro</a>
+            <a href="{{ route('centro.edit', $centro->id) }}" class="btn lia-btn-editar">Editar centro</a>
         </div>
     </header>
 
@@ -89,7 +89,7 @@
                     <input type="date" id="data_fim" name="data_fim" class="form-control"
                         value="{{ old('data_fim') }}" required>
                 </div>
-                <button type="submit" class="btn btn-dark">Exportar PDF</button>
+                <button type="submit" class="btn lia-btn-principal">Exportar PDF</button>
             </form>
         </article>
     </section>
@@ -106,7 +106,7 @@
                         <th>Fim</th>
                         <th>Estado</th>
                         <th>Pagamento</th>
-                        <th class="no-sort">Ação</th>
+                        <th class="no-sort lia-lista-acoes-titulo">Ação</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -114,10 +114,10 @@
                         <tr>
                             <td data-label="Requisitante">{{ $reserve->user->name ?? '—' }}</td>
                             <td data-label="Motivo">{{ $reserve->description }}</td>
-                            <td data-label="Início" data-order="{{ $reserve->start_date }}">
+                            <td data-label="Início" data-order="{{ \Carbon\Carbon::parse($reserve->start_date)->format('Y-m-d') }}">
                                 {{ \Carbon\Carbon::parse($reserve->start_date)->format('d/m/Y') }}
                             </td>
-                            <td data-label="Fim" data-order="{{ $reserve->end_date }}">
+                            <td data-label="Fim" data-order="{{ \Carbon\Carbon::parse($reserve->end_date)->format('Y-m-d') }}">
                                 {{ \Carbon\Carbon::parse($reserve->end_date)->format('d/m/Y') }}
                             </td>
                             <td data-label="Estado">
@@ -134,8 +134,8 @@
                                     <span class="lia-admin-cost-payment is-due">Por pagar</span>
                                 @endif
                             </td>
-                            <td data-label="Ação">
-                                <a href="{{ route('reserves.show', $reserve->id) }}" class="btn btn-outline-dark btn-sm">Ver</a>
+                            <td data-label="Ação" class="lia-lista-acoes-celula">
+                                <a href="{{ route('reserves.show', $reserve->id) }}" class="btn lia-btn-neutro lia-btn-lista">Ver</a>
                             </td>
                         </tr>
                     @endforeach
@@ -151,10 +151,7 @@
     jQuery(function ($) {
         $('#reservas-centro').DataTable({
             order: [],
-            columnDefs: [{ targets: 'no-sort', orderable: false }],
-            language: {
-                url: '//cdn.datatables.net/plug-ins/1.10.25/i18n/Portuguese.json'
-            }
+            columnDefs: [{ targets: 'no-sort', orderable: false }]
         });
     });
 </script>

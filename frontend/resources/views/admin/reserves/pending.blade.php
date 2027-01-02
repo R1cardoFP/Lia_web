@@ -26,7 +26,7 @@
                     <th>Fim</th>
                     <th>Cíclica</th>
                     <th>Estado da reserva</th>
-                    <th class="no-sort"></th>
+                    <th class="no-sort lia-lista-acoes-titulo"></th>
                 </tr>
             </thead>
             <tbody>
@@ -34,13 +34,13 @@
                     <tr>
                         <td data-label="Reservante">{{ $reserve->user->name }}</td>
                         <td data-label="Descrição">{{ $reserve->description }}</td>
-                        <td data-label="Realizada em">{{ \Carbon\Carbon::parse($reserve->created_at)->format('Y/m/d H:i') }}</td>
-                        <td data-label="Início">{{ \Carbon\Carbon::parse($reserve->start_date)->format('d/m/Y') }}</td>
-                        <td data-label="Fim">{{ \Carbon\Carbon::parse($reserve->end_date)->format('d/m/Y') }}</td>
+                        <td data-label="Realizada em" data-order="{{ \Carbon\Carbon::parse($reserve->created_at)->format('Y-m-d H:i') }}">{{ \Carbon\Carbon::parse($reserve->created_at)->format('d/m/Y H:i') }}</td>
+                        <td data-label="Início" data-order="{{ \Carbon\Carbon::parse($reserve->start_date)->format('Y-m-d') }}">{{ \Carbon\Carbon::parse($reserve->start_date)->format('d/m/Y') }}</td>
+                        <td data-label="Fim" data-order="{{ \Carbon\Carbon::parse($reserve->end_date)->format('Y-m-d') }}">{{ \Carbon\Carbon::parse($reserve->end_date)->format('d/m/Y') }}</td>
                         <td data-label="Cíclica">{{ $reserve->ciclica->dia_semana ?? '—' }}</td>
                         <td data-label="Estado">{{ $reserve->reserveState->description }}</td>
-                        <td data-label="Ação">
-                            <a href="{{ route('reserves.show', $reserve->id) }}" class="btn btn-primary">Ver reserva</a>
+                        <td data-label="Ação" class="lia-lista-acoes-celula">
+                            <a href="{{ route('reserves.show', $reserve->id) }}" class="btn lia-btn-neutro lia-btn-lista">Ver reserva</a>
                         </td>
                     </tr>
                 @endforeach
@@ -56,10 +56,7 @@
             var table = 
             $('#reserves').DataTable({
                 "order": [[ 2, "desc" ]], // ADICIONAR ESTA LINHA PARA ORDENAR
-                "columnDefs": [{ targets: 'no-sort', orderable: false }],
-                "language": {
-                    "url": "//cdn.datatables.net/plug-ins/1.10.25/i18n/Portuguese.json" 
-                }
+                "columnDefs": [{ targets: 'no-sort', orderable: false }]
             });
         })
     </script>

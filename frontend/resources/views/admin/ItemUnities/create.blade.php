@@ -77,8 +77,8 @@
         @endfor
 
         <div class="lia-admin-equipment-actions">
-            <button type="button" onclick="window.history.back();" class="btn btn-outline-dark">Voltar</button>
-            <button type="submit" class="btn btn-primary">Criar equipamento</button>
+            <button type="button" onclick="window.history.back();" class="btn lia-btn-neutro">Voltar</button>
+            <button type="submit" class="btn lia-btn-principal">Criar equipamento</button>
         </div>
     </form>
 </div>

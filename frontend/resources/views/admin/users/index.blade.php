@@ -21,7 +21,7 @@
                     <th>Email</th>
                     <th>Número</th>
                     <th>Tipo</th>
-                    <th class="no-sort">Ação</th>
+                    <th class="no-sort lia-lista-acoes-titulo">Ação</th>
                 </tr>
             </thead>
             <tbody>
@@ -41,8 +41,8 @@
                                 Outro
                             @endif
                         </td>
-                        <td data-label="Ação">
-                            <a href="{{ route('user.show', $user->id) }}" class="btn btn-outline-dark btn-sm">Ver</a>
+                        <td data-label="Ação" class="lia-lista-acoes-celula">
+                            <a href="{{ route('user.show', $user->id) }}" class="btn lia-btn-neutro lia-btn-lista">Ver</a>
                         </td>
                     </tr>
                 @endforeach
@@ -58,9 +58,6 @@
         $('#users').DataTable({
             order: [],
             columnDefs: [{ targets: 'no-sort', orderable: false }],
-            language: {
-                url: '//cdn.datatables.net/plug-ins/1.10.25/i18n/Portuguese.json'
-            },
             initComplete: function () {
                 var search = document.querySelector('#users_filter input');
                 if (search) {

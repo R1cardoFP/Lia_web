@@ -214,7 +214,7 @@
                         @if (in_array($reserve->reserveState->id, [2, 4, 5, 6, 7, 8, 9]))
                         <li class="list-group-item d-flex justify-content-start align-items-center">
                             <b>Requisição(PDF): </b>
-                            <a href="{{ route('pdf-download', $reserve->id) }}" class="btn btn-sm btn-outline-danger ml-2">
+                            <a href="{{ route('pdf-download', $reserve->id) }}" class="btn btn-sm lia-btn-principal ml-2">
                                 <i class="fas fa-file-pdf"></i> Download
                             </a>
                         </li>
@@ -267,11 +267,11 @@
             <div class="lia-reserve-primary-actions">
                 <form action="{{ route('reserve.autorize', $reserve->id) }}" method="post">
                     @csrf
-                    <button type="submit" class="btn btn-success">Autorizar</button>
+                    <button type="submit" class="btn lia-btn-positivo">Autorizar</button>
                 </form>
                 <form action="{{ route('reserve.decline', $reserve->id) }}" method="post">
                     @csrf
-                    <button type="submit" class="btn btn-danger">Recusar</button>
+                    <button type="submit" class="btn lia-btn-perigo">Recusar</button>
                 </form>
             </div>
             @endif
@@ -281,7 +281,7 @@
             <div class="mt-3 mb-3">
                 <form action="{{ route('reserve.pay', $reserve->id) }}" method="post">
                     @csrf
-                    <button type="submit" class="btn btn-warning font-weight-bold" onclick="return confirm('Confirmar pagamento desta reserva?')">
+                    <button type="submit" class="btn lia-btn-positivo font-weight-bold" onclick="return confirm('Confirmar pagamento desta reserva?')">
                         Marcar como Paga <i class="fas fa-euro-sign"></i>
                     </button>
                 </form>
@@ -294,7 +294,7 @@
                 <form action="{{ route('reserve.admincancel', $reserve->id) }}" method="post"
                       onsubmit="return confirm('Tem a certeza que quer cancelar esta reserva? As unidades atribuídas voltam a ficar disponíveis.');">
                     @csrf
-                    <button type="submit" class="btn btn-danger">
+                    <button type="submit" class="btn lia-btn-perigo">
                         <i class="fas fa-ban"></i> Cancelar Reserva
                     </button>
                 </form>
@@ -394,7 +394,7 @@
 
             </div>
             
-            <button type="submit" class="btn btn-success btn-lg mt-3">
+            <button type="submit" class="btn lia-btn-positivo btn-lg mt-3">
                 <i class="fas fa-truck"></i> Confirmar Entrega
             </button>
         </form>
@@ -407,12 +407,12 @@
             <div class="d-flex mb-3">
                 <form action="{{ route('reserve.receive', $reserve->id) }}" method="post" class="mr-2">
                     @csrf
-                    <button type="submit" class="btn btn-success" onclick="return confirm('Confirmas que o material veio todo e sem danos? A reserva fica concluída.')">
+                    <button type="submit" class="btn lia-btn-positivo" onclick="return confirm('Confirmas que o material veio todo e sem danos? A reserva fica concluída.')">
                         <i class="fas fa-check"></i> Receber e finalizar
                     </button>
                 </form>
-                <button type="button" class="btn btn-danger" data-toggle="modal" data-target="#modalProblema">
-                    <i class="fas fa-exclamation-triangle"></i> Receber c/ Problemas
+                <button type="button" class="btn lia-btn-perigo" data-toggle="modal" data-target="#modalProblema">
+                    <i class="fas fa-exclamation-triangle"></i> Receber com danos
                 </button>
             </div>
 
@@ -421,7 +421,7 @@
                     <div class="modal-content border-danger">
                         <div class="modal-header bg-danger text-white">
                             <h5 class="modal-title" id="modalProblemaLabel">
-                                <i class="fas fa-exclamation-triangle"></i> Registar Anomalia
+                                <i class="fas fa-exclamation-triangle"></i> Receber com danos
                             </h5>
                             <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
                                 <span aria-hidden="true">&times;</span>
@@ -478,8 +478,8 @@
                                 </div>
                             </div>
                             <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-                                <button type="submit" class="btn btn-danger">Confirmar Receção c/ Problema</button>
+                                <button type="button" class="btn lia-btn-neutro" data-dismiss="modal">Cancelar</button>
+                                <button type="submit" class="btn lia-btn-perigo">Confirmar receção com danos</button>
                             </div>
                         </form>
                     </div>
@@ -492,7 +492,7 @@
             <div class="mt-3">
                 <form action="{{ route('reserve.finalize', $reserve->id) }}" method="post">
                     @csrf
-                    <button type="submit" class="btn btn-success">Finalizar Reserva</button>
+                    <button type="submit" class="btn lia-btn-positivo">Finalizar Reserva</button>
                 </form>
             </div>
             @endif

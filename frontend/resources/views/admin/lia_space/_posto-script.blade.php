@@ -48,7 +48,7 @@
 
             var remove = document.createElement('button');
             remove.type = 'button';
-            remove.className = 'btn btn-outline-danger';
+            remove.className = 'btn lia-btn-perigo';
             remove.setAttribute('data-remove-equipment', '');
             remove.textContent = 'Remover';
 

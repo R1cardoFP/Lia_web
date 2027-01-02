@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Exceptions\NodeApiException;
 use Carbon\Carbon;
-use RuntimeException;
 
 /**
  * Reservas de quem tem a sessão iniciada, prontas a mostrar nas páginas.
@@ -76,7 +75,7 @@ class ReservaUtilizador
     public static function uma($id)
     {
         // O histórico vem primeiro porque é ele que passa as reservas a "Em Atraso".
-        // Também traz a data do pedido, o centro de custos e as datas reais, que não vêm no detalhe
+        // Também traz a data do pedido e as datas reais, que não vêm no detalhe
         try {
             $extra = collect(self::historico())->firstWhere('id', (int) $id) ?: [];
         } catch (NodeApiException $exception) {
@@ -95,7 +94,7 @@ class ReservaUtilizador
         }
 
         $reserva = self::montar(array_merge($extra, $data), $linhas);
-        $reserva->centro = self::nomeDoCentro($extra['cost_center_id'] ?? null);
+        $reserva->centro = $data['cost_center']['name'] ?? null;
 
         return $reserva;
     }
@@ -202,21 +201,6 @@ class ReservaUtilizador
         $ultimo = array_pop($nomes);
 
         return $nomes ? implode(', ', $nomes) . ' e ' . $ultimo : (string) $ultimo;
-    }
-
-    private static function nomeDoCentro($id)
-    {
-        if (!$id) {
-            return null;
-        }
-        try {
-            $response = app(NodeApiClient::class)->getAsUser('centros-custo');
-        } catch (RuntimeException $exception) {
-            return null;
-        }
-
-        // A API só devolve os centros ativos
-        return collect($response['data'] ?? [])->firstWhere('id', (int) $id)['name'] ?? null;
     }
 
     /**
