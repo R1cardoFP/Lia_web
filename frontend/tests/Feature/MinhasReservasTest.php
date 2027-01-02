@@ -81,6 +81,7 @@ class MinhasReservasTest extends TestCase
         ]]]);
         $this->client->shouldReceive('getAsUser')->with('reservas/321')->andReturn(['data' => $base + [
             'estado' => $descricao,
+            'cost_center' => ['id' => 2, 'name' => 'ECGM'],
             'itens' => [
                 ['id' => 1, 'nome' => 'Canon', 'image' => null, 'quantidade' => 1, 'price_day' => '12.00'],
                 ['id' => 2, 'nome' => 'Unidade de flash', 'image' => null, 'quantidade' => 2, 'price_day' => '4.99'],
@@ -259,6 +260,22 @@ class MinhasReservasTest extends TestCase
             [10, 'Cancelada', [], ['feito', 'erro', 'anulado', 'anulado']],
             'cancelada depois da entrega' => [10, 'Cancelada', $entregue, ['feito', 'feito', 'feito', 'erro']],
         ];
+    }
+
+    public function test_reserva_antiga_mostra_o_centro_que_ja_nao_esta_na_lista()
+    {
+        // O nome vem com a reserva: a lista de centros nem chega a ser pedida
+        $this->client->shouldNotReceive('getAsUser')->with('centros-custo');
+        $linha = ['id' => 321, 'reserve_state_id' => 5, 'description' => 'Antiga', 'start_date' => '2026-01-05', 'end_date' => '2026-01-06'];
+        $this->client->shouldReceive('getAsUser')->with('reservas/historico')->andReturn(['data' => [$linha + ['cost_center_id' => 9]]]);
+        $this->client->shouldReceive('getAsUser')->with('reservas/321')->andReturn(['data' => $linha + [
+            'estado' => 'Concluída',
+            'cost_center' => ['id' => 9, 'name' => 'Centro desativado'],
+            'itens' => [],
+            'kits' => [],
+        ]]);
+
+        $this->get(route('perfil.reserve', 321))->assertOk()->assertSee('Centro desativado');
     }
 
     public function test_reserva_de_outra_pessoa_da_pagina_nao_encontrada()

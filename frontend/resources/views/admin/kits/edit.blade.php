@@ -62,7 +62,7 @@
             </section>
 
             <div class="lia-admin-kit-form-actions">
-                <button type="submit" class="btn btn-primary">Atualizar kit</button>
+                <button type="submit" class="btn lia-btn-principal">Atualizar kit</button>
             </div>
         </form>
     </div>

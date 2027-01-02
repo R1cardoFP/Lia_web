@@ -49,7 +49,7 @@
                     <div class="lia-admin-kit-selector-heading">
                         <label class="m-0">Equipamentos integrados nesta unidade</label>
                         {{-- Botão elegante para disparar o Modal --}}
-                        <button type="button" class="btn btn-sm btn-outline-primary open-selector-btn" data-unit="{{ $i }}">
+                        <button type="button" class="btn btn-sm lia-btn-editar open-selector-btn" data-unit="{{ $i }}">
                             <i class="fas fa-plus" aria-hidden="true"></i> Associar equipamentos
                         </button>
                     </div>
@@ -81,7 +81,7 @@
                                                 <span class="badge badge-warning ml-2 text-dark">Manutenção</span>
                                             @endif
                                         </span>
-                                        <button type="button" class="btn btn-outline-danger btn-sm remove-item-btn" data-id="{{ $itemRecuperado->id }}" data-unit="{{ $i }}" aria-label="Remover equipamento {{ $itemRecuperado->lia_code }}">Remover</button>
+                                        <button type="button" class="btn lia-btn-perigo btn-sm remove-item-btn" data-id="{{ $itemRecuperado->id }}" data-unit="{{ $i }}" aria-label="Remover equipamento {{ $itemRecuperado->lia_code }}">Remover</button>
                                     </div>
                                 @endif
                             @endforeach
@@ -105,8 +105,8 @@
 
         
          <div class="lia-admin-kit-form-actions">
-            <button type="button" onclick="window.history.back();" class="btn btn-secondary">Voltar</button>
-            <button type="submit" class="btn btn-primary">Criar kit</button>
+            <button type="button" onclick="window.history.back();" class="btn lia-btn-neutro">Voltar</button>
+            <button type="submit" class="btn lia-btn-principal">Criar kit</button>
         </div>
     </form>
 </div>
@@ -147,7 +147,7 @@
                                         <span class="badge badge-warning ml-2">Manutenção</span>
                                     @endif
                                 </span>
-                                <button type="button" class="btn btn-primary btn-sm modal-add-btn" 
+                                <button type="button" class="btn lia-btn-editar btn-sm modal-add-btn" 
                                         data-id="{{ $item->id }}" 
                                         data-nome="{{ $item->item->nome ?? 'Sem Nome' }}" 
                                         data-code="{{ $item->lia_code }}"
@@ -160,7 +160,7 @@
                 </div>
             </div>
             <div class="modal-footer bg-white">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Concluir</button>
+                <button type="button" class="btn lia-btn-neutro" data-dismiss="modal">Concluir</button>
             </div>
         </div>
     </div>
@@ -178,7 +178,7 @@
                 <p style="color:gray;" class="small mt-2 mb-0">Clique em "Ok" para prosseguir.</p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Ok</button>
+                <button type="button" class="btn lia-btn-neutro btn-sm" data-dismiss="modal">Ok</button>
             </div>
         </div>
     </div>
@@ -267,7 +267,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const removeButton = document.createElement('button');
         removeButton.type = 'button';
-        removeButton.className = 'btn btn-outline-danger btn-sm remove-item-btn';
+        removeButton.className = 'btn lia-btn-perigo btn-sm remove-item-btn';
         removeButton.dataset.id = itemId;
         removeButton.dataset.unit = activeUnitId;
         removeButton.textContent = 'Remover';

@@ -77,6 +77,8 @@ Route::middleware('auth')->group(function () {
 
         Route::prefix('kit-unities')->group(function () {
             Route::get('/ocultos', [KitsController::class, 'ocultos'])->name('kits.indexocultos');
+            // Antes de /{id}, para não ser lida como uma unidade
+            Route::get('/manutencao', [KitsController::class, 'manutencao'])->name('kits.manutencao');
              Route::put('/update/{id}', [KitsController::class, 'updateUnity'])->name('kits.updateUnity');
             Route::get('/{id}', [KitsController::class, 'show'])->name('kits.show');
             Route::delete('/{id}', [KitsController::class, 'destroy'])->name('kitUnity.destroy');

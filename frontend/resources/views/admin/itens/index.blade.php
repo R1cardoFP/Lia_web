@@ -17,7 +17,7 @@
                     <h1 class="card-title">{{$item->nome}}</h1>
                     <p class="card-text">{{$item->ipvc_ref}}</p>
                     <p class="card-text card-text-preco">{{number_format($item->price_day, 2, ',', '.')}} € / dia</p>
-                    <a class="btn btn-primary mx-auto" style="width: 140px;" href="{{ route('itens.show', ['id' => $item->id])}}">VER DETALHES</a>
+                    <a class="btn lia-btn-neutro mx-auto" style="width: 140px;" href="{{ route('itens.show', ['id' => $item->id])}}">VER DETALHES</a>
                 </div>
             </div>
         </div>

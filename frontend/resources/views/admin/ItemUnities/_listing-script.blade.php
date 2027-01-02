@@ -42,9 +42,9 @@
             var badgeClass = stateId === 1
                 ? 'badge badge-success'
                 : (stateId === 2 ? 'badge badge-secondary' : 'badge badge-warning');
-            appendText(row, 'span', badgeClass, unit.stateDescription || stateLabel);
+            appendText(row, 'span', badgeClass, stateId === 4 ? stateLabel : (unit.stateDescription || stateLabel));
 
-            var link = appendText(row, 'a', '', 'Ver unidade');
+            var link = appendText(row, 'a', 'btn lia-btn-neutro lia-btn-lista', list.dataset.unitLinkText);
             link.href = unitUrlTemplate.replace('__UNIT_ID__', encodeURIComponent(String(unit.id)));
             return row;
         }

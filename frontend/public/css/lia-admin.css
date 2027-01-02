@@ -12,6 +12,8 @@
     --lia-admin-line: #c9c9c5;
     --lia-admin-bg: #f5f5f3;
     --lia-admin-error: #a3231a;
+    --lia-admin-blue: #1f4e79;
+    --lia-admin-green: #18794e;
     --lia-admin-focus: #00a485;
     font-family: Archivo, Arial, sans-serif;
     color: var(--lia-admin-black);
@@ -94,7 +96,14 @@
     padding: 1rem 1.5rem 2rem;
 }
 
-.lia-admin .main-sidebar {
+/* Fixo e com a altura do ecrã. O "body" é preciso para ganhar à regra do AdminLTE, que o estica com a página */
+body.lia-admin .main-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     background: var(--lia-admin-black);
@@ -126,10 +135,18 @@
     flex: 1 1 auto;
     overflow-x: hidden;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #666666 transparent;
 }
 
 .lia-admin .sidebar nav {
     padding: .75rem .6rem 1rem;
+}
+
+/* O AdminLTE dá às opções uma largura fixa, que passa para baixo da barra de scroll */
+.lia-admin .main-sidebar .nav-sidebar .nav-link {
+    width: 100%;
 }
 
 .lia-admin .nav-sidebar .nav-link {
@@ -149,7 +166,10 @@
     color: #ffffff;
 }
 
-.lia-admin .nav-sidebar .nav-link.active {
+/* O "li > a" é preciso para ganhar ao azul do AdminLTE */
+.lia-admin .nav-sidebar .nav-link.active,
+.lia-admin .main-sidebar .nav-sidebar > .nav-item > .nav-link.active,
+.lia-admin .main-sidebar .nav-treeview > .nav-item > .nav-link.active {
     background: #ffffff;
     color: var(--lia-admin-black);
     box-shadow: none;
@@ -276,6 +296,154 @@
 .lia-admin .btn-danger {
     border-color: var(--lia-admin-error);
     background: var(--lia-admin-error);
+}
+
+/* Cores dos botões: preto na ação principal, azul para editar e gerir, verde nas ações positivas,
+   vermelho nas que apagam, anulam ou recusam, e branco para ver, voltar e fechar */
+.lia-admin .lia-btn-principal {
+    border-color: var(--lia-admin-black);
+    background: var(--lia-admin-black);
+    color: #ffffff;
+}
+
+.lia-admin .lia-btn-editar {
+    border-color: var(--lia-admin-blue);
+    background: var(--lia-admin-blue);
+    color: #ffffff;
+}
+
+.lia-admin .lia-btn-positivo {
+    border-color: var(--lia-admin-green);
+    background: var(--lia-admin-green);
+    color: #ffffff;
+}
+
+.lia-admin .lia-btn-perigo {
+    border-color: var(--lia-admin-error);
+    background: var(--lia-admin-error);
+    color: #ffffff;
+}
+
+.lia-admin .lia-btn-neutro {
+    border-color: var(--lia-admin-black);
+    background: #ffffff;
+    color: var(--lia-admin-black);
+}
+
+.lia-admin .lia-btn-principal:hover {
+    border-color: #333333;
+    background: #333333;
+    color: #ffffff;
+}
+
+.lia-admin .lia-btn-editar:hover {
+    border-color: #163a5a;
+    background: #163a5a;
+    color: #ffffff;
+}
+
+.lia-admin .lia-btn-positivo:hover {
+    border-color: #115a39;
+    background: #115a39;
+    color: #ffffff;
+}
+
+.lia-admin .lia-btn-perigo:hover {
+    border-color: #7d1a13;
+    background: #7d1a13;
+    color: #ffffff;
+}
+
+.lia-admin .lia-btn-neutro:hover {
+    background: #e5e5e2;
+    color: var(--lia-admin-black);
+}
+
+/* Botões pequenos das listas. A cor vem das classes acima */
+.lia-admin .lia-btn-lista {
+    width: auto;
+    min-width: 0;
+    min-height: 32px;
+    padding: .2rem .65rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .85rem;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.lia-admin .lia-lista-acoes {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .4rem;
+}
+
+.lia-admin .lia-lista-acoes form {
+    margin: 0;
+    display: flex;
+}
+
+.lia-admin .lia-lista-acoes-titulo,
+.lia-admin .lia-lista-acoes-celula {
+    text-align: right;
+}
+
+/* Valores em euros e datas: nunca partem de linha */
+.lia-admin .lia-valor,
+.lia-admin .table td[data-order] {
+    white-space: nowrap;
+}
+
+/* Com os valores inteiros, as outras colunas só partem entre palavras */
+.lia-admin .table.lia-admin-user-reservations-table th,
+.lia-admin .table.lia-admin-user-reservations-table td,
+.lia-admin .lia-admin-kit-components .table th,
+.lia-admin .lia-admin-kit-components .table td {
+    overflow-wrap: break-word;
+}
+
+@media (min-width: 992px) {
+    .lia-admin .table.lia-admin-user-reservations-table th,
+    .lia-admin .table.lia-admin-user-reservations-table td {
+        padding-right: .45rem;
+        padding-left: .45rem;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .lia-admin .lia-btn-lista {
+        min-height: 44px;
+        padding: .4rem .9rem;
+        font-size: .9rem;
+    }
+
+    .lia-admin .lia-lista-acoes {
+        flex-wrap: wrap;
+        gap: .5rem;
+    }
+
+    .lia-admin .table td.lia-lista-acoes-celula::before {
+        content: none;
+    }
+}
+
+/* Janelas de confirmação */
+.lia-admin .swal2-styled.swal2-confirm {
+    background-color: var(--lia-admin-black);
+    color: #ffffff;
+}
+
+.lia-admin .swal2-styled.swal2-confirm.lia-btn-perigo {
+    background-color: var(--lia-admin-error);
+}
+
+.lia-admin .swal2-styled.swal2-cancel {
+    border: 1px solid var(--lia-admin-black);
+    background-color: #ffffff;
+    color: var(--lia-admin-black);
 }
 
 .lia-admin .form-control,
@@ -408,12 +576,12 @@
     width: 100%;
     margin: 0;
     background: #ffffff;
-    table-layout: fixed;
 }
 
 .lia-admin .lia-admin-reserve-table thead th {
-    padding: .8rem .65rem;
+    padding: .8rem .45rem;
     border-top: 0;
+    overflow-wrap: normal;
     white-space: normal;
     font-size: .82rem;
 }
@@ -423,13 +591,14 @@
 }
 
 .lia-admin .lia-admin-reserve-table td {
-    padding: .75rem .65rem;
+    padding: .75rem .45rem;
     font-size: .9rem;
+    overflow-wrap: break-word;
 }
 
-.lia-admin .lia-admin-reserve-table td[data-label="Ação"] .btn {
-    width: 100%;
-    min-width: 90px;
+/* A data e a hora podem ficar em duas linhas, mas a data fica inteira */
+.lia-admin .lia-admin-reserve-table td[data-label="Realizada em"] {
+    overflow-wrap: normal;
     white-space: normal;
 }
 
@@ -573,10 +742,12 @@
 
 .lia-reserve-metadata > .col-md-9 {
     grid-column: 1;
+    grid-row: 1;
 }
 
 .lia-reserve-metadata > .col-md-3 {
     grid-column: 2;
+    grid-row: 1;
 }
 
 .lia-reserve-detail .card-header {
@@ -628,7 +799,8 @@
     overflow-wrap: anywhere;
 }
 
-@media (max-width: 767.98px) {
+/* Até aos 991 px o AdminLTE esconde o menu, por isso tem de haver o botão "Menu" */
+@media (max-width: 991.98px) {
     .lia-admin .main-header {
         position: relative;
         min-height: 56px;
@@ -684,17 +856,15 @@
     .lia-admin .main-header h4 {
         display: none;
     }
+}
 
+@media (max-width: 767.98px) {
     .lia-admin .content-header {
         padding: 1rem 1rem .35rem;
     }
 
     .lia-admin .content {
         padding: .75rem 1rem 1.5rem;
-    }
-
-    .lia-admin .main-sidebar {
-        min-height: 100vh;
     }
 
     .lia-admin .table-responsive {
@@ -735,7 +905,6 @@
 
     .lia-admin .lia-admin-reserve-table {
         display: block;
-        table-layout: auto;
     }
 
     .lia-admin .lia-admin-reserve-table thead {
@@ -808,11 +977,6 @@
     .lia-admin .lia-admin-reserve-table td[data-label="Ação"] {
         justify-content: flex-end;
         padding-top: .6rem;
-    }
-
-    .lia-admin .lia-admin-reserve-table td[data-label="Ação"] .btn {
-        width: auto;
-        min-width: 120px;
     }
 
     .lia-admin .lia-admin-reserve-table td.dataTables_empty {
@@ -1378,10 +1542,25 @@
 }
 
 .lia-admin-equipment-unit a {
-    color: var(--lia-admin-black);
-    font-weight: 600;
-    text-align: right;
-    text-decoration: underline;
+    justify-self: end;
+}
+
+.lia-admin-unit-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.lia-admin-unit-heading::after {
+    content: none;
+}
+
+.lia-admin-unit-note {
+    padding: .75rem 1rem;
+    border-left: 3px solid var(--lia-admin-black);
+    background: #f0f0ee;
 }
 
 .lia-admin-equipment-empty {
@@ -1647,7 +1826,6 @@
 
     .lia-admin-equipment-unit a {
         grid-column: auto;
-        text-align: left;
     }
 
     .lia-admin-equipment-form-card .card-body {
@@ -2579,39 +2757,37 @@
     color: #674d00;
 }
 
-.lia-admin-cost-center-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: .45rem .7rem;
+.lia-admin-cost-centers-table .lia-valor {
     text-align: right;
-    white-space: normal;
 }
 
-.lia-admin-cost-center-actions > a,
-.lia-admin-cost-center-actions button {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--lia-admin-black);
-    font: inherit;
+.lia-admin-cost-centers-table .lia-admin-cost-status,
+.lia-admin-cost-centers-table thead th:nth-child(5) {
+    white-space: nowrap;
+}
+
+/* A lista aberta cresce para baixo, sem apertar as outras colunas */
+.lia-admin-cost-centers-table .lia-admin-cost-center-people {
+    width: 170px;
+    max-width: 170px;
+}
+
+.lia-admin .lia-admin-cost-centers-table .lia-admin-cost-center-name,
+.lia-admin .lia-admin-cost-centers-table thead th {
+    overflow-wrap: break-word;
+}
+
+.lia-admin-cost-center-people summary {
+    width: fit-content;
+    padding: .15rem 0;
+    font-weight: 600;
     text-decoration: underline;
     cursor: pointer;
 }
 
-.lia-admin-cost-center-actions .lia-admin-cost-action-danger {
-    color: var(--lia-admin-error);
-}
-
-.lia-admin-cost-center-actions .lia-admin-cost-action-success {
-    color: #18794e;
-}
-
-.lia-admin-cost-center-actions form {
-    margin: 0;
-    display: inline-flex;
+.lia-admin-cost-center-people details[open] .lia-mais-fechado,
+.lia-admin-cost-center-people details:not([open]) .lia-mais-aberto {
+    display: none;
 }
 
 .lia-admin-cost-center-form-card {
@@ -2921,6 +3097,7 @@
         content: attr(data-label);
         font-size: .78rem;
         font-weight: 600;
+        text-align: left;
     }
 
     .lia-admin-cost-centers-table tbody td[data-label="Nome"] {
@@ -2937,22 +3114,21 @@
     }
 
     .lia-admin-cost-centers-table tbody td[data-label="Utilizadores autorizados"] {
+        width: auto;
+        max-width: none;
+        display: block;
         grid-column: 2;
     }
 
     .lia-admin-cost-centers-table tbody td[data-label="Ações"] {
         grid-column: 1 / -1;
-        justify-content: flex-start;
-        flex-wrap: wrap;
+        justify-content: flex-end;
     }
 
-    .lia-admin-cost-center-actions > a,
-    .lia-admin-cost-center-actions button {
-        margin: 0;
-    }
-
-    .lia-admin-cost-center-actions {
-        justify-content: flex-start;
+    .lia-admin-cost-centers-table tbody td[data-label="Custo total"],
+    .lia-admin-cost-centers-table tbody td[data-label="Por pagar"],
+    .lia-admin-cost-centers-table tbody td[data-label="Estado"] {
+        grid-column: 1 / -1;
     }
 
     .lia-admin-cost-centers-table tbody td.dataTables_empty,
@@ -3482,6 +3658,7 @@ button.lia-admin-schedule-day {
     }
 
     .lia-admin-schedule-history-table table {
+        width: 100% !important;
         display: block;
         min-width: 0;
     }
@@ -3586,26 +3763,6 @@ button.lia-admin-schedule-day {
     font-size: 1rem;
     font-weight: 650;
     overflow-wrap: anywhere;
-}
-
-.lia-admin-category-actions {
-    display: flex;
-    align-items: center;
-    gap: 1.25rem;
-}
-
-.lia-admin-category-actions form {
-    margin: 0;
-}
-
-.lia-admin-category-actions button {
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--lia-admin-error);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
 }
 
 .lia-admin-category-form {
@@ -3720,12 +3877,9 @@ button.lia-admin-schedule-day {
         align-self: center;
     }
 
-    .lia-admin-category-actions {
-        grid-column: 2;
+    .lia-admin-category .lia-lista-acoes {
+        grid-column: 1 / -1;
         grid-row: 2;
-        align-items: flex-start;
-        flex-direction: column;
-        gap: .7rem;
     }
 
     .lia-admin-category-form {

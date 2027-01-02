@@ -41,6 +41,8 @@ test('returns reservation details and associated items and kits', async (t) => {
         is_paid: 0,
         ciclica_id: 1,
         estado: 'Pendente',
+        cost_center_id: 3,
+        cost_center_name: 'Centro desativado',
       }]];
     }
     if (sql.includes('FROM item_reserve ir')) {
@@ -71,6 +73,8 @@ test('returns reservation details and associated items and kits', async (t) => {
 
   assert.equal(response.statusCode, 200);
   assert.equal(response.body.data.estado, 'Pendente');
+  assert.deepEqual(response.body.data.cost_center, { id: 3, name: 'Centro desativado' });
+  assert.doesNotMatch(calls[0].sql, /active|cost_center_user/);
   assert.equal(response.body.data.itens[0].quantidade, 2);
   assert.equal(response.body.data.kits[0].price_day, 0);
   assert.ok(calls[0].sql.includes('r.user_id = ?'));

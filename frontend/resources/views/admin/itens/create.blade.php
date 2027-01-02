@@ -82,7 +82,7 @@
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary">Seguinte</button>
+                <button type="submit" class="btn lia-btn-principal">Seguinte</button>
             </form>
         </div>
     </section>

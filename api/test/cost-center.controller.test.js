@@ -21,17 +21,21 @@ function createResponse() {
 test('lista centros de custo disponíveis', async (t) => {
   const originalQuery = pool.query;
   let executedSql = '';
-  pool.query = async (sql) => {
+  let executedParams;
+  pool.query = async (sql, params) => {
     executedSql = sql;
+    executedParams = params;
     return [[{ id: 1, name: 'Sem Centro de Custo' }, { id: 2, name: 'ESTG - ECGM' }]];
   };
   t.after(() => { pool.query = originalQuery; });
 
   const response = createResponse();
-  await listarCentrosCusto({}, response);
+  await listarCentrosCusto({ user: { id: 7, user_type_id: 4 } }, response);
 
   assert.equal(response.statusCode, 200);
-  assert.match(executedSql, /WHERE active = 1/);
+  assert.match(executedSql, /cc\.active = 1/);
+  assert.match(executedSql, /ORDER BY cc\.id ASC/);
+  assert.deepEqual(executedParams, [7]);
   assert.deepEqual(response.body, {
     status: 'success',
     data: [{ id: 1, name: 'Sem Centro de Custo' }, { id: 2, name: 'ESTG - ECGM' }],
@@ -66,7 +70,7 @@ test('devolve erro 500 quando falha a consulta de centros de custo', async (t) =
   });
 
   const response = createResponse();
-  await listarCentrosCusto({}, response);
+  await listarCentrosCusto({ user: { id: 7 } }, response);
 
   assert.equal(response.statusCode, 500);
   assert.equal(response.body.status, 'error');
