@@ -178,7 +178,7 @@ class KitsController extends Controller
                 'lia_code', 'ipvc_ref', 'kit_unity_state_id', 'observacoes', 'items_kept',
             ]));
             if (!empty($response['data']['forced_hidden'])) {
-                return back()->with('toast_warning', 'Kit atualizado! A mala foi forçada para Oculto porque contém itens em manutenção/ocultos.');
+                return back()->with('toast_warning', 'Kit atualizado! O kit ficou oculto porque tem equipamentos em manutenção ou ocultos.');
             }
             return back()->with('toast_success', 'Unidade de kit atualizada com sucesso!');
         } catch (NodeApiException $exception) {

@@ -190,7 +190,7 @@ class ReserveController extends Controller
         if ($novaQtd <= 0) {
             unset($items[$itemId]);
             session()->put('reserve.items', $items);
-            return redirect()->route('reserve.index')->with('toast_success', 'Item removido do carrinho.');
+            return redirect()->route('reserve.index')->with('toast_success', 'Equipamento removido do carrinho.');
         }
 
         try {
@@ -262,7 +262,7 @@ class ReserveController extends Controller
             session()->put('reserve.items', $items);
         }
 
-        return back()->with('toast_success', 'Item removido!');
+        return back()->with('toast_success', 'Equipamento removido!');
     }
 
     public function cancelReserve()
@@ -316,7 +316,7 @@ class ReserveController extends Controller
         $kits = session()->get('reserve.kits', []);
         $items = session()->get('reserve.items', []);
         if (empty($kits) && empty($items)) {
-            return redirect()->route('reserve.index')->withInput()->with('warning', 'Adicione pelo menos um kit ou um item ao carrinho antes de confirmar!');
+            return redirect()->route('reserve.index')->withInput()->with('warning', 'Adiciona pelo menos um kit ou um equipamento ao carrinho antes de confirmar!');
         }
 
         try {

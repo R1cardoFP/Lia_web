@@ -5,9 +5,7 @@
 @section('content')
 @php
     $reserveStateId = (int) $reserve->reserveState->id;
-    $decisionComplete = $reserveStateId !== 1;
-    $deliveryComplete = in_array($reserveStateId, [4, 5, 6, 7, 8, 9], true);
-    $returnComplete = in_array($reserveStateId, [5, 6, 8, 9], true);
+    $isRefusedOrCancelled = in_array($reserveStateId, [3, 10], true);
     $statusBadge = 'badge-secondary';
     if ($reserveStateId === 1) {
         $statusBadge = 'badge-warning';
@@ -17,6 +15,59 @@
         $statusBadge = 'badge-danger';
     } elseif (in_array($reserveStateId, [7, 8, 9], true)) {
         $statusBadge = 'badge-info';
+    }
+
+    $inicioPrev = \Carbon\Carbon::parse($reserve->start_date)->format('d/m');
+    $fimPrev = \Carbon\Carbon::parse($reserve->end_date)->format('d/m');
+    $dataEntrega = $reserve->delivery_date ? \Carbon\Carbon::parse($reserve->delivery_date)->format('d/m/Y') : 'Entregue';
+    $dataDevolucao = $reserve->return_date ? \Carbon\Carbon::parse($reserve->return_date)->format('d/m/Y') : 'Devolvido';
+
+    $decisaoClass = 'is-complete';
+    $decisaoTexto = 'Autorizada';
+    $entregaClass = 'is-complete';
+    $entregaTexto = $dataEntrega;
+    $devolucaoClass = 'is-complete';
+    $devolucaoTexto = $dataDevolucao;
+
+    if ($reserveStateId === 1) {
+        $decisaoClass = 'is-current';
+        $decisaoTexto = 'Por decidir';
+        $entregaClass = '';
+        $entregaTexto = 'Prevista: ' . $inicioPrev;
+        $devolucaoClass = '';
+        $devolucaoTexto = 'Prevista: ' . $fimPrev;
+    } elseif ($reserveStateId === 2) {
+        $entregaClass = 'is-current';
+        $entregaTexto = 'Prevista: ' . $inicioPrev;
+        $devolucaoClass = '';
+        $devolucaoTexto = 'Prevista: ' . $fimPrev;
+    } elseif ($reserveStateId === 7) {
+        $devolucaoClass = 'is-current';
+        $devolucaoTexto = 'Prevista: ' . $fimPrev;
+    } elseif ($reserveStateId === 4) {
+        $devolucaoClass = 'is-error';
+        $devolucaoTexto = 'Era até ' . $fimPrev;
+    } elseif (in_array($reserveStateId, [6, 9], true)) {
+        $devolucaoTexto = $dataDevolucao . ', fora de prazo';
+    } elseif ($reserveStateId === 3) {
+        $decisaoClass = 'is-error';
+        $decisaoTexto = 'Não autorizada';
+        $entregaClass = 'is-cancelled';
+        $entregaTexto = 'Sem efeito';
+        $devolucaoClass = 'is-cancelled';
+        $devolucaoTexto = 'Sem efeito';
+    } elseif ($reserveStateId === 10) {
+        if ($reserve->delivery_date) {
+            $devolucaoClass = 'is-error';
+            $devolucaoTexto = 'Cancelada';
+        } else {
+            $decisaoClass = 'is-error';
+            $decisaoTexto = 'Cancelada';
+            $entregaClass = 'is-cancelled';
+            $entregaTexto = 'Sem efeito';
+            $devolucaoClass = 'is-cancelled';
+            $devolucaoTexto = 'Sem efeito';
+        }
     }
 @endphp
 <div class="container-fluid lia-reserve-detail">
@@ -45,32 +96,20 @@
                         <span>{{ \Carbon\Carbon::parse($reserve->created_at)->format('d/m/Y') }}</span>
                     @endif
                 </li>
-                <li class="{{ $decisionComplete ? 'is-complete' : 'is-current' }}">
+                <li class="{{ $decisaoClass }}">
                     <span class="lia-reserve-step-marker">2</span>
                     <strong>Decisão</strong>
-                    <span>{{ $decisionComplete ? 'Decidida' : 'Por decidir' }}</span>
+                    <span>{{ $decisaoTexto }}</span>
                 </li>
-                <li class="{{ $deliveryComplete ? 'is-complete' : ($reserveStateId === 2 ? 'is-current' : '') }}">
+                <li class="{{ $entregaClass }}">
                     <span class="lia-reserve-step-marker">3</span>
                     <strong>Entrega</strong>
-                    <span>
-                        @if ($reserve->delivery_date)
-                            {{ \Carbon\Carbon::parse($reserve->delivery_date)->format('d/m/Y') }}
-                        @else
-                            Prevista: {{ \Carbon\Carbon::parse($reserve->start_date)->format('d/m') }}
-                        @endif
-                    </span>
+                    <span>{{ $entregaTexto }}</span>
                 </li>
-                <li class="{{ $returnComplete ? 'is-complete' : (in_array($reserveStateId, [4, 7], true) ? 'is-current' : '') }}">
+                <li class="{{ $devolucaoClass }}">
                     <span class="lia-reserve-step-marker">4</span>
                     <strong>Devolução</strong>
-                    <span>
-                        @if ($reserve->return_date)
-                            {{ \Carbon\Carbon::parse($reserve->return_date)->format('d/m/Y') }}
-                        @else
-                            Prevista: {{ \Carbon\Carbon::parse($reserve->end_date)->format('d/m') }}
-                        @endif
-                    </span>
+                    <span>{{ $devolucaoTexto }}</span>
                 </li>
             </ol>
         </div>
@@ -80,7 +119,7 @@
         <div class="col-md-3">
             <div class="card card-dark card-outline">
                 <div class="card-header">
-                    RESERVANTE
+                    Quem pediu
                 </div>
                 <div class="card-body">
                     <ul class="list-group list-group-unbordered mb-3">
@@ -113,7 +152,7 @@
         <div class="col-md-9">
             <div class="card card-dark card-outline">
                 <div class="card-header">
-                    INFO RESERVA
+                    Dados da reserva
                 </div>
 
                 @php
@@ -329,7 +368,7 @@
                         <div class="col-12">
                             <div class="alert alert-warning">
                                 <i class="fas fa-exclamation-triangle"></i>
-                                <strong>{{ $ri->item->nome }} (Item):</strong>
+                                <strong>{{ $ri->item->nome }} (Equipamento):</strong>
                                 foram pedidas {{ $toAssign }} unidade(s), mas só há {{ count($unidadesDisponiveis) }} unidade(s) solta(s) disponível(is) para atribuir.
                                 As restantes estão <strong>dentro de um kit desta reserva</strong> ou já atribuídas a outra reserva em curso — por isso não podem ser entregues individualmente.
                             </div>
@@ -339,11 +378,11 @@
                         @for ($i = 0; $i < $toAssign; $i++)
                         <div class="col-md-4 mb-3">
                             <label>
-                                <strong>{{ $ri->item->nome }} (Item)</strong>
+                                <strong>{{ $ri->item->nome }} (Equipamento)</strong>
                                 <br><small>Unid. {{ $i + 1 }}/{{ $toAssign }}</small>
                             </label>
                             <select name="atribuicao[{{ $ri->id }}][]" class="form-control" required>
-                                <option value="">-- Escolha LIA do Item --</option>
+                                <option value="">-- Escolha LIA do Equipamento --</option>
                                 @foreach($unidadesDisponiveis as $unity)
                                     <option value="{{ $unity->id }}">LIA: {{ $unity->lia_code }} (Ref: {{ $unity->ipvc_ref ?? 'N/A' }})</option>
                                 @endforeach
@@ -424,7 +463,7 @@
                                                 <div class="form-check">
                                                     <input class="form-check-input" type="checkbox" name="broken_items[]" value="{{ $unity->id }}" id="item_{{ $unity->id }}">
                                                     <label class="form-check-label text-danger font-weight-bold" for="item_{{ $unity->id }}">
-                                                        [ITEM] {{ $item->nome }} (LIA: {{ $unity->lia_code }})
+                                                        [EQUIPAMENTO] {{ $item->nome }} (LIA: {{ $unity->lia_code }})
                                                     </label>
                                                 </div>
                                             @endforeach
@@ -463,9 +502,9 @@
     <br>
 {{-- KITS DA RESERVA (VISUALIZAÇÃO) --}}
     <div class="card card-dark card-outline">
-        <div class="card-header">KITS DA RESERVA E UNIDADES ATRIBUÍDAS</div>
+        <div class="card-header">Kits</div>
         <div class="card-body">
-            <table class="table table-hover">
+            <table class="table table-hover lia-admin-mobile-table">
                 <thead>
                     <tr>
                         <th>Nome</th>
@@ -478,18 +517,20 @@
                             @php $k = $rk->kit; @endphp
                             @if ($k)
                             <tr>
-                                <td>{{ $k->name }}</td>
-                                <td>
+                                <td data-label="Nome">{{ $k->name }}</td>
+                                <td data-label="Descrição / Quantidade">
                                     {{ $k->description }}
                                     <span class="badge badge-secondary ml-2">Qtd: {{ $rk->quantity ?? 1 }}</span>
                                 </td>
-                                <td>
+                                <td data-label="Estado / LIA Atribuído">
                                     @php $assignedKitUnities = $rk->assigned_unities; @endphp
 
                                     @if (count($assignedKitUnities) > 0)
                                         @foreach($assignedKitUnities as $unity)
                                             <span class="badge badge-info mb-1" style="font-size: 14px;">LIA: {{ $unity->lia_code }}</span><br>
                                         @endforeach
+                                    @elseif ($isRefusedOrCancelled)
+                                        <span class="badge badge-secondary">Não entregue</span>
                                     @else
                                         <span class="badge badge-warning">Pendente de Entrega</span>
                                     @endif
@@ -502,11 +543,11 @@
         </div>
     </div>
 
-    {{-- ITENS DA RESERVA (VISUALIZAÇÃO) --}}
+    {{-- EQUIPAMENTOS DA RESERVA (VISUALIZAÇÃO) --}}
     <div class="card card-dark card-outline mt-3">
-        <div class="card-header">ITENS DA RESERVA E UNIDADES ATRIBUÍDAS</div>
+        <div class="card-header">Equipamentos</div>
         <div class="card-body">
-            <table class="table table-hover">
+            <table class="table table-hover lia-admin-mobile-table">
                 <thead>
                     <tr>
                         <th>Nome</th>
@@ -517,18 +558,20 @@
                 <tbody>
                     @foreach ($reserve_itens as $ri)
                     <tr>
-                        <td>{{ $ri->item->nome }}</td>
-                        <td>
+                        <td data-label="Nome">{{ $ri->item->nome }}</td>
+                        <td data-label="Modelo / Quantidade">
                             {{ $ri->item->model }} 
                             <span class="badge badge-secondary ml-2">Qtd: {{ $ri->quantity ?? 1 }}</span>
                         </td>
-                        <td>
+                        <td data-label="Estado / LIA Atribuído">
                             @php $assignedUnities = $ri->assigned_unities; @endphp
 
                             @if (count($assignedUnities) > 0)
                                 @foreach($assignedUnities as $unity)
                                     <span class="badge badge-info mb-1" style="font-size: 14px;">LIA: {{ $unity->lia_code }}</span><br>
                                 @endforeach
+                            @elseif ($isRefusedOrCancelled)
+                                <span class="badge badge-secondary">Não entregue</span>
                             @else
                                 <span class="badge badge-warning">Pendente de Entrega</span>
                             @endif
