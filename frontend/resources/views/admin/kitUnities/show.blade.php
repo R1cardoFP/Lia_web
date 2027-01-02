@@ -118,7 +118,7 @@
 
     @if($unidade->itemUnities->count() > 0)
         <div class="table-responsive shadow-sm rounded">
-            <table class="table table-striped table-hover bg-white m-0">
+            <table class="table table-striped table-hover bg-white m-0 lia-admin-mobile-table">
                 <thead class="thead-light">
                     <tr>
                         <th>Equipamento</th>
@@ -131,11 +131,11 @@
                 <tbody>
     @foreach ($unidade->itemUnities as $itemUnity)
     <tr>
-        <td><strong>{{ $itemUnity->item->nome }}</strong></td>
-        <td>{{ $itemUnity->item->model ?? 'N/A' }}</td>
-        <td class="lia-valor">{{ number_format($itemUnity->item->price_day ?? 0, 2, ',', '.') }} €</td>
-        <td>{{ $itemUnity->lia_code }}</td> 
-        <td>
+        <td data-label="Equipamento"><strong>{{ $itemUnity->item->nome }}</strong></td>
+        <td data-label="Modelo">{{ $itemUnity->item->model ?? 'N/A' }}</td>
+        <td class="lia-valor" data-label="Preço / dia">{{ number_format($itemUnity->item->price_day ?? 0, 2, ',', '.') }} €</td>
+        <td data-label="Código LIA">{{ $itemUnity->lia_code }}</td> 
+        <td data-label="Estado">
             <span class="badge 
                 @if($itemUnity->item_unity_state_id == 1) badge-success 
                 @elseif($itemUnity->item_unity_state_id == 2) badge-secondary 
@@ -183,7 +183,7 @@
                     <li class="list-group-item bg-light">Quantidade Total: {{ $kit->quantity }}</li>
                     @if(isset($unidadesDoKit) && $unidadesDoKit->count() > 0)
                     <li class="list-group-item bg-light p-0">
-                        <table class="table table-sm m-0">
+                        <table class="table table-sm m-0 lia-admin-mobile-table">
                             <thead>
                                 <tr>
                                     <th class="border-top-0 pl-3">Código LIA</th>
@@ -193,12 +193,12 @@
                             <tbody>
                                 @foreach($unidadesDoKit as $u)
                                 <tr>
-                                    <td class="align-middle pl-3">
+                                    <td class="align-middle pl-3" data-label="Código LIA">
                                         <a href="{{ route('kits.show', $u->id) }}" style="color: black; font-weight: 500;">
                                             {{ $u->lia_code }}
                                         </a>
                                     </td>
-                                    <td class="align-middle">
+                                    <td class="align-middle" data-label="Estado">
                                         @if($u->kit_unity_state_id == 1)
                                             <span class="badge badge-success">Ativo</span>
                                         @elseif($u->kit_unity_state_id == 2)
