@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
 use Maatwebsite\Excel\Facades\Excel;
 use Maatwebsite\Excel\Concerns\FromView;
 use Illuminate\Contracts\View\View;
@@ -34,10 +35,30 @@ class HomeController extends Controller
         return view('layouts.menu', ['categories' => $categories]);
     }
 
-   public function adminIndex()
+   public function adminIndex(Request $request)
     {
         if (Auth::user()->user_type_id == 1 || Auth::user()->user_type_id == 2) {
-            $response = app(NodeApiClient::class)->getAsUser('admin/dashboard');
+            $validator = Validator::make($request->query(), [
+                'start_date' => 'nullable|date_format:Y-m-d|required_with:end_date',
+                'end_date' => 'nullable|date_format:Y-m-d|required_with:start_date',
+            ]);
+            $chartStartDate = is_string($request->query('start_date'))
+                ? $request->query('start_date')
+                : '';
+            $chartEndDate = is_string($request->query('end_date'))
+                ? $request->query('end_date')
+                : '';
+
+            if (!$validator->fails() && $chartStartDate !== '' && $chartEndDate !== '' &&
+                $chartStartDate > $chartEndDate) {
+                $validator->errors()->add('end_date', 'A data de fim não pode ser anterior à data de início.');
+            }
+
+            $chartDataAvailable = !$validator->fails();
+            $chartFilters = $chartDataAvailable && $chartStartDate !== '' && $chartEndDate !== ''
+                ? ['start_date' => $chartStartDate, 'end_date' => $chartEndDate]
+                : [];
+            $response = app(NodeApiClient::class)->getAsUser('admin/dashboard', $chartFilters);
             $data = $response['data'] ?? null;
             if (!is_array($data) || !isset($data['reserves']) || !is_array($data['reserves'])) {
                 throw new RuntimeException('A API Node devolveu dados inválidos para o painel administrativo.');
@@ -60,15 +81,19 @@ class HomeController extends Controller
             $totalCost = (float) ($data['total_cost'] ?? 0);
             $totalDebt = (float) ($data['total_debt'] ?? 0);
             $totalUsers = (int) ($data['total_users'] ?? 0);
-            $labels = $data['cost_centers'] ?? [];
-            $values = $data['cost_center_totals'] ?? [];
-            $topNomes = collect($data['popular_items'] ?? [])->pluck('nome')->all();
-            $topValores = collect($data['popular_items'] ?? [])->pluck('total')->all();
+            $labels = $chartDataAvailable ? ($data['cost_centers'] ?? []) : [];
+            $values = $chartDataAvailable ? ($data['cost_center_totals'] ?? []) : [];
+            $popularItems = $chartDataAvailable ? ($data['popular_items'] ?? []) : [];
+            $topNomes = collect($popularItems)->pluck('nome')->all();
+            $topValores = collect($popularItems)->pluck('total')->all();
             $topDinheiro = collect($data['top_revenue'] ?? []);
+            $errors = new \Illuminate\Support\ViewErrorBag;
+            $errors->put('default', $validator->errors());
 
             return view('layouts.admin-home', compact(
                 'reserves', 'ongoingReserves', 'ongoingCount', 'pendingCount', 'delayedReserves',
-                'totalCost', 'totalDebt', 'totalUsers', 'labels', 'values', 'topNomes', 'topValores', 'topDinheiro'
+                'totalCost', 'totalDebt', 'totalUsers', 'labels', 'values', 'topNomes', 'topValores',
+                'topDinheiro', 'chartStartDate', 'chartEndDate', 'errors'
             ));
         }
         return redirect('/');

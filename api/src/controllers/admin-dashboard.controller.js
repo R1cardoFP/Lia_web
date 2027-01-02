@@ -5,6 +5,12 @@ function dateText(value) {
   return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
 }
 
+function validDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function nextDate(value) {
   const date = new Date(`${value}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + 1);
@@ -32,6 +38,20 @@ async function dashboard(request, response) {
       message: 'Não tens permissão para consultar o painel de administração.',
     });
   }
+
+  const { start_date: startDate, end_date: endDate } = request.query || {};
+  const hasDateFilter = Boolean(startDate || endDate);
+  if (hasDateFilter && (!validDate(startDate) || !validDate(endDate) || startDate > endDate)) {
+    return response.status(422).json({
+      status: 'error',
+      message: 'O intervalo de datas dos gráficos é inválido.',
+    });
+  }
+
+  const reservationDateCondition = hasDateFilter
+    ? ' AND r.start_date <= ? AND r.end_date >= ?'
+    : '';
+  const reservationDateParams = hasDateFilter ? [endDate, startDate] : [];
 
   try {
     const overdueIds = await reservationNotificationService.markOverdueReservations(pool);
@@ -62,10 +82,11 @@ async function dashboard(request, response) {
       `SELECT COALESCE(c.name, 'Sem Centro') AS name, COUNT(*) AS total
          FROM reserves r
          LEFT JOIN cost_centers c ON c.id = r.cost_center_id
-        WHERE r.reserve_state_id NOT IN (3, 10)
+        WHERE r.reserve_state_id NOT IN (3, 10)${reservationDateCondition}
         GROUP BY r.cost_center_id, c.name
         ORDER BY total DESC
         LIMIT 10`,
+      reservationDateParams,
     );
     const [popularItems] = await pool.query(
       `SELECT name, total FROM (
@@ -73,18 +94,19 @@ async function dashboard(request, response) {
            FROM item_reserve ir
            INNER JOIN item i ON i.id = ir.item_id
            INNER JOIN reserves r ON r.id = ir.reserve_id
-          WHERE r.reserve_state_id NOT IN (3, 10)
+          WHERE r.reserve_state_id NOT IN (3, 10)${reservationDateCondition}
           GROUP BY ir.item_id, i.nome
          UNION ALL
          SELECT CONCAT(k.name, ' (Kit)') AS name, COALESCE(SUM(kr.quantity), 0) AS total
            FROM kit_reserve kr
            INNER JOIN kits k ON k.id = kr.kit_id
            INNER JOIN reserves r ON r.id = kr.reserve_id
-          WHERE r.reserve_state_id NOT IN (3, 10)
+          WHERE r.reserve_state_id NOT IN (3, 10)${reservationDateCondition}
           GROUP BY kr.kit_id, k.name
        ) materials
         ORDER BY total DESC
         LIMIT 10`,
+      [...reservationDateParams, ...reservationDateParams],
     );
     // Exclui recusas (3) e cancelamentos (10) e inclui centro de custo para estatísticas AC2
     const [revenueLines] = await pool.query(
