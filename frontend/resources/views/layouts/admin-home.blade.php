@@ -89,6 +89,41 @@
         </article>
     </section>
 
+    <section class="card lia-admin-dashboard-card lia-admin-chart-filters" aria-label="Filtrar período dos gráficos">
+        <div class="card-header">
+            <h2>Período dos gráficos</h2>
+        </div>
+        <form action="{{ route('admin.home') }}" method="GET" class="card-body lia-admin-chart-filter-form">
+            <div class="form-group">
+                <label for="chartStartDate">De</label>
+                <input type="date"
+                       id="chartStartDate"
+                       name="start_date"
+                       class="form-control{{ $errors->has('start_date') ? ' is-invalid' : '' }}"
+                       value="{{ $chartStartDate }}">
+                @if ($errors->has('start_date'))
+                    <small class="invalid-feedback d-block">{{ $errors->first('start_date') }}</small>
+                @endif
+            </div>
+            <div class="form-group">
+                <label for="chartEndDate">Até</label>
+                <input type="date"
+                       id="chartEndDate"
+                       name="end_date"
+                       class="form-control{{ $errors->has('end_date') ? ' is-invalid' : '' }}"
+                       value="{{ $chartEndDate }}">
+                @if ($errors->has('end_date'))
+                    <small class="invalid-feedback d-block">{{ $errors->first('end_date') }}</small>
+                @endif
+            </div>
+            <div class="lia-admin-chart-filter-actions">
+                <button type="submit" class="btn lia-btn-principal">Aplicar período</button>
+                <a class="btn lia-btn-neutro" href="{{ route('admin.home') }}">Limpar</a>
+            </div>
+            <p class="lia-admin-chart-filter-help">Sem datas selecionadas, são apresentados todos os dados. O período considera reservas que se sobrepõem às datas escolhidas.</p>
+        </form>
+    </section>
+
     @if ((!empty($labels) && !empty($values) && count($labels) === count($values)) || (!empty($topNomes) && !empty($topValores) && count($topNomes) === count($topValores)))
     <section class="lia-admin-dashboard-charts" aria-label="Estatísticas">
         @if (!empty($labels) && !empty($values) && count($labels) === count($values))
@@ -118,6 +153,12 @@
             </div>
         </article>
         @endif
+    </section>
+    @else
+    <section class="card lia-admin-dashboard-card">
+        <div class="card-body">
+            <p class="lia-admin-empty">Não há dados para os gráficos no período selecionado.</p>
+        </div>
     </section>
     @endif
 
@@ -219,8 +260,21 @@
 @section('js')
 @if ((!empty($labels) && !empty($values) && count($labels) === count($values)) || (!empty($topNomes) && !empty($topValores) && count($topNomes) === count($topValores)))
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
+        var chartColors = ['#2563EB', '#16A34A', '#EA580C', '#7C3AED', '#0891B2', '#DB2777'];
+        var chartColor = function (context) {
+            var label = String(context.chart.data.labels[context.dataIndex] || '');
+            var hash = 0;
+            for (var i = 0; i < label.length; i++) {
+                hash = ((hash << 5) - hash + label.charCodeAt(i)) | 0;
+            }
+            return chartColors[(hash >>> 0) % chartColors.length];
+        };
+
+        Chart.register(ChartDataLabels);
+
         var costCenterCanvas = document.getElementById('costCenterChart');
         if (costCenterCanvas) {
             new Chart(costCenterCanvas.getContext('2d'), {
@@ -230,14 +284,32 @@
                     datasets: [{
                         label: 'Reservas',
                         data: JSON.parse(costCenterCanvas.dataset.chartValues),
-                        backgroundColor: '#111111'
+                        backgroundColor: chartColor
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
-                    plugins: { legend: { display: false } }
+                    scales: {
+                        x: { title: { display: true, text: 'Centro de custos' } },
+                        y: {
+                            beginAtZero: true,
+                            grace: '15%',
+                            ticks: { precision: 0 },
+                            title: { display: true, text: 'Reservas' }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        datalabels: {
+                            anchor: 'end',
+                            align: 'end',
+                            clamp: true,
+                            color: '#111827',
+                            font: { weight: 'bold' },
+                            offset: 4
+                        }
+                    }
                 }
             });
         }
@@ -251,15 +323,33 @@
                     datasets: [{
                         label: 'Unidades requisitadas',
                         data: JSON.parse(topItemsCanvas.dataset.chartValues),
-                        backgroundColor: '#111111'
+                        backgroundColor: chartColor
                     }]
                 },
                 options: {
                     indexAxis: 'y',
                     responsive: true,
                     maintainAspectRatio: false,
-                    scales: { x: { beginAtZero: true, ticks: { precision: 0 } } },
-                    plugins: { legend: { display: false } }
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            grace: '15%',
+                            ticks: { precision: 0 },
+                            title: { display: true, text: 'Unidades requisitadas' }
+                        },
+                        y: { title: { display: true, text: 'Equipamento ou kit' } }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        datalabels: {
+                            anchor: 'end',
+                            align: 'end',
+                            clamp: true,
+                            color: '#111827',
+                            font: { weight: 'bold' },
+                            offset: 4
+                        }
+                    }
                 }
             });
         }

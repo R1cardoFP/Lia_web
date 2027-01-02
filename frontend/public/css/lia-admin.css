@@ -1265,6 +1265,36 @@ body.lia-admin .main-sidebar {
     height: 330px;
 }
 
+.lia-admin-chart-filters {
+    margin-bottom: 1.25rem !important;
+}
+
+.lia-admin-chart-filter-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .75rem 1rem;
+}
+
+.lia-admin-chart-filter-form .form-group {
+    flex: 0 1 210px;
+    min-width: 170px;
+    margin: 0;
+}
+
+.lia-admin-chart-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.lia-admin-chart-filter-help {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--lia-admin-gray);
+    font-size: .85rem;
+}
+
 .lia-admin-revenue {
     margin-bottom: 1.25rem !important;
 }
